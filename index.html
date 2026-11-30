@@ -429,7 +429,7 @@ h3{font-size:24px;line-height:1.15}
       </div>
       <div class="ftr-links">
         <a href="impressum.html" data-i18n="imprint">Impressum</a>
-        <a href="datenschutz.html" data-i18n="privacy">Datenschutz</a>
+        <a href="datenschutz.html" data-i18n="privacy" data-href-en="privacy.html">Datenschutz</a>
       </div>
     </div>
     <p class="ftr-bottom" data-i18n="disclaimer">Unabhängiger Anbieter, nicht mit der BMW AG verbunden. BMW und iDrive sind Marken der BMW AG.</p>
@@ -513,7 +513,7 @@ h3{font-size:24px;line-height:1.15}
     final_h2: "Check if it works on your BMW.",
     final_p: "A photo of your gauge cluster is all we need. The check is free and with no obligation.",
     cta_write: "Message us on WhatsApp",
-    imprint: "Legal notice", privacy: "Privacy policy",
+    imprint: "Legal notice (Impressum)", privacy: "Privacy policy",
     disclaimer: "Independent service, not affiliated with BMW AG. BMW and iDrive are trademarks of BMW AG."
   };
 
@@ -533,6 +533,10 @@ h3{font-size:24px;line-height:1.15}
       var k = el.getAttribute("data-i18n-alt");
       var v = lang === "en" ? EN[k] : DE_ALT[k];
       if (v != null) el.setAttribute("alt", v);
+    });
+    document.querySelectorAll("[data-href-en]").forEach(function(a){
+      if (!a.hasAttribute("data-href-de")) a.setAttribute("data-href-de", a.getAttribute("href"));
+      a.setAttribute("href", lang === "en" ? a.getAttribute("data-href-en") : a.getAttribute("data-href-de"));
     });
     document.documentElement.lang = lang;
     document.title = META[lang].title;
@@ -558,7 +562,16 @@ h3{font-size:24px;line-height:1.15}
   try {
     var p = new URLSearchParams(window.location.search).get("lang");
     if (p === "en" || p === "de") start = p;
-    else start = (navigator.language || "de").toLowerCase().indexOf("de") === 0 ? "de" : "en";
+    else {
+      // German if the phone/browser language is German OR the device is set to a German-speaking time zone
+      // (works without sending any data to third parties, unlike an IP lookup)
+      var langs = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""]);
+      var isDe = langs.some(function(l){ return String(l).toLowerCase().indexOf("de") === 0; });
+      var tz = "";
+      try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
+      if (["Europe/Berlin", "Europe/Busingen", "Europe/Vienna"].indexOf(tz) !== -1) isDe = true;
+      start = isDe ? "de" : "en";
+    }
   } catch (e) {}
   setLang(start);
 
