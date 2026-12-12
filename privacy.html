@@ -11,7 +11,8 @@ body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 -apple-s
 main { max-width:760px; margin:0 auto; padding:32px 16px 48px; }
 h1 { font-size:28px; margin:0 0 8px; }
 h2 { font-size:17px; margin:24px 0 4px; }
-p, li { overflow-wrap:anywhere; }
+p, li, h1, h2 { overflow-wrap:anywhere; hyphens:auto; }
+a:focus-visible { outline:3px solid var(--accent); outline-offset:2px; border-radius:3px; }
 a { color:var(--accent); }
 .muted { color:var(--muted); font-size:14px; }
 .link { margin-top:32px; font-weight:600; }
@@ -19,7 +20,7 @@ a { color:var(--accent); }
 </head>
 <body>
 <main>
-<p class="muted"><a href="./?lang=en">← Back to homepage</a></p>
+<p class="muted"><a href="./?lang=en"><span aria-hidden="true">← </span>Back to homepage</a></p>
 <h1>Privacy Policy</h1>
 <p class="muted">VectraTech Mobility · Last updated: 10 December 2026</p>
 <p class="muted">This is an English translation of our German privacy policy (<a href="datenschutz.html">Datenschutzerklärung</a>).</p>
@@ -79,6 +80,7 @@ a { color:var(--accent); }
 <h2>22. Changes</h2>
 <p>We update this privacy policy when our services or the legal situation change.</p>
 <p class="link"><a href="impressum.html">Legal notice (Impressum, in German)</a></p>
+<p class="link"><a href="barrierefreiheit.html#en">Accessibility</a></p>
 </main>
 </body>
 </html>
