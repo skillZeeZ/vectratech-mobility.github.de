@@ -40,7 +40,12 @@ h2{font-size:clamp(34px,4.4vw,50px)}
 h3{font-size:24px;line-height:1.15}
 .eyebrow{font:600 13px/1.2 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--accent-text)}
 .dark .eyebrow{color:var(--accent)}
-:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:4px}
+.dark :focus-visible,.hdr :focus-visible,.ftr :focus-visible,.feat-main :focus-visible,.mbar :focus-visible{outline-color:var(--accent)}
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
+.skip{position:absolute;left:12px;top:-200px;z-index:100;background:var(--accent);color:var(--ink);font:600 16px/1 var(--sans);padding:14px 18px;border-radius:10px;text-decoration:none}
+.skip:focus{top:12px}
+main:focus{outline:none}
 
 /* buttons */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;font:600 16px/1 var(--sans);padding:15px 22px;border-radius:10px;text-decoration:none;border:1px solid transparent;transition:background-color .15s,border-color .15s,color .15s;cursor:pointer;white-space:nowrap}
@@ -65,6 +70,7 @@ h3{font-size:24px;line-height:1.15}
 .lang{display:flex;border:1px solid rgba(255,255,255,.18);border-radius:8px;overflow:hidden}
 .lang button{background:none;border:0;color:var(--on-dark-muted);font:600 13px/1 var(--sans);letter-spacing:.08em;padding:8px 11px;cursor:pointer}
 .lang button[aria-pressed="true"]{background:rgba(255,255,255,.13);color:#fff}
+.lang button:focus-visible{outline-offset:-3px;border-radius:6px}
 .hdr .btn{padding:10px 14px;font-size:15px}
 
 /* hero */
@@ -197,11 +203,14 @@ h3{font-size:24px;line-height:1.15}
   body{font-size:16px}
   .wrap{padding:0 20px}
   .logo small{display:none}
-  .hdr .btn span{display:none}
+  .hdr .btn .hdr-wa-txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
   .hdr .btn{padding:10px}
   .hero{padding:36px 0 56px}
   .hero .lead{font-size:17px}
   .hero-cta .btn{width:100%}
+  .btn{white-space:normal;text-align:center;line-height:1.25}
+  .price-grid,.compat,.feat-grid,.hero-grid{grid-template-columns:minmax(0,1fr)}
+  html{scroll-padding-bottom:96px}
   .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:36px}
   .facts li{padding:0 12px;margin:0;border-right:1px solid var(--on-dark-line)}
   .facts li:first-child{padding-left:0}
@@ -226,6 +235,13 @@ h3{font-size:24px;line-height:1.15}
   .mbar.show{transform:none;visibility:visible}
   .mbar .btn{width:100%;box-shadow:0 6px 24px rgba(0,0,0,.25)}
 }
+@media (max-width:380px){
+  .hdr-in{gap:12px}
+  .logo{font-size:20px;gap:8px}
+  .hdr-right{gap:8px}
+  .lang button{padding:8px 9px}
+}
+@media (max-height:500px){.hdr{position:static}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.mbar{transition:none}}
 </style>
 </head>
@@ -236,6 +252,8 @@ h3{font-size:24px;line-height:1.15}
   <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#E9A15B"/><path fill="none" stroke="#0E121A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M7 12.4l3.2 3.1L17 8.8"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="none" stroke="#9AA1AD" stroke-width="1.6"/><path fill="none" stroke="#5C6472" stroke-width="2" stroke-linecap="round" d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></symbol>
 </svg>
+
+<a class="skip" href="#top" data-i18n="skip">Zum Inhalt springen</a>
 
 <header class="hdr">
   <div class="wrap hdr-in">
@@ -248,15 +266,15 @@ h3{font-size:24px;line-height:1.15}
     </nav>
     <div class="hdr-right">
       <div class="lang" role="group" aria-label="Sprache / Language">
-        <button type="button" data-lang="de" aria-pressed="true">DE</button>
-        <button type="button" data-lang="en" aria-pressed="false">EN</button>
+        <button type="button" data-lang="de" lang="de" aria-pressed="true" aria-label="DE, Deutsch">DE</button>
+        <button type="button" data-lang="en" lang="en" aria-pressed="false" aria-label="EN, English">EN</button>
       </div>
-      <a class="btn btn-primary" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener" aria-label="WhatsApp"><svg><use href="#i-chat"/></svg><span>WhatsApp</span></a>
+      <a class="btn btn-primary" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span class="hdr-wa-txt">WhatsApp</span><span class="sr-only" data-i18n="newtab"> (öffnet WhatsApp in neuem Tab)</span></a>
     </div>
   </div>
 </header>
 
-<main id="top">
+<main id="top" tabindex="-1">
 
 <section class="hero dark">
   <div class="wrap hero-grid">
@@ -265,13 +283,13 @@ h3{font-size:24px;line-height:1.15}
       <h1 data-i18n="hero_h1">Google Maps im Tacho und im <span class="nw">Head-up-Display.</span></h1>
       <p class="lead" data-i18n="hero_lead">Wir installieren einen App-Store auf dein iDrive. Damit siehst du die Karte von Google Maps, Apple Maps oder Waze direkt hinter dem Lenkrad. Reine Software, ohne Umbau.</p>
       <div class="hero-cta">
-        <a class="btn btn-primary" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg><use href="#i-chat"/></svg><span data-i18n="cta_check">Per WhatsApp prüfen lassen</span></a>
+        <a class="btn btn-primary" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span data-i18n="cta_check">Per WhatsApp prüfen lassen</span><span class="sr-only" data-i18n="newtab"> (öffnet WhatsApp in neuem Tab)</span></a>
         <a class="btn btn-ghost" href="#ablauf" data-i18n="cta_how">So läuft's ab</a>
       </div>
       <ul class="facts">
-        <li><strong>89 €</strong><span data-i18n="fact1">einmalig, kein Abo</span></li>
-        <li><strong data-i18n="fact2a">30 bis 40 Min.</strong><span data-i18n="fact2">pro Installation</span></li>
-        <li><strong data-i18n="fact3a">Weltweit</strong><span data-i18n="fact3">remote oder vor Ort in Mannheim</span></li>
+        <li><strong>89 €</strong> <span data-i18n="fact1">einmalig, kein Abo</span></li>
+        <li><strong data-i18n="fact2a">30 bis 40 Min.</strong> <span data-i18n="fact2">pro Installation</span></li>
+        <li><strong data-i18n="fact3a">Weltweit</strong> <span data-i18n="fact3">remote oder vor Ort in Mannheim</span></li>
       </ul>
     </div>
     <figure class="hero-photo">
@@ -302,11 +320,11 @@ h3{font-size:24px;line-height:1.15}
       <div class="apps">
         <h3 data-i18n="apps_h3">Dazu weitere Apps</h3>
         <ul>
-          <li><strong data-i18n="app1">Fehlerscanner</strong><span data-i18n="app1d">Fehlerspeicher auslesen, ganz ohne OBD-Dongle.</span></li>
-          <li><strong data-i18n="app2">Virtueller Dyno</strong><span data-i18n="app2d">Leistungsdiagramm wie vom Prüfstand.</span></li>
-          <li><strong data-i18n="app3">Drag- und Brake-Timer</strong><span data-i18n="app3d">Beschleunigung und Bremsweg messen.</span></li>
-          <li><strong data-i18n="app4">Live-Daten</strong><span data-i18n="app4d">Daten deines Autos in Echtzeit.</span></li>
-          <li><strong data-i18n="app5">Warmlauf-Anzeige</strong><span data-i18n="app5d">Zeigt dir, wann der Motor warm genug ist.</span></li>
+          <li><strong data-i18n="app1">Fehlerscanner</strong> <span data-i18n="app1d">Fehlerspeicher auslesen, ganz ohne OBD-Dongle.</span></li>
+          <li><strong data-i18n="app2">Virtueller Dyno</strong> <span data-i18n="app2d">Leistungsdiagramm wie vom Prüfstand.</span></li>
+          <li><strong data-i18n="app3">Drag- und Brake-Timer</strong> <span data-i18n="app3d">Beschleunigung und Bremsweg messen.</span></li>
+          <li><strong data-i18n="app4">Live-Daten</strong> <span data-i18n="app4d">Daten deines Autos in Echtzeit.</span></li>
+          <li><strong data-i18n="app5">Warmlauf-Anzeige</strong> <span data-i18n="app5d">Zeigt dir, wann der Motor warm genug ist.</span></li>
         </ul>
       </div>
     </div>
@@ -321,14 +339,14 @@ h3{font-size:24px;line-height:1.15}
       <p data-i18n="how_intro">Du musst nichts Technisches können. Du schließt nur den Laptop an, den Rest machen wir.</p>
     </div>
     <ol class="steps">
-      <li><span class="num">1</span><h3 data-i18n="s1">Foto schicken</h3><p data-i18n="s1d">Schick uns per WhatsApp ein Foto von deinem Tacho. Wir prüfen, ob dein BMW kompatibel ist.</p></li>
-      <li><span class="num">2</span><h3 data-i18n="s2">Termin ausmachen</h3><p data-i18n="s2d">Wir finden einen Termin, der dir passt. Mit 30 € Anzahlung ist er fest für dich reserviert.</p></li>
-      <li><span class="num">3</span><h3 data-i18n="s3">Laptop anschließen</h3><p data-i18n="s3d">Du verbindest deinen Laptop mit einem ENET-Kabel mit dem Auto. Wir schalten uns aus der Ferne dazu.</p></li>
-      <li><span class="num">4</span><h3 data-i18n="s4">Wir installieren, du schaust zu</h3><p data-i18n="s4d">Nach 30 bis 40 Minuten ist die Karte im Tacho. Den Rest zahlst du erst, wenn alles läuft.</p></li>
+      <li><span class="num" aria-hidden="true">1</span><h3 data-i18n="s1">Foto schicken</h3><p data-i18n="s1d">Schick uns per WhatsApp ein Foto von deinem Tacho. Wir prüfen, ob dein BMW kompatibel ist.</p></li>
+      <li><span class="num" aria-hidden="true">2</span><h3 data-i18n="s2">Termin ausmachen</h3><p data-i18n="s2d">Wir finden einen Termin, der dir passt. Mit 30 € Anzahlung ist er fest für dich reserviert.</p></li>
+      <li><span class="num" aria-hidden="true">3</span><h3 data-i18n="s3">Laptop anschließen</h3><p data-i18n="s3d">Du verbindest deinen Laptop mit einem ENET-Kabel mit dem Auto. Wir schalten uns aus der Ferne dazu.</p></li>
+      <li><span class="num" aria-hidden="true">4</span><h3 data-i18n="s4">Wir installieren, du schaust zu</h3><p data-i18n="s4d">Nach 30 bis 40 Minuten ist die Karte im Tacho. Den Rest zahlst du erst, wenn alles läuft.</p></li>
     </ol>
     <div class="callout">
       <p data-i18n="onsite"><strong>Du wohnst in der Nähe?</strong> Du kannst es auch vor Ort in Mannheim machen lassen.</p>
-      <a class="btn btn-dark" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg><use href="#i-chat"/></svg><span data-i18n="cta_appt">Termin anfragen</span></a>
+      <a class="btn btn-dark" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span data-i18n="cta_appt">Termin anfragen</span><span class="sr-only" data-i18n="newtab"> (öffnet WhatsApp in neuem Tab)</span></a>
     </div>
   </div>
 </section>
@@ -341,22 +359,22 @@ h3{font-size:24px;line-height:1.15}
     <div class="price-grid">
       <div class="price-card dark">
         <p class="eyebrow" data-i18n="price_label">Installation und Einrichtung</p>
-        <p class="amount">89 €<small data-i18n="price_once">einmalig</small></p>
+        <p class="amount">89 € <small data-i18n="price_once">einmalig</small></p>
         <ul class="rows">
-          <li><span data-i18n="row1">Anzahlung bei der Terminbuchung</span><strong>30 €</strong></li>
-          <li><span data-i18n="row2">Wenn alles bei dir läuft</span><strong>59 €</strong></li>
-          <li><span data-i18n="row3">Kompatibilitäts-Check vorab</span><strong data-i18n="row3v">kostenlos</strong></li>
+          <li><span data-i18n="row1">Anzahlung bei der Terminbuchung</span> <strong>30 €</strong></li>
+          <li><span data-i18n="row2">Wenn alles bei dir läuft</span> <strong>59 €</strong></li>
+          <li><span data-i18n="row3">Kompatibilitäts-Check vorab</span> <strong data-i18n="row3v">kostenlos</strong></li>
         </ul>
-        <a class="btn btn-primary" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg><use href="#i-chat"/></svg><span data-i18n="cta_check">Per WhatsApp prüfen lassen</span></a>
+        <a class="btn btn-primary" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span data-i18n="cta_check">Per WhatsApp prüfen lassen</span><span class="sr-only" data-i18n="newtab"> (öffnet WhatsApp in neuem Tab)</span></a>
         <p class="vat" data-i18n="vat">Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.</p>
       </div>
       <div class="needs">
         <h3 data-i18n="needs_h3">Das brauchst du für remote</h3>
         <ul class="checks">
-          <li><svg><use href="#i-check"/></svg><span data-i18n="need1">Einen Laptop mit Windows 10 oder 11</span></li>
-          <li><svg><use href="#i-check"/></svg><span data-i18n="need2">Ein ENET-Kabel (ca. 10 bis 15 € bei Amazon)</span></li>
-          <li><svg><use href="#i-check"/></svg><span data-i18n="need3">Stabiles Internet am Auto, z. B. per Handy-Hotspot</span></li>
-          <li><svg><use href="#i-check"/></svg><span data-i18n="need4">30 bis 40 Minuten Zeit</span></li>
+          <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span data-i18n="need1">Einen Laptop mit Windows 10 oder 11</span></li>
+          <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span data-i18n="need2">Ein ENET-Kabel (ca. 10 bis 15 € bei Amazon)</span></li>
+          <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span data-i18n="need3">Stabiles Internet am Auto, z. B. per Handy-Hotspot</span></li>
+          <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span data-i18n="need4">30 bis 40 Minuten Zeit</span></li>
         </ul>
         <p class="fine" data-i18n="needs_note">Welches Kabel passt, sagen wir dir gern vorher per WhatsApp.</p>
       </div>
@@ -371,14 +389,14 @@ h3{font-size:24px;line-height:1.15}
     </div>
     <div class="compat">
       <div>
-        <h3><svg><use href="#i-check"/></svg><span data-i18n="yes_h">Passt</span></h3>
+        <h3><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span data-i18n="yes_h">Passt</span></h3>
         <ul>
           <li data-i18n="yes1">BMW mit iDrive 7</li>
           <li data-i18n="yes2">meist Baujahr 2019 bis 2022</li>
         </ul>
       </div>
       <div class="no">
-        <h3><svg><use href="#i-x"/></svg><span data-i18n="no_h">Passt nicht</span></h3>
+        <h3><svg aria-hidden="true" focusable="false"><use href="#i-x"/></svg><span data-i18n="no_h">Passt nicht</span></h3>
         <ul>
           <li data-i18n="no1">iDrive 6 und älter, z. B. F10 oder F30</li>
           <li data-i18n="no2">iDrive 8 und neuer</li>
@@ -387,7 +405,7 @@ h3{font-size:24px;line-height:1.15}
     </div>
     <div class="unsure">
       <p data-i18n="unsure">Nicht sicher? Schick uns ein Foto von deinem Tacho, dann sagen wir dir, ob's geht.</p>
-      <a class="btn btn-dark" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg><use href="#i-chat"/></svg><span data-i18n="cta_photo">Foto schicken</span></a>
+      <a class="btn btn-dark" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span data-i18n="cta_photo">Foto schicken</span><span class="sr-only" data-i18n="newtab"> (öffnet WhatsApp in neuem Tab)</span></a>
     </div>
   </div>
 </section>
@@ -413,7 +431,7 @@ h3{font-size:24px;line-height:1.15}
   <div class="wrap">
     <h2 data-i18n="final_h2">Prüf jetzt, ob's bei deinem BMW geht.</h2>
     <p data-i18n="final_p">Ein Foto von deinem Tacho reicht. Der Check ist kostenlos und unverbindlich.</p>
-    <a class="btn btn-primary" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg><use href="#i-chat"/></svg><span data-i18n="cta_write">Per WhatsApp schreiben</span></a>
+    <a class="btn btn-primary" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span data-i18n="cta_write">Per WhatsApp schreiben</span><span class="sr-only" data-i18n="newtab"> (öffnet WhatsApp in neuem Tab)</span></a>
   </div>
 </section>
 
@@ -430,14 +448,17 @@ h3{font-size:24px;line-height:1.15}
       <div class="ftr-links">
         <a href="impressum.html" data-i18n="imprint">Impressum</a>
         <a href="datenschutz.html" data-i18n="privacy" data-href-en="privacy.html">Datenschutz</a>
+        <a href="barrierefreiheit.html" data-i18n="a11y" data-href-en="barrierefreiheit.html#en">Barrierefreiheit</a>
       </div>
     </div>
     <p class="ftr-bottom" data-i18n="disclaimer">Unabhängiger Anbieter, nicht mit der BMW AG verbunden. BMW und iDrive sind Marken der BMW AG.</p>
   </div>
 </footer>
 
+<p class="sr-only" id="lang-status" aria-live="polite"></p>
+
 <div class="mbar" id="mbar">
-  <a class="btn btn-primary" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg><use href="#i-chat"/></svg><span data-i18n="cta_check">Per WhatsApp prüfen lassen</span></a>
+  <a class="btn btn-primary" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span data-i18n="cta_check">Per WhatsApp prüfen lassen</span><span class="sr-only" data-i18n="newtab"> (öffnet WhatsApp in neuem Tab)</span></a>
 </div>
 
 <script>
@@ -513,7 +534,9 @@ h3{font-size:24px;line-height:1.15}
     final_h2: "Check if it works on your BMW.",
     final_p: "A photo of your gauge cluster is all we need. The check is free and with no obligation.",
     cta_write: "Message us on WhatsApp",
-    imprint: "Legal notice (Impressum)", privacy: "Privacy policy",
+    imprint: "Legal notice (Impressum)", privacy: "Privacy policy", a11y: "Accessibility",
+    skip: "Skip to content",
+    newtab: " (opens WhatsApp in a new tab)",
     disclaimer: "Independent service, not affiliated with BMW AG. BMW and iDrive are trademarks of BMW AG."
   };
 
@@ -523,6 +546,7 @@ h3{font-size:24px;line-height:1.15}
   var altNodes = document.querySelectorAll("[data-i18n-alt]");
   altNodes.forEach(function(el){ DE_ALT[el.getAttribute("data-i18n-alt")] = el.getAttribute("alt"); });
 
+  var announce = false;
   function setLang(lang){
     var dict = lang === "en" ? EN : DE;
     nodes.forEach(function(el){
@@ -547,6 +571,10 @@ h3{font-size:24px;line-height:1.15}
     document.querySelectorAll(".lang button").forEach(function(b){
       b.setAttribute("aria-pressed", b.getAttribute("data-lang") === lang ? "true" : "false");
     });
+    if (announce) {
+      var st = document.getElementById("lang-status");
+      if (st) st.textContent = lang === "en" ? "Language: English" : "Sprache: Deutsch";
+    }
     try {
       var u = new URL(window.location.href);
       if (lang === "en") u.searchParams.set("lang", "en"); else u.searchParams.delete("lang");
@@ -574,6 +602,7 @@ h3{font-size:24px;line-height:1.15}
     }
   } catch (e) {}
   setLang(start);
+  announce = true;
 
   var bar = document.getElementById("mbar");
   var hero = document.querySelector(".hero");
