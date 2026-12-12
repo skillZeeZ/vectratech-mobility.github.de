@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Termin buchen · VectraTech</title>
+  <meta name="description" content="Online-Terminbuchung bei VectraTech">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self' https://vectratech-termine.vectratech.workers.dev http://localhost:8787; base-uri 'none'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230E121A'/%3E%3Cpath d='M8 9h4l4 11 4-11h4l-6.2 15h-3.6z' fill='%23E9A15B'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="bg" aria-hidden="true">
+    <span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span>
+    <div class="grain"></div>
+  </div>
+  <canvas id="confetti" aria-hidden="true"></canvas>
+
+  <header class="top">
+    <a class="brand plain-link" href="../" title="Zur Startseite"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5l8 14 8-14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span id="brandName">VectraTech</span></a>
+    <button class="ghost" id="manageBtn" type="button">Buchung verwalten</button>
+  </header>
+
+  <main class="shell">
+    <section class="hero">
+      <p class="eyebrow">Online-Terminbuchung</p>
+      <h1>Dein Termin.<br><span class="grad">In drei Klicks.</span></h1>
+      <p class="sub">Wähle einen Tag, schnapp dir einen freien 60-Minuten-Slot und fertig.</p>
+    </section>
+
+    <ol class="steps" aria-label="Fortschritt">
+      <li class="active" data-step="1"><span>1</span>Datum</li>
+      <li data-step="2"><span>2</span>Uhrzeit</li>
+      <li data-step="3"><span>3</span>Details</li>
+      <li data-step="4"><span>4</span>Fertig</li>
+    </ol>
+
+    <div class="card" id="card">
+      <!-- Schritt 1 + 2: Kalender & Slots -->
+      <div class="panel active" id="panel-pick">
+        <div class="pick-grid">
+          <div class="calendar">
+            <div class="cal-head">
+              <button class="icon" id="prevMonth" type="button" aria-label="Vorheriger Monat">‹</button>
+              <h2 id="monthLabel">–</h2>
+              <button class="icon" id="nextMonth" type="button" aria-label="Nächster Monat">›</button>
+            </div>
+            <div class="weekdays"><span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span>Sa</span><span>So</span></div>
+            <div class="days" id="days"></div>
+          </div>
+
+          <div class="slots-wrap">
+            <div class="slots-head">
+              <h3 id="slotsTitle">Wähle einen Tag</h3>
+              <p id="slotsSub" class="muted">Freie Zeiten erscheinen hier.</p>
+            </div>
+            <div class="slots" id="slots">
+              <div class="empty">
+                <div class="pulse-ring"></div>
+                <p>← Tippe auf ein Datum im Kalender</p>
+              </div>
+            </div>
+            <div class="legend">
+              <span><i class="dot free"></i>frei</span>
+              <span><i class="dot booked"></i>vergeben</span>
+              <span><i class="dot past"></i>nicht verfügbar</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Schritt 3: Formular -->
+      <div class="panel" id="panel-form">
+        <button class="back" type="button" id="backBtn">← Zurück</button>
+        <div class="summary" id="summary"></div>
+        <form id="form" novalidate>
+          <div class="field">
+            <input id="name" name="name" required minlength="2" maxlength="80" autocomplete="name" placeholder=" ">
+            <label for="name">Name *</label>
+          </div>
+          <div class="field">
+            <input id="email" name="email" type="email" required maxlength="120" autocomplete="email" placeholder=" ">
+            <label for="email">E-Mail *</label>
+          </div>
+          <div class="field">
+            <input id="phone" name="phone" type="tel" maxlength="40" autocomplete="tel" placeholder=" ">
+            <label for="phone">Telefon (optional)</label>
+          </div>
+          <div class="field">
+            <textarea id="note" name="note" rows="3" maxlength="500" placeholder=" "></textarea>
+            <label for="note">Anmerkung (optional)</label>
+          </div>
+          <label class="consent">
+            <input type="checkbox" id="consent" required>
+            <span class="box" aria-hidden="true"></span>
+            <span>Ich habe die <a href="../datenschutz.html#termin" target="_blank" rel="noopener">Datenschutzhinweise</a> gelesen und bin einverstanden, dass meine Angaben zur Terminabwicklung gespeichert werden. *</span>
+          </label>
+          <p class="error" id="formError" role="alert"></p>
+          <button class="primary" type="submit" id="submitBtn">
+            <span class="label">Termin verbindlich buchen</span>
+            <span class="spinner" aria-hidden="true"></span>
+          </button>
+        </form>
+      </div>
+
+      <!-- Schritt 4: Erfolg -->
+      <div class="panel" id="panel-done">
+        <div class="success">
+          <svg class="check" viewBox="0 0 52 52" aria-hidden="true">
+            <circle cx="26" cy="26" r="24" fill="none"/>
+            <path fill="none" d="M15 27l7 7 15-15"/>
+          </svg>
+          <h2>Termin bestätigt!</h2>
+          <p id="doneText" class="muted"></p>
+          <div class="code-box">
+            <span class="muted">Dein Buchungscode</span>
+            <strong id="doneCode">–</strong>
+            <button class="ghost small" type="button" id="copyBtn">Kopieren</button>
+          </div>
+          <p class="muted small-text">Mit dem Code kannst du den Termin über „Buchung verwalten“ stornieren.</p>
+          <a class="ghost cal-btn" id="icsLink" href="#" download>📅 Zum Kalender hinzufügen</a>
+          <button class="primary" type="button" id="againBtn"><span class="label">Weiteren Termin buchen</span></button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <span>© <span id="year"></span> VectraTech</span>
+    <nav><a href="../">Startseite</a><a href="../impressum.html">Impressum</a><a href="../datenschutz.html">Datenschutz</a></nav>
+  </footer>
+
+  <!-- Verwalten-Dialog -->
+  <dialog id="manage">
+    <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
+    <h2>Buchung verwalten</h2>
+    <p class="muted">Gib deinen 8-stelligen Buchungscode ein.</p>
+    <div class="field">
+      <input id="codeInput" maxlength="8" placeholder=" " autocomplete="off" spellcheck="false">
+      <label for="codeInput">Buchungscode</label>
+    </div>
+    <button class="primary" type="button" id="lookupBtn"><span class="label">Suchen</span></button>
+    <div id="lookupResult" class="lookup"></div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

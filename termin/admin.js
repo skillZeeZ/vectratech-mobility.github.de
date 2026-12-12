@@ -1,0 +1,287 @@
+'use strict';
+
+const $ = (s) => document.querySelector(s);
+const pad = (n) => String(n).padStart(2, '0');
+const fromYMD = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const toYMD = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const fmtDay = (ymd) => fromYMD(ymd).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+const state = { scope: 'upcoming', bookings: [], info: null, mailEnabled: false };
+
+// Login-Token liegt nur in diesem Browser-Tab (sessionStorage) und läuft nach 12 h ab.
+const API = window.TERMIN_API;
+const TOKEN_KEY = 'vt_admin_token';
+const getToken = () => { try { return sessionStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; } };
+const setToken = (t) => { try { t ? sessionStorage.setItem(TOKEN_KEY, t) : sessionStorage.removeItem(TOKEN_KEY); } catch { /* egal */ } };
+
+async function rawFetch(path, opts = {}) {
+  const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+  const t = getToken();
+  if (t) headers.Authorization = `Bearer ${t}`;
+  return fetch(API + path, { ...opts, headers });
+}
+
+async function api(path, opts = {}) {
+  let res;
+  try { res = await rawFetch(path, opts); }
+  catch { return { ok: false, status: 0, data: { error: 'Server nicht erreichbar.' } }; }
+  let data = {};
+  try { data = await res.json(); } catch { /* leer */ }
+  if (res.status === 401 && !path.endsWith('/login')) { setToken(''); showLogin(); }
+  return { ok: res.ok, status: res.status, data };
+}
+
+async function downloadCsv(e) {
+  e.preventDefault();
+  let res;
+  try { res = await rawFetch('/api/admin/export.csv'); } catch { return toast('Server nicht erreichbar.', true); }
+  if (res.status === 401) { setToken(''); return showLogin(); }
+  if (!res.ok) return toast('Export fehlgeschlagen.', true);
+  const name = (res.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/)?.[1] || 'buchungen.csv';
+  const url = URL.createObjectURL(await res.blob());
+  const a = Object.assign(document.createElement('a'), { href: url, download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+let toastTimer;
+function toast(msg, bad = false) {
+  const t = $('#toast');
+  t.textContent = msg; t.classList.toggle('bad', bad); t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ───────── Login ─────────
+function showLogin() {
+  $('#dashView').hidden = true; $('#logoutBtn').hidden = true; $('#loginView').hidden = false;
+  setTimeout(() => $('#pw').focus(), 50);
+}
+
+async function login(e) {
+  e.preventDefault();
+  const btn = e.submitter || $('#loginForm button');
+  btn.classList.add('loading'); btn.disabled = true;
+  const { ok, data } = await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ password: $('#pw').value }) });
+  btn.classList.remove('loading'); btn.disabled = false;
+  if (!ok) {
+    $('#loginError').textContent = data.error || 'Anmeldung fehlgeschlagen.';
+    const f = $('#pw').parentElement; f.classList.remove('invalid'); void f.offsetWidth; f.classList.add('invalid');
+    return;
+  }
+  setToken(data.token);
+  $('#pw').value = ''; $('#loginError').textContent = '';
+  start();
+}
+
+async function logout() {
+  setToken('');
+  showLogin();
+}
+
+// ───────── Dashboard ─────────
+async function start() {
+  const info = await api('/api/admin/info');
+  if (!info.ok) {
+    if (info.status === 503) { $('#loginView').hidden = false; $('#loginError').textContent = info.data.error; }
+    return;
+  }
+  state.info = info.data;
+  state.mailEnabled = info.data.mailEnabled;
+  $('#loginView').hidden = true; $('#dashView').hidden = false; $('#logoutBtn').hidden = false;
+  await load();
+}
+
+async function load() {
+  const { ok, data } = await api(`/api/admin/bookings?scope=${state.scope}`);
+  if (!ok) return;
+  state.bookings = data.bookings;
+  if (state.scope === 'upcoming') renderStats();
+  render();
+}
+
+function renderStats() {
+  const real = state.bookings.filter((b) => b.status !== 'blockiert');
+  const today = state.info.today;
+  const week = new Date(fromYMD(today)); week.setDate(week.getDate() + 7);
+  const weekYmd = toYMD(week);
+  const now = new Date();
+  const next = real.find((b) => { const d = fromYMD(b.date); d.setHours(b.hour + 1); return d > now; });
+  countUp($('#stToday'), real.filter((b) => b.date === today).length);
+  countUp($('#stWeek'), real.filter((b) => b.date < weekYmd).length);
+  countUp($('#stOpen'), real.filter((b) => b.status === 'offen').length);
+  $('#stNext').textContent = next
+    ? `${fromYMD(next.date).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })}, ${pad(next.hour)}:00 · ${next.name}`
+    : 'keiner';
+}
+
+function countUp(node, target) {
+  const dur = 700, t0 = performance.now();
+  (function step(t) {
+    const k = Math.min(1, (t - t0) / dur);
+    node.textContent = Math.round(target * (1 - Math.pow(1 - k, 3)));
+    if (k < 1) requestAnimationFrame(step);
+  })(t0);
+}
+
+function render() {
+  const list = $('#list');
+  list.replaceChildren();
+  const term = $('#search').value.trim().toLowerCase();
+  const rows = state.bookings.filter((b) =>
+    !term || [b.name, b.email, b.code, b.phone, b.note, b.admin_note].some((v) => v && String(v).toLowerCase().includes(term)));
+
+  if (!rows.length) {
+    list.append(el('div', { className: 'empty' }, el('div', { className: 'pulse-ring' }),
+      el('p', { textContent: term ? 'Keine Treffer.' : state.scope === 'upcoming' ? 'Keine anstehenden Termine.' : 'Keine vergangenen Termine.' })));
+    return;
+  }
+
+  let group = null, lastDate = null, i = 0;
+  for (const b of rows) {
+    if (b.date !== lastDate) {
+      lastDate = b.date;
+      group = el('div', { className: 'day-group' }, el('h3', { textContent: fmtDay(b.date) }));
+      list.append(group);
+    }
+    group.append(renderRow(b, i++));
+  }
+}
+
+function renderRow(b, i) {
+  const blocked = b.status === 'blockiert';
+  const row = el('div', { className: 'row' + (blocked ? ' blocked' : '') });
+  row.style.setProperty('--i', Math.min(i, 20));
+
+  const time = el('div', { className: 'time', textContent: `${pad(b.hour)}:00` }, el('small', { textContent: `bis ${pad(b.hour + 1)}:00` }));
+
+  const who = el('div', { className: 'who' }, el('strong', { textContent: blocked ? '⛔ Blockiert' : b.name }));
+  if (!blocked) {
+    who.append(el('a', { href: `mailto:${b.email}`, textContent: b.email }));
+    if (b.phone) who.append(el('a', { href: `tel:${b.phone.replace(/[^\d+]/g, '')}`, textContent: b.phone }));
+  }
+  if (b.note) who.append(el('div', { className: 'note', textContent: (blocked ? 'Grund: ' : '„') + b.note + (blocked ? '' : '“') }));
+  who.append(el('div', { className: 'code', textContent: b.code }));
+
+  const noteWrap = el('div', { className: 'ctl' });
+  if (!blocked) {
+    const ta = el('textarea', { className: 'inote', placeholder: 'Interne Notiz …', value: b.admin_note || '', rows: 1, maxLength: 1000 });
+    ta.setAttribute('aria-label', 'Interne Notiz');
+    ta.addEventListener('change', async () => {
+      const r = await api(`/api/admin/bookings/${b.code}`, { method: 'PATCH', body: JSON.stringify({ adminNote: ta.value }) });
+      if (r.ok) { b.admin_note = ta.value; toast('Notiz gespeichert ✓'); } else toast(r.data.error || 'Fehler', true);
+    });
+    noteWrap.append(ta);
+  }
+
+  const statusWrap = el('div', { className: 'ctl' });
+  if (blocked) statusWrap.append(el('span', { className: 'pill-blocked', textContent: 'nicht buchbar' }));
+  else {
+    const sel = el('select', { className: 'status' });
+    sel.setAttribute('aria-label', 'Status');
+    [['offen', '● Offen'], ['erledigt', '✓ Erledigt'], ['nicht_erschienen', '✕ Nicht erschienen']].forEach(([v, t]) =>
+      sel.append(el('option', { value: v, textContent: t, selected: b.status === v })));
+    sel.dataset.s = b.status;
+    sel.addEventListener('change', async () => {
+      const r = await api(`/api/admin/bookings/${b.code}`, { method: 'PATCH', body: JSON.stringify({ status: sel.value }) });
+      if (r.ok) { b.status = sel.value; sel.dataset.s = sel.value; toast('Status aktualisiert ✓'); if (state.scope === 'upcoming') renderStats(); }
+      else { sel.value = b.status; toast(r.data.error || 'Fehler', true); }
+    });
+    statusWrap.append(sel);
+  }
+
+  const del = el('button', { className: 'del', type: 'button', textContent: '🗑' });
+  del.title = blocked ? 'Blockierung aufheben' : 'Termin stornieren';
+  del.setAttribute('aria-label', del.title);
+  let armed = false, timer;
+  del.addEventListener('click', async () => {
+    if (!armed) {
+      armed = true; del.classList.add('armed'); del.textContent = blocked ? 'Freigeben?' : 'Stornieren?';
+      timer = setTimeout(() => { armed = false; del.classList.remove('armed'); del.textContent = '🗑'; }, 3500);
+      return;
+    }
+    clearTimeout(timer);
+    const notify = !blocked && state.mailEnabled ? '?notify=1' : '';
+    const r = await api(`/api/admin/bookings/${b.code}${notify}`, { method: 'DELETE' });
+    if (!r.ok) return toast(r.data.error || 'Fehler', true);
+    toast(blocked ? 'Slot wieder freigegeben ✓' : notify ? 'Storniert – Kunde wurde benachrichtigt ✓' : 'Termin storniert ✓');
+    row.classList.add('removing');
+    setTimeout(() => { state.bookings = state.bookings.filter((x) => x.code !== b.code); if (state.scope === 'upcoming') renderStats(); render(); }, 340);
+  });
+
+  row.append(time, who, noteWrap, statusWrap, el('div', { className: 'del-wrap' }, del));
+  return row;
+}
+
+// ───────── Blockieren ─────────
+const blockSel = new Set();
+async function loadBlockDay() {
+  const box = $('#blockSlots');
+  blockSel.clear();
+  box.replaceChildren();
+  const date = $('#blockDate').value;
+  if (!date) return;
+  const { ok, data } = await api(`/api/admin/day?date=${date}`);
+  if (!ok) { box.append(el('p', { className: 'muted', textContent: data.error })); return; }
+  if (data.closed) { box.append(el('p', { className: 'muted', textContent: 'An diesem Tag ist geschlossen.' })); return; }
+  data.slots.forEach((s) => {
+    const b = el('button', { type: 'button', textContent: `${pad(s.hour)}:00`, disabled: s.status !== 'free' });
+    b.title = s.status === 'free' ? 'frei' : s.status === 'booked' ? 'bereits belegt' : 'vorbei';
+    b.addEventListener('click', () => {
+      if (blockSel.has(s.hour)) { blockSel.delete(s.hour); b.classList.remove('on'); }
+      else { blockSel.add(s.hour); b.classList.add('on'); }
+    });
+    box.append(b);
+  });
+}
+
+async function saveBlock() {
+  if (!blockSel.size) return toast('Bitte mindestens einen Slot auswählen.', true);
+  const r = await api('/api/admin/block', {
+    method: 'POST',
+    body: JSON.stringify({ date: $('#blockDate').value, hours: [...blockSel], reason: $('#blockReason').value }),
+  });
+  if (!r.ok) return toast(r.data.error || 'Fehler', true);
+  toast(`${r.data.blocked} Slot(s) blockiert ✓`);
+  $('#blockDlg').close();
+  load();
+}
+
+// ───────── Init ─────────
+$('#loginForm').addEventListener('submit', login);
+$('#logoutBtn').addEventListener('click', logout);
+$('#csvBtn').addEventListener('click', downloadCsv);
+$('#search').addEventListener('input', render);
+document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x === t));
+  state.scope = t.dataset.scope;
+  load();
+}));
+$('#blockBtn').addEventListener('click', () => {
+  $('#blockDate').min = state.info.today;
+  if (!$('#blockDate').value) $('#blockDate').value = state.info.today;
+  $('#blockReason').value = '';
+  loadBlockDay();
+  $('#blockDlg').showModal();
+});
+$('#blockDate').addEventListener('change', loadBlockDay);
+$('#blockSave').addEventListener('click', saveBlock);
+$('#feedBtn').addEventListener('click', () => {
+  $('#feedUrl').textContent = state.info.feedUrl;
+  $('#mailState').textContent = state.info.mailEnabled
+    ? '✉️ E-Mail-Benachrichtigungen sind aktiv.'
+    : '✉️ E-Mail-Benachrichtigungen sind aus (im Worker RESEND_API_KEY und MAIL_FROM setzen).';
+  $('#feedDlg').showModal();
+});
+$('#feedCopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(state.info.feedUrl); toast('Adresse kopiert ✓'); }
+  catch { toast('Kopieren nicht möglich – bitte manuell markieren.', true); }
+});
+
+// Bei offener Session direkt rein, sonst Login
+(async () => {
+  if (!getToken()) { showLogin(); return; }
+  const r = await api('/api/admin/info');
+  if (r.ok) { state.info = r.data; state.mailEnabled = r.data.mailEnabled; $('#dashView').hidden = false; $('#logoutBtn').hidden = false; load(); }
+  else if (r.status === 503) { $('#loginView').hidden = false; $('#loginError').textContent = r.data.error; }
+})();
