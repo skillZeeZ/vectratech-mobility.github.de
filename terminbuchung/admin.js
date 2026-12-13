@@ -150,7 +150,7 @@ function render() {
 
 function renderRow(b, i) {
   const blocked = b.status === 'blockiert';
-  const row = el('div', { className: 'row' + (blocked ? ' blocked' : '') });
+  const row = el('div', { className: 'row' + (blocked ? ' blocked' : '') + (b.status === 'erledigt' ? ' completed' : '') });
   row.style.setProperty('--i', Math.min(i, 20));
 
   const time = el('div', { className: 'time', textContent: `${pad(b.hour)}:00` }, el('small', { textContent: `bis ${pad(b.hour + 1)}:00` }));
@@ -197,7 +197,7 @@ function renderRow(b, i) {
     sel.dataset.s = b.status;
     sel.addEventListener('change', async () => {
       const r = await api(`/api/admin/bookings/${b.code}`, { method: 'PATCH', body: JSON.stringify({ status: sel.value }) });
-      if (r.ok) { b.status = sel.value; sel.dataset.s = sel.value; toast('Status aktualisiert ✓'); if (state.scope === 'upcoming') renderStats(); }
+      if (r.ok) { b.status = sel.value; sel.dataset.s = sel.value; row.classList.toggle('completed', sel.value === 'erledigt'); toast('Status aktualisiert ✓'); if (state.scope === 'upcoming') renderStats(); }
       else { sel.value = b.status; toast(r.data.error || 'Fehler', true); }
     });
     statusWrap.append(sel);
@@ -223,6 +223,18 @@ function renderRow(b, i) {
   });
 
   const delWrap = el('div', { className: 'del-wrap' });
+  if (!blocked && b.status !== 'reserviert') {
+    if (b.status !== 'erledigt') {
+      const db = el('button', { className: 'del done', type: 'button', textContent: '✓' });
+      db.title = 'Auftrag abschließen'; db.setAttribute('aria-label', db.title);
+      db.addEventListener('click', () => openDone(b));
+      delWrap.append(db);
+    }
+    const vb = el('button', { className: 'del move', type: 'button', textContent: '⇄' });
+    vb.title = 'Termin verschieben'; vb.setAttribute('aria-label', vb.title);
+    vb.addEventListener('click', () => openMove(b));
+    delWrap.append(vb);
+  }
   if (!blocked && b.email && state.mailEnabled) {
     const mb = el('button', { className: 'del msg', type: 'button', textContent: '✉' });
     mb.title = 'Nachricht an Kunden'; mb.setAttribute('aria-label', mb.title);
@@ -233,6 +245,74 @@ function renderRow(b, i) {
   row.append(time, who, noteWrap, statusWrap, delWrap);
   return row;
 }
+
+// ───────── Auftrag abschließen ─────────
+const fmtD = (ymd) => ymd.split('-').reverse().join('.');
+let doneBooking = null;
+function openDone(b) {
+  doneBooking = b;
+  $('#doneInfo').textContent = `${b.name} · ${fmtD(b.date)} ${pad(b.hour)}:00 · ${b.serviceLabel || ''}${b.price ? ` · ${b.price} €` : ''}`;
+  const unpaid = b.payment_status !== 'bezahlt';
+  $('#donePaidWrap').hidden = !unpaid;
+  $('#donePaid').checked = unpaid && b.pay_method === 'vorort';
+  $('#doneNotify').checked = Boolean(b.email && state.mailEnabled);
+  $('#doneNotify').disabled = !(b.email && state.mailEnabled);
+  $('#doneDlg').showModal();
+}
+async function saveDone() {
+  const btn = $('#doneSave'); if (!doneBooking || btn.disabled) return;
+  btn.disabled = true; btn.classList.add('loading');
+  const r = await api(`/api/admin/bookings/${doneBooking.code}/complete`, { method: 'POST',
+    body: JSON.stringify({ notify: $('#doneNotify').checked, paidOnSite: !$('#donePaidWrap').hidden && $('#donePaid').checked }) });
+  btn.disabled = false; btn.classList.remove('loading');
+  if (!r.ok) return toast(r.data.error || 'Fehler', true);
+  Object.assign(doneBooking, r.data.booking);
+  $('#doneDlg').close();
+  toast(r.data.mailed ? 'Abgeschlossen ✓ – Bestätigung gesendet' : $('#doneNotify').checked ? 'Abgeschlossen, aber Mail fehlgeschlagen' : 'Auftrag abgeschlossen ✓', !r.data.mailed && $('#doneNotify').checked);
+  if (state.scope === 'upcoming') renderStats();
+  render();
+}
+$('#doneSave').addEventListener('click', saveDone);
+
+// ───────── Verschieben ─────────
+let moveBooking = null, moveHour = null;
+function openMove(b) {
+  moveBooking = b; moveHour = null;
+  $('#moveInfo').textContent = `${b.name} · bisher ${fmtD(b.date)} ${pad(b.hour)}:00`;
+  $('#moveDate').value = b.date;
+  $('#moveNotify').checked = Boolean(b.email && state.mailEnabled);
+  $('#moveNotify').disabled = !(b.email && state.mailEnabled);
+  $('#moveDlg').showModal();
+  loadMoveDay();
+}
+async function loadMoveDay() {
+  const box = $('#moveSlots'); box.replaceChildren(); moveHour = null;
+  const date = $('#moveDate').value; if (!date) return;
+  const { ok, data } = await api(`/api/admin/day?date=${date}`);
+  if (!ok) return box.append(el('p', { className: 'muted', textContent: data.error }));
+  if (data.closed) return box.append(el('p', { className: 'muted', textContent: 'An diesem Tag ist geschlossen.' }));
+  data.slots.forEach((s) => {
+    const current = date === moveBooking.date && s.hour === moveBooking.hour;
+    const b = el('button', { type: 'button', textContent: `${pad(s.hour)}:00`, disabled: current || s.status !== 'free' });
+    b.title = current ? 'aktueller Termin' : s.status === 'free' ? 'frei' : s.status === 'booked' ? 'bereits belegt' : 'vorbei';
+    b.addEventListener('click', () => { box.querySelectorAll('button.on').forEach((x) => x.classList.remove('on')); b.classList.add('on'); moveHour = s.hour; });
+    box.append(b);
+  });
+}
+async function saveMove() {
+  const btn = $('#moveSave'); if (!moveBooking || btn.disabled) return;
+  if (moveHour === null) return toast('Bitte einen freien Slot wählen.', true);
+  btn.disabled = true; btn.classList.add('loading');
+  const r = await api(`/api/admin/bookings/${moveBooking.code}/move`, { method: 'POST',
+    body: JSON.stringify({ date: $('#moveDate').value, hour: moveHour, notify: $('#moveNotify').checked }) });
+  btn.disabled = false; btn.classList.remove('loading');
+  if (!r.ok) { toast(r.data.error || 'Fehler', true); return loadMoveDay(); }
+  $('#moveDlg').close();
+  toast(r.data.mailed ? 'Verschoben ✓ – Kunde informiert' : $('#moveNotify').checked ? 'Verschoben, aber Mail fehlgeschlagen' : 'Verschoben ✓', !r.data.mailed && $('#moveNotify').checked);
+  load();
+}
+$('#moveDate').addEventListener('change', loadMoveDay);
+$('#moveSave').addEventListener('click', saveMove);
 
 // ───────── Nachricht an Kunden ─────────
 let msgBooking = null, msgRow = null;

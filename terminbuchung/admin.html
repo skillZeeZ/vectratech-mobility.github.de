@@ -88,6 +88,29 @@
     <p class="muted small-text" id="mailState"></p>
   </dialog>
 
+  <!-- Auftrag abschließen -->
+  <dialog id="doneDlg">
+    <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
+    <h2>Auftrag abschließen</h2>
+    <p class="muted" id="doneInfo"></p>
+    <div id="donePaidWrap">
+    <label class="consent"><input type="checkbox" id="donePaid" checked><span class="box" aria-hidden="true"></span><span>Kartenzahlung vor Ort erhalten</span></label>
+    </div>
+    <label class="consent"><input type="checkbox" id="doneNotify" checked><span class="box" aria-hidden="true"></span><span>Bestätigung der erbrachten Leistung per Mail an den Kunden senden</span></label>
+    <button class="primary" type="button" id="doneSave"><span class="label">Auftrag abschließen</span></button>
+  </dialog>
+
+  <!-- Verschieben -->
+  <dialog id="moveDlg">
+    <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
+    <h2>Termin verschieben</h2>
+    <p class="muted" id="moveInfo"></p>
+    <div class="field"><input id="moveDate" type="date" placeholder=" "><label for="moveDate">Neues Datum</label></div>
+    <div id="moveSlots" class="block-slots"></div>
+    <label class="consent"><input type="checkbox" id="moveNotify" checked><span class="box" aria-hidden="true"></span><span>Kunden per Mail über den neuen Termin informieren</span></label>
+    <button class="primary" type="button" id="moveSave"><span class="label">Verschieben</span></button>
+  </dialog>
+
   <!-- Nachricht an Kunden -->
   <dialog id="msgDlg">
     <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
