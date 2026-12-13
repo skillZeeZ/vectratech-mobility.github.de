@@ -303,7 +303,7 @@ function confetti() {
   const dpr = window.devicePixelRatio || 1;
   c.width = innerWidth * dpr; c.height = innerHeight * dpr;
   ctx.scale(dpr, dpr);
-  const colors = ['#7c5cff', '#22d3ee', '#f472b6', '#34d399', '#fbbf24', '#ffffff'];
+  const colors = ['#E9A15B', '#F2B57A', '#C9783A', '#A8652A', '#EEF0F3', '#ffffff'];
   const parts = Array.from({ length: 160 }, () => ({
     x: innerWidth / 2 + (Math.random() - 0.5) * 120,
     y: innerHeight * 0.45,
