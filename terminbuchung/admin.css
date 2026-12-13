@@ -183,3 +183,43 @@ input[type="date"] { color-scheme: dark; }
 .new-more[open] summary { color: var(--text); }
 #newDlg .consent input:disabled + .box { opacity: .4; }
 @media (max-width: 520px) { #newDlg .field-row.new-two { grid-template-columns: 1fr; gap: 0; } }
+
+/* ───────── Live: laufender / nächster Termin ───────── */
+@property --live-ang { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.live { position: relative; margin: 10px 0 18px; padding: 22px 24px; border-radius: 22px; background: linear-gradient(135deg, rgba(233,161,91,.16), rgba(23,28,38,.85) 55%); border: 1px solid rgba(233,161,91,.35); box-shadow: 0 24px 60px -28px rgba(233,161,91,.55); animation: rise .6s var(--ease) both; overflow: hidden; }
+.live.now::before { content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 2px; pointer-events: none;
+  background: conic-gradient(from var(--live-ang), transparent 0 60%, #ffe2b8 72%, var(--accent) 80%, transparent 92%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: liveSpin 4s linear infinite; }
+@keyframes liveSpin { to { --live-ang: 360deg; } }
+.live.soon { background: linear-gradient(135deg, rgba(96,165,250,.12), rgba(23,28,38,.85) 55%); border-color: rgba(96,165,250,.3); box-shadow: 0 20px 50px -30px rgba(96,165,250,.5); }
+.live.done { background: linear-gradient(135deg, rgba(52,211,153,.13), rgba(23,28,38,.85) 55%); border-color: rgba(52,211,153,.35); box-shadow: none; }
+.live-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-2); }
+.live.soon .live-head { color: #93c5fd; } .live.done .live-head { color: var(--ok); }
+.live-dot { width: 10px; height: 10px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 0 0 rgba(239,68,68,.7); animation: liveDot 1.6s ease-out infinite; }
+.live.soon .live-dot { background: #60a5fa; animation: none; } .live.done .live-dot { background: var(--ok); animation: none; }
+@keyframes liveDot { 70% { box-shadow: 0 0 0 10px rgba(239,68,68,0); } 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); } }
+.live-time { margin-left: auto; font-size: 13px; letter-spacing: .02em; text-transform: none; color: var(--muted); font-weight: 600; }
+.live-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px 24px; align-items: center; margin-top: 12px; }
+.live-name { font-size: clamp(1.5rem, 3vw, 2.1rem); font-weight: 800; letter-spacing: -.02em; line-height: 1.1; margin: 0; }
+.live-svc { margin: 6px 0 10px; color: var(--muted); font-size: 14px; }
+.live-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.live-tags span { padding: 4px 10px; border-radius: 999px; font-size: 12px; border: 1px solid var(--card-border); color: var(--muted); }
+.live-tags .paid { color: var(--ok); border-color: rgba(52,211,153,.4); }
+.live-tags .warn { color: #fbbf24; border-color: rgba(251,191,36,.4); }
+.live-note { margin-top: 10px; font-size: 14px; color: var(--muted); }
+.live-count { text-align: right; }
+.live-count strong { display: block; font-size: 2.6rem; font-weight: 800; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.live-count span { font-size: 13px; color: var(--muted); }
+.live-bar { grid-column: 1 / -1; height: 6px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; }
+.live-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent-3), var(--accent), #ffe2b8); transition: width 1s var(--ease); box-shadow: 0 0 14px var(--accent); }
+.live-acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.live-acts a, .live-acts button { text-decoration: none; }
+.live .lc-box { margin-top: 10px; }
+@media (max-width: 640px) {
+  .live { padding: 18px; }
+  .live-body { grid-template-columns: minmax(0, 1fr); }
+  .live-count { text-align: left; display: flex; align-items: baseline; gap: 8px; }
+  .live-count strong { font-size: 2rem; }
+  .live-time { margin-left: 0; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .live, .live::before, .live-dot { animation: none !important; } }

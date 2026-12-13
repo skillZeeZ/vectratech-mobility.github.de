@@ -725,3 +725,81 @@ $('#feedCopy').addEventListener('click', async () => {
   if (r.ok) { state.info = r.data; state.mailEnabled = r.data.mailEnabled; $('#dashView').hidden = false; $('#logoutBtn').hidden = false; pushState(); load(); }
   else if (r.status === 503) { $('#loginView').hidden = false; $('#loginError').textContent = r.data.error; }
 })();
+
+// ───────── Live-Anzeige: laufender Termin (mit Fortschritt) bzw. nächster Termin heute (Countdown) ─────────
+const berlinNow = () => {
+  const o = {};
+  for (const p of new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date())) o[p.type] = p.value;
+  return { ymd: `${o.year}-${o.month}-${o.day}`, h: Number(o.hour), min: Number(o.minute) + Number(o.second) / 60 };
+};
+const SOON_MIN = 120; // so lange vorher wird der nächste Termin hervorgehoben
+let liveUpcoming = [], liveKey = '';
+async function liveFetch() {
+  if (state.scope === 'upcoming' && state.bookings.length) { liveUpcoming = state.bookings; return; }
+  const r = await api('/api/admin/bookings?scope=upcoming');
+  if (r.ok) liveUpcoming = r.data.bookings;
+}
+function liveTags(b) {
+  const t = [];
+  const paid = b.payment_status === 'bezahlt';
+  t.push(el('span', { className: paid ? 'paid' : 'warn', textContent: paid ? '✓ bezahlt' : b.pay_method === 'vorort' ? 'zahlt vor Ort mit Karte' : 'unbezahlt' }));
+  if (b.location) t.push(el('span', { textContent: b.location === 'vorort' ? '📍 vor Ort' : '💻 remote' }));
+  if (b.lang && b.lang !== 'de') t.push(el('span', { textContent: b.lang.toUpperCase() }));
+  if (b.vin) t.push(el('span', { textContent: `VIN ${b.vin}` }));
+  if (b.tz && b.tz !== 'Europe/Berlin') t.push(el('span', { textContent: `🕐 ${b.tz}` }));
+  if (b.unread) t.push(el('span', { className: 'warn', textContent: `✉ ${b.unread} ungelesen` }));
+  return t;
+}
+function renderLive() {
+  const box = $('#live');
+  if (!box || $('#dashView').hidden) return;
+  const now = berlinNow();
+  const real = liveUpcoming.filter((b) => b.status !== 'blockiert' && b.status !== 'reserviert' && b.date === now.ymd);
+  const cur = real.find((b) => b.hour === now.h);
+  const next = !cur && real.filter((b) => b.hour > now.h).sort((a, c) => a.hour - c.hour)[0];
+  const minsTo = next ? (next.hour - now.h) * 60 - now.min : Infinity;
+  const b = cur || (minsTo <= SOON_MIN ? next : null);
+  if (!b) { box.hidden = true; liveKey = ''; return; }
+  const mode = cur ? (b.status === 'erledigt' ? 'done' : 'now') : 'soon';
+  const left = cur ? Math.max(0, Math.ceil(60 - now.min)) : Math.max(0, Math.ceil(minsTo));
+  const pct = cur ? Math.min(100, (now.min / 60) * 100) : 0;
+  // Nur Countdown/Balken nachführen, solange sich Termin und Zustand nicht ändern (Buttons bleiben stabil)
+  const key = `${b.code}|${mode}|${b.payment_status}|${b.unread}|${b.lcApproved}`;
+  if (key === liveKey) {
+    const s = box.querySelector('.live-count strong'); if (s) s.textContent = cur || left < 60 ? `${left}` : `${Math.floor(left / 60)}:${pad(left % 60)}`;
+    const bar = box.querySelector('.live-bar i'); if (bar) bar.style.width = `${pct.toFixed(1)}%`;
+    return;
+  }
+  liveKey = key;
+  box.className = `live ${mode}`;
+  box.hidden = false;
+  const head = el('div', { className: 'live-head' }, el('span', { className: 'live-dot' }),
+    el('span', { textContent: mode === 'now' ? 'Läuft gerade' : mode === 'done' ? 'Gerade abgeschlossen' : 'Als Nächstes' }),
+    el('span', { className: 'live-time', textContent: `heute ${pad(b.hour)}:00–${pad(b.hour + 1)}:00 · ${b.code}` }));
+  const info = el('div', {}, el('h2', { className: 'live-name', textContent: b.name }),
+    el('p', { className: 'live-svc', textContent: `${b.serviceLabel || ''}${b.price ? ` · ${b.price} €` : ''}` }),
+    el('div', { className: 'live-tags' }, ...liveTags(b)));
+  if (b.note) info.append(el('div', { className: 'live-note', textContent: `„${b.note}“` }));
+  if (b.lcCode) info.append(lcBox(b));
+  const cnt = el('div', { className: 'live-count' },
+    el('strong', { textContent: cur || left < 60 ? `${left}` : `${Math.floor(left / 60)}:${pad(left % 60)}` }),
+    el('span', { textContent: cur ? 'Min. übrig' : left < 60 ? 'Min. bis Start' : 'Std. bis Start' }));
+  const body = el('div', { className: 'live-body' }, info, cnt);
+  if (cur) { const bar = el('div', { className: 'live-bar' }, el('i')); bar.firstChild.style.width = `${pct.toFixed(1)}%`; body.append(bar); }
+  const acts = el('div', { className: 'live-acts' });
+  if (b.phone) acts.append(el('a', { className: 'ghost small', href: `tel:${b.phone.replace(/[^\d+]/g, '')}`, textContent: `📞 ${b.phone}` }));
+  const wa = b.phone && b.phone.replace(/[^\d]/g, '');
+  if (wa) acts.append(el('a', { className: 'ghost small', href: `https://wa.me/${wa}`, target: '_blank', rel: 'noopener', textContent: '💬 WhatsApp' }));
+  if (b.email) { const m = el('button', { className: 'ghost small', type: 'button', textContent: '✉ Nachricht' }); m.addEventListener('click', () => openMsg(b, null)); acts.append(m); }
+  if (b.status !== 'erledigt') { const d = el('button', { className: 'ghost small', type: 'button', textContent: '✓ Abschließen' }); d.addEventListener('click', () => openDone(b)); acts.append(d); }
+  if (!cur) { const v = el('button', { className: 'ghost small', type: 'button', textContent: '⇄ Verschieben' }); v.addEventListener('click', () => openMove(b)); acts.append(v); }
+  body.append(acts);
+  box.replaceChildren(head, body);
+}
+const liveRefresh = async () => { try { await liveFetch(); } catch { /* offline */ } liveKey = ''; renderLive(); };
+// nach jedem Laden der Liste (anstehend) mitziehen
+const _loadOrig = load;
+load = async function () { await _loadOrig(); if (state.scope === 'upcoming') { liveUpcoming = state.bookings; liveKey = ''; renderLive(); } else if (!liveUpcoming.length) liveRefresh(); };
+setInterval(renderLive, 15000);
+setInterval(() => { if (!$('#dashView').hidden && !document.hidden) liveRefresh(); }, 120000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#dashView').hidden) liveRefresh(); });
