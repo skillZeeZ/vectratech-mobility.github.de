@@ -14,19 +14,19 @@
 
   var L = {
     de: { stand: "Stand {d} · {n} Apps", src: "Quelle", pkg: "Zum Paket", by: "von", page: "Seite {p} von {t}", prev: "Vorherige Seite", next: "Nächste Seite",
-          lc: "CarPlay-Karte groß im Tacho, mit Aussparung um die Rundinstrumente und digitaler Geschwindigkeit. Unsere eigene App, im Komplettpaket enthalten.", lcTag: "von uns" },
+          lc: "CarPlay-Karte groß im Tacho, mit Aussparung um die Rundinstrumente und digitaler Geschwindigkeit. Wir richten sie ein und betreuen sie, im Komplettpaket enthalten.", lcTag: "im Paket", lcBy: "betreut von VectraTech" },
     en: { stand: "Updated {d} · {n} apps", src: "Source", pkg: "See package", by: "by", page: "Page {p} of {t}", prev: "Previous page", next: "Next page",
-          lc: "A large CarPlay map in your cluster, shaped around the dials, with digital speed. Our own app, included in the complete package.", lcTag: "ours" },
+          lc: "A large CarPlay map in your cluster, shaped around the dials, with digital speed. Set up and managed by us, included in the complete package.", lcTag: "in package", lcBy: "managed by VectraTech" },
     pl: { stand: "Stan {d} · {n} aplikacji", src: "Źródło", pkg: "Do pakietu", by: "od", page: "Strona {p} z {t}", prev: "Poprzednia strona", next: "Następna strona",
-          lc: "Duża mapa CarPlay w zegarach, wokół wskaźników, z cyfrową prędkością. Nasza własna aplikacja, w pakiecie kompletnym.", lcTag: "nasza" },
+          lc: "Duża mapa CarPlay w zegarach, wokół wskaźników, z cyfrową prędkością. Instalujemy ją i nią zarządzamy, w pakiecie kompletnym.", lcTag: "w pakiecie", lcBy: "zarządzana przez VectraTech" },
     ru: { stand: "Обновлено {d} · {n} приложений", src: "Источник", pkg: "К пакету", by: "от", page: "Страница {p} из {t}", prev: "Предыдущая страница", next: "Следующая страница",
-          lc: "Большая карта CarPlay в приборной панели вокруг циферблатов, с цифровой скоростью. Наше собственное приложение, входит в полный пакет.", lcTag: "наше" },
+          lc: "Большая карта CarPlay в приборной панели вокруг циферблатов, с цифровой скоростью. Мы его устанавливаем и сопровождаем, входит в полный пакет.", lcTag: "в пакете", lcBy: "сопровождение VectraTech" },
     hr: { stand: "Stanje {d} · {n} aplikacija", src: "Izvor", pkg: "Do paketa", by: "od", page: "Stranica {p} od {t}", prev: "Prethodna stranica", next: "Sljedeća stranica",
-          lc: "Velika CarPlay karta u instrument ploči, oko satova, s digitalnom brzinom. Naša vlastita aplikacija, u kompletnom paketu.", lcTag: "naša" },
+          lc: "Velika CarPlay karta u instrument ploči, oko satova, s digitalnom brzinom. Mi je postavljamo i održavamo, u kompletnom paketu.", lcTag: "u paketu", lcBy: "održava VectraTech" },
     sq: { stand: "Gjendja {d} · {n} aplikacione", src: "Burimi", pkg: "Te paketa", by: "nga", page: "Faqja {p} nga {t}", prev: "Faqja e mëparshme", next: "Faqja tjetër",
-          lc: "Hartë e madhe CarPlay në panelin e treguesve, rreth orëve, me shpejtësi digjitale. Aplikacioni ynë, i përfshirë në paketën e plotë.", lcTag: "jona" }
+          lc: "Hartë e madhe CarPlay në panelin e treguesve, rreth orëve, me shpejtësi digjitale. Ne e instalojmë dhe e mirëmbajmë, i përfshirë në paketën e plotë.", lcTag: "në paketë", lcBy: "mirëmbahet nga VectraTech" }
   };
-  // Unsere eigene App: nur iDrive 7 (KOMBI4), führt zu den Paketen statt zu GitHub
+  // Von uns eingerichtet und betreut (nicht von uns entwickelt): nur iDrive 7 (KOMBI4), führt zu den Paketen statt zu GitHub
   var FEATURED = { id: "livecockpit", title: "LiveCockpit", author: "VectraTech", hmi: ["ID7"], feat: true, url: "#preis" };
 
   var data = null, hmi = "ID7", items = [], page = 0, sel = 0, perPage = 12, pages = 1;
@@ -76,7 +76,7 @@
       if (a.feat) b.appendChild(el("em", null, T("lcTag")));
       b.appendChild(icon(a));
       b.appendChild(el("span", null, a.title));
-      b.appendChild(el("small", null, a.author));
+      b.appendChild(el("small", null, a.feat ? T("lcBy") : a.author));
       b.addEventListener("click", function () { userAct(); select(k); });
       b.addEventListener("focus", function () { userAct(); select(k); });
       li.appendChild(b); grid.appendChild(li);
@@ -162,7 +162,7 @@
       var li = el("li"); li.appendChild(icon(a));
       var b = el("b"), ln = el("a", null, a.title); ln.href = a.url;
       if (!a.feat) { ln.target = "_blank"; ln.rel = "noopener"; }
-      b.appendChild(ln); b.appendChild(el("small", null, T("by") + " " + a.author + " · " + a.hmi.map(function (h) { return h.replace("ID", "iDrive "); }).join(", ")));
+      b.appendChild(ln); b.appendChild(el("small", null, (a.feat ? T("lcBy") : T("by") + " " + a.author) + " · " + a.hmi.map(function (h) { return h.replace("ID", "iDrive "); }).join(", ")));
       li.appendChild(b); li.appendChild(el("p", null, desc(a)));
       list.appendChild(li);
     });
