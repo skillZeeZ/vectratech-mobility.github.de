@@ -129,7 +129,7 @@ function render() {
   list.replaceChildren();
   const term = $('#search').value.trim().toLowerCase();
   const rows = state.bookings.filter((b) =>
-    !term || [b.name, b.email, b.code, b.phone, b.note, b.admin_note].some((v) => v && String(v).toLowerCase().includes(term)));
+    !term || [b.name, b.email, b.code, b.phone, b.note, b.admin_note, b.serviceLabel].some((v) => v && String(v).toLowerCase().includes(term)));
 
   if (!rows.length) {
     list.append(el('div', { className: 'empty' }, el('div', { className: 'pulse-ring' }),
@@ -156,6 +156,7 @@ function renderRow(b, i) {
   const time = el('div', { className: 'time', textContent: `${pad(b.hour)}:00` }, el('small', { textContent: `bis ${pad(b.hour + 1)}:00` }));
 
   const who = el('div', { className: 'who' }, el('strong', { textContent: blocked ? '⛔ Blockiert' : b.name }));
+  if (!blocked && b.serviceLabel) who.append(el('div', { className: 'service-tag', textContent: b.serviceLabel }));
   if (!blocked) {
     who.append(el('a', { href: `mailto:${b.email}`, textContent: b.email }));
     if (b.phone) who.append(el('a', { href: `tel:${b.phone.replace(/[^\d+]/g, '')}`, textContent: b.phone }));

@@ -205,6 +205,21 @@ function renderSummary() {
 }
 
 // ───────── Formular ─────────
+function renderServices() {
+  const box = $('#services');
+  for (const s of state.config.services || []) {
+    const label = document.createElement('label');
+    label.className = 'service';
+    const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'service', value: s.id, required: true });
+    input.addEventListener('change', () => box.classList.remove('invalid'));
+    const dot = Object.assign(document.createElement('span'), { className: 'radio' });
+    dot.setAttribute('aria-hidden', 'true');
+    label.append(input, dot, Object.assign(document.createElement('span'), { textContent: s.label }));
+    box.append(label);
+  }
+}
+const selectedService = () => document.querySelector('input[name="service"]:checked');
+
 function validate() {
   let ok = true;
   const name = $('#name'), email = $('#email');
@@ -217,6 +232,11 @@ function validate() {
 async function submit(e) {
   e.preventDefault();
   $('#formError').textContent = '';
+  if (!selectedService()) {
+    const box = $('#services'); box.classList.remove('invalid'); void box.offsetWidth; box.classList.add('invalid');
+    $('#formError').textContent = 'Bitte wähle eine Leistung aus.';
+    return;
+  }
   if (!validate()) { $('#formError').textContent = 'Bitte Name und gültige E-Mail angeben.'; return; }
   if (!$('#consent').checked) { $('#formError').textContent = 'Bitte bestätige die Datenschutzhinweise.'; return; }
 
@@ -226,6 +246,7 @@ async function submit(e) {
   const payload = {
     date: state.selectedDate,
     hour: state.selectedSlot.hour,
+    service: selectedService().value,
     name: $('#name').value,
     email: $('#email').value,
     phone: $('#phone').value,
@@ -246,7 +267,7 @@ async function submit(e) {
 
 function success(b) {
   const date = fromYMD(b.date);
-  $('#doneText').textContent = `${b.name}, wir sehen uns am ${fmtLong(date)} von ${b.label} Uhr.`;
+  $('#doneText').textContent = `${b.name}, wir sehen uns am ${fmtLong(date)} von ${b.label} Uhr. Leistung: ${b.serviceLabel}.`;
   $('#doneCode').textContent = b.code;
   $('#icsLink').href = `${API}/api/bookings/${b.code}.ics`;
   setStep(4);
@@ -280,7 +301,8 @@ async function lookup() {
   cal.textContent = '📅 In Kalender speichern';
 
   const p = document.createElement('p');
-  p.textContent = `${data.name} · ${fmtLong(fromYMD(data.date))}, ${pad(data.hour)}:00 – ${pad(data.hour + 1)}:00 Uhr`;
+  p.textContent = `${data.name} · ${fmtLong(fromYMD(data.date))}, ${pad(data.hour)}:00 – ${pad(data.hour + 1)}:00 Uhr`
+    + (data.serviceLabel ? ` · ${data.serviceLabel}` : '');
   const del = document.createElement('button');
   del.type = 'button'; del.className = 'danger'; del.textContent = 'Termin stornieren';
   let armed = false;
@@ -336,6 +358,7 @@ async function init() {
   const { ok, data } = await api('/api/config');
   if (!ok) { toast('Terminbuchung gerade nicht erreichbar – bitte später erneut versuchen.', true); return; }
   state.config = data;
+  renderServices();
   state.today = fromYMD(data.today);
   state.maxDate = new Date(state.today); state.maxDate.setDate(state.maxDate.getDate() + data.bookingHorizonDays);
   state.viewMonth = new Date(state.today.getFullYear(), state.today.getMonth(), 1);
