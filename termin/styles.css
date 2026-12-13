@@ -3,6 +3,11 @@
 @font-face{font-family:"Barlow";src:url(../assets/fonts/barlow-latin-500-normal.woff2) format("woff2");font-weight:500;font-display:swap}
 @font-face{font-family:"Barlow";src:url(../assets/fonts/barlow-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
 @font-face{font-family:"Barlow Condensed";src:url(../assets/fonts/barlow-condensed-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Barlow";src:url(../assets/fonts/barlow-latin-ext-400-normal.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Barlow";src:url(../assets/fonts/barlow-latin-ext-500-normal.woff2) format("woff2");font-weight:500;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Barlow";src:url(../assets/fonts/barlow-latin-ext-600-normal.woff2) format("woff2");font-weight:600;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Barlow Condensed";src:url(../assets/fonts/barlow-condensed-latin-ext-700-normal.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+:lang(ru) body, :lang(ru) h1,:lang(ru) h2,:lang(ru) h3{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
 h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;letter-spacing:.003em}
 :root {
   --bg: #0E121A;
@@ -417,9 +422,11 @@ dialog p { margin: 0 0 18px; }
 
 /* Sprache, Ort/Zahlweise, VIN, Voraussetzungen */
 .top-actions { display: flex; align-items: center; gap: 10px; }
-.lang-switch { display: flex; border: 1px solid var(--card-border); border-radius: 999px; overflow: hidden; }
-.lang-switch button { background: transparent; color: var(--muted); border: 0; padding: 8px 11px; font: 600 12px/1 inherit; cursor: pointer; }
-.lang-switch button[aria-pressed="true"] { background: rgba(233,161,91,.18); color: var(--text); }
+.lang-switch { display: flex; }
+.lang-switch select { appearance: none; background: transparent; color: var(--text); border: 1px solid var(--card-border); border-radius: 999px;
+  padding: 8px 12px; font: 600 12px/1 inherit; cursor: pointer; max-width: 9.5em; text-overflow: ellipsis; }
+.lang-switch select option { color: #111; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .steps li b { font-weight: inherit; }
 .service .service-name { display: grid; gap: 2px; }
 .service .service-name strong { font-weight: 500; }

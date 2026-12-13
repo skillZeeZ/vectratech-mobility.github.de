@@ -20,10 +20,17 @@
   <header class="top">
     <a class="brand plain-link" href="../" id="homeLink" title="Zur Startseite"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5l8 14 8-14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span id="brandName">VectraTech</span></a>
     <div class="top-actions">
-      <div class="lang-switch" role="group" aria-label="Sprache / Language">
-        <button type="button" data-lang="de" aria-pressed="true">DE</button>
-        <button type="button" data-lang="en" aria-pressed="false">EN</button>
-      </div>
+      <label class="lang-switch">
+        <span class="sr-only">Sprache / Language</span>
+        <select id="langSelect" aria-label="Sprache / Language">
+          <option value="de" lang="de">DE · Deutsch</option>
+          <option value="en" lang="en">EN · English</option>
+          <option value="pl" lang="pl">PL · Polski</option>
+          <option value="ru" lang="ru">RU · Русский</option>
+          <option value="hr" lang="hr">BKS · Bosanski/Hrvatski/Srpski</option>
+          <option value="sq" lang="sq">SQ · Shqip</option>
+        </select>
+      </label>
       <button class="ghost" id="manageBtn" type="button" data-t="manage">Buchung verwalten</button>
     </div>
   </header>
@@ -250,6 +257,10 @@
 
   <script src="config.js"></script>
   <script src="i18n.js"></script>
+  <script src="i18n/pl.js"></script>
+  <script src="i18n/ru.js"></script>
+  <script src="i18n/hr.js"></script>
+  <script src="i18n/sq.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

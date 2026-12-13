@@ -9,14 +9,17 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
 
 // ───────── Sprache ─────────
+// Neue Sprache: Datei i18n/<code>.js anlegen, in index.html einbinden und hier eintragen
+const LANGS = { de: 'de-DE', en: 'en-GB', pl: 'pl-PL', ru: 'ru-RU', hr: 'hr-HR', sq: 'sq-AL' };
 let lang = 'de';
-const locale = () => (lang === 'en' ? 'en-GB' : 'de-DE');
+const locale = () => LANGS[lang] || 'de-DE';
+const langQuery = (sep = '?') => (lang === 'de' ? '' : `${sep}lang=${lang}`);
 function t(key, vars = {}) {
   const s = (window.I18N[lang] || window.I18N.de)[key] ?? window.I18N.de[key] ?? key;
   return typeof s === 'string' ? s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? '')) : s;
 }
 const fmtLong = (d) => d.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-const timeText = (h) => (lang === 'en' ? `${pad(h)}:00–${pad(h + 1)}:00` : `${pad(h)}:00 – ${pad(h + 1)}:00`);
+const timeText = (h) => (lang === 'de' ? `${pad(h)}:00 – ${pad(h + 1)}:00` : `${pad(h)}:00–${pad(h + 1)}:00`);
 // Termine sind deutsche Zeit. Für Kunden in anderen Zeitzonen zeigen wir die Ortszeit zusätzlich an.
 const USER_TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } })();
 const BERLIN = 'Europe/Berlin';
@@ -46,23 +49,23 @@ function localFull(ymd, hour) {
   const tm = (x) => new Date(x).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   return t('localFull', { tz: USER_TZ, date: d, time: `${tm(ms)}–${tm(ms + 3600000)}` });
 }
-const svcLabel = (s) => (lang === 'en' ? s.labelEn || s.label : s.label);
+const svcLabel = (s) => s.labels?.[lang] || (lang === 'de' ? s.label : s.labelEn || s.label);
 const svcById = (id) => (state.config?.services || []).find((s) => s.id === id);
 
 function applyLang(next, { persist = true } = {}) {
-  lang = next === 'en' ? 'en' : 'de';
+  lang = LANGS[next] && window.I18N[next] ? next : 'de';
   document.documentElement.lang = lang;
   document.title = t('title');
   document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); });
   document.querySelectorAll('[data-t-html]').forEach((el) => { el.innerHTML = t(el.dataset.tHtml); });
-  document.querySelectorAll('.lang-switch button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+  $('#langSelect').value = lang;
   $('#weekdays').replaceChildren(...t('weekdays').map((w) => Object.assign(document.createElement('span'), { textContent: w })));
-  const q = lang === 'en' ? '?lang=en' : '';
+  const q = langQuery();
   $('#homeLink').href = `../${q}`; $('#homeLink').title = t('homeTitle');
   $('#footHome').href = `../${q}`;
-  $('#footPrivacy').href = lang === 'en' ? '../privacy.html' : '../datenschutz.html';
+  $('#footPrivacy').href = lang === 'de' ? '../datenschutz.html' : '../privacy.html';
   if (persist) {
-    try { const u = new URL(location.href); if (lang === 'en') u.searchParams.set('lang', 'en'); else u.searchParams.delete('lang'); history.replaceState(null, '', u); } catch { /* egal */ }
+    try { const u = new URL(location.href); if (lang !== 'de') u.searchParams.set('lang', lang); else u.searchParams.delete('lang'); history.replaceState(null, '', u); } catch { /* egal */ }
   }
   if (!state.config) return;
   renderCalendar();
@@ -296,7 +299,7 @@ function renderServices() {
     dot.setAttribute('aria-hidden', 'true');
     const nameEl = Object.assign(document.createElement('span'), { className: 'service-name' });
     nameEl.append(Object.assign(document.createElement('strong'), { textContent: svcLabel(s) }));
-    const note = lang === 'en' ? s.noteEn : s.note;
+    const note = s.notes?.[lang] || (lang === 'de' ? s.note : s.noteEn);
     if (note) nameEl.append(Object.assign(document.createElement('small'), { className: 'service-note', textContent: `ⓘ ${note}` }));
     label.append(input, dot, nameEl,
       Object.assign(document.createElement('span'), { className: 'service-price', textContent: `${s.price} €` }));
@@ -561,7 +564,10 @@ function confetti() {
 async function init() {
   const qs = new URLSearchParams(location.search);
   let startLang = qs.get('lang');
-  if (!startLang) startLang = (navigator.languages || [navigator.language || 'de']).some((l) => String(l).toLowerCase().startsWith('de')) ? 'de' : 'en';
+  if (!startLang) { // erste Browsersprache, die wir anbieten (bs/sr/sh/cnr → BKS), sonst Englisch
+    const map = { bs: 'hr', sr: 'hr', sh: 'hr', cnr: 'hr' };
+    startLang = (navigator.languages || [navigator.language || 'de']).map((l) => String(l).toLowerCase().split('-')[0]).map((l) => map[l] || l).find((l) => LANGS[l]) || 'en';
+  }
   applyLang(startLang, { persist: false });
   $('#year').textContent = new Date().getFullYear();
 
@@ -576,7 +582,7 @@ async function init() {
   $('#brandName').textContent = data.businessName;
   applyLang(lang, { persist: false });
 
-  document.querySelectorAll('.lang-switch button').forEach((b) => b.addEventListener('click', () => applyLang(b.dataset.lang)));
+  $('#langSelect').addEventListener('change', (e) => applyLang(e.target.value));
   $('#prevMonth').addEventListener('click', () => changeMonth(-1));
   $('#nextMonth').addEventListener('click', () => changeMonth(1));
   $('#form').addEventListener('submit', submit);
@@ -617,7 +623,7 @@ async function init() {
   if (!code && /^[A-F0-9]{8}$/.test(open)) { await checkPayment(open, { tries: 1 }); }
   addEventListener('pageshow', (e) => { if (e.persisted) { let c = ''; try { c = sessionStorage.getItem('vt-pending') || ''; } catch { /* egal */ } if (c) checkPayment(c, { tries: 1 }); } });
   if (/^[A-F0-9]{8}$/.test(code)) {
-    history.replaceState(null, '', location.pathname + (lang === 'en' ? '?lang=en' : ''));
+    history.replaceState(null, '', location.pathname + langQuery());
     if (z === 'zurueck') { // nach der Zahlung: bestätigen, sobald SumUp die Zahlung meldet
       toast(t('payChecking'));
       await checkPayment(code, { tries: 4 });
