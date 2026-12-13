@@ -66,7 +66,7 @@ window.LANDING_I18N.hr = {
     "plan2_tag": "Kompletan paket",
     "plan3_tag": "Otključavanje",
     "plan1_desc": "Postavljanje MGU-Store, navigacija na instrument ploči i head-up displeju, CarPlay u standardnom prikazu.",
-    "plan2_desc": "Sve iz standardne instalacije, plus CarPlay preko cijelog ekrana.",
+    "plan2_desc": "Sve iz standardne instalacije, plus CarPlay preko cijelog ekrana. Broj šasije (VIN) unosiš prilikom zakazivanja.",
     "plan3_desc": "CarPlay preko cijelog ekrana za tvoj auto. Potrebno je da MGU-Store već bude instaliran. Broj šasije (VIN) unosiš prilikom zakazivanja.",
     "check_h3": "Nisi siguran/na u kompatibilnost svog BMW-a?",
     "check_p": "Pošalji nam model i godište. Besplatno provjeravamo hoće li sve raditi.",
