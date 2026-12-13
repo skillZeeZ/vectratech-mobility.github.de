@@ -137,8 +137,18 @@ function render() {
     return;
   }
 
-  let group = null, lastDate = null, i = 0;
+  // Aufeinanderfolgende blockierte Stunden (gleicher Tag, gleicher Grund) zu einer Zeile zusammenfassen
+  const merged = [];
   for (const b of rows) {
+    const prev = merged[merged.length - 1];
+    if (b.status === 'blockiert' && prev && prev.status === 'blockiert' && prev.date === b.date
+        && (prev.endHour ?? prev.hour + 1) === b.hour && (prev.note || '') === (b.note || '')) {
+      prev.endHour = b.hour + 1; prev.codes.push(b.code);
+    } else merged.push(b.status === 'blockiert' ? { ...b, endHour: b.hour + 1, codes: [b.code] } : b);
+  }
+
+  let group = null, lastDate = null, i = 0;
+  for (const b of merged) {
     if (b.date !== lastDate) {
       lastDate = b.date;
       group = el('div', { className: 'day-group' }, el('h3', { textContent: fmtDay(b.date) }));
@@ -153,7 +163,8 @@ function renderRow(b, i) {
   const row = el('div', { className: 'row' + (blocked ? ' blocked' : '') + (b.status === 'erledigt' ? ' completed' : '') });
   row.style.setProperty('--i', Math.min(i, 20));
 
-  const time = el('div', { className: 'time', textContent: `${pad(b.hour)}:00` }, el('small', { textContent: `bis ${pad(b.hour + 1)}:00` }));
+  const time = el('div', { className: 'time', textContent: `${pad(b.hour)}:00` }, el('small', { textContent: `bis ${pad(b.endHour || b.hour + 1)}:00` }));
+  if (blocked && b.codes && b.codes.length > 1) time.append(el('small', { className: 'span-n', textContent: `${b.codes.length} Std.` }));
 
   const who = el('div', { className: 'who' }, el('strong', { textContent: blocked ? '⛔ Blockiert' : b.name }));
   if (!blocked && b.serviceLabel) {
@@ -210,17 +221,23 @@ function renderRow(b, i) {
   let armed = false, timer;
   del.addEventListener('click', async () => {
     if (!armed) {
-      armed = true; del.classList.add('armed'); del.textContent = blocked ? 'Freigeben?' : 'Stornieren?';
+      armed = true; del.classList.add('armed'); del.textContent = blocked ? (b.codes && b.codes.length > 1 ? 'Alle freigeben?' : 'Freigeben?') : 'Stornieren?';
       timer = setTimeout(() => { armed = false; del.classList.remove('armed'); del.textContent = '🗑'; }, 3500);
       return;
     }
     clearTimeout(timer);
     const notify = !blocked && state.mailEnabled ? '?notify=1' : '';
-    const r = await api(`/api/admin/bookings/${b.code}${notify}`, { method: 'DELETE' });
-    if (!r.ok) return toast(r.data.error || 'Fehler', true);
-    toast(blocked ? 'Slot wieder freigegeben ✓' : notify ? 'Storniert – Kunde wurde benachrichtigt ✓' : 'Termin storniert ✓');
+    const codes = b.codes || [b.code];
+    const done = [];
+    for (const c of codes) {
+      const r = await api(`/api/admin/bookings/${c}${notify}`, { method: 'DELETE' });
+      if (!r.ok) { toast(r.data.error || 'Fehler', true); break; }
+      done.push(c);
+    }
+    if (!done.length) return;
+    toast(blocked ? (done.length > 1 ? `${done.length} Stunden wieder freigegeben ✓` : 'Slot wieder freigegeben ✓') : notify ? 'Storniert – Kunde wurde benachrichtigt ✓' : 'Termin storniert ✓');
     row.classList.add('removing');
-    setTimeout(() => { state.bookings = state.bookings.filter((x) => x.code !== b.code); if (state.scope === 'upcoming') renderStats(); render(); }, 340);
+    setTimeout(() => { state.bookings = state.bookings.filter((x) => !done.includes(x.code)); if (state.scope === 'upcoming') renderStats(); render(); }, 340);
   });
 
   const delWrap = el('div', { className: 'del-wrap' });
