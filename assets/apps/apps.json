@@ -275,7 +275,7 @@
   {
    "id": "live_data",
    "title": "Live Data",
-   "version": "1.2.18",
+   "version": "1.2.19",
    "hmi": [
     "ID7",
     "ID8"
