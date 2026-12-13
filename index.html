@@ -152,6 +152,8 @@ main:focus{outline:none}
 .price-card .btn{margin-top:30px}
 .vat{font-size:13px;color:var(--on-dark-muted);margin-top:18px}
 .plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:stretch}
+/* Im HTML steht das Komplettpaket zuerst (Handy: oben). Am Computer rückt es in die Mitte. */
+.plans > .plan-top{order:2}.plans > .plan:last-child{order:3}
 .plan{position:relative;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:var(--radius);padding:30px 28px 28px}
 .plan h3{font-size:20px;line-height:1.25;margin:10px 0 18px;min-height:2.5em}
 .plan-tag{font:600 12px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--accent-text)}
@@ -251,7 +253,7 @@ main:focus{outline:none}
   .nav{display:none}
   .hdr-right{margin-left:auto}
   .hero-grid,.feat-grid,.price-grid,.compat{grid-template-columns:1fr}
-  .plans{grid-template-columns:minmax(0,1fr)} .plan-top{transform:none} .plan h3{min-height:0}
+  .plans{grid-template-columns:minmax(0,1fr)} .plan-top{transform:none} .plans > .plan-top,.plans > .plan:last-child{order:0} .plan h3{min-height:0}
   .hero-grid{gap:40px}
   .hero-photo .ph{aspect-ratio:4/3}
   .hero-photo img{object-position:50% 60%}
