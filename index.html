@@ -80,6 +80,10 @@ main:focus{outline:none}
 .lang button[aria-pressed="true"]{background:rgba(255,255,255,.13);color:#fff}
 .lang button:focus-visible{outline-offset:-3px;border-radius:6px}
 .hdr .btn{padding:10px 14px;font-size:15px}
+.hdr-book{box-shadow:0 0 0 0 rgba(233,161,91,.55);animation:bookpulse 2.8s ease-out 1.2s 3}
+.btn-book{font-weight:700;box-shadow:0 8px 26px rgba(233,161,91,.35)}
+.btn-book svg,.hdr-book svg{width:20px;height:20px}
+@keyframes bookpulse{0%{box-shadow:0 0 0 0 rgba(233,161,91,.55)}70%{box-shadow:0 0 0 12px rgba(233,161,91,0)}100%{box-shadow:0 0 0 0 rgba(233,161,91,0)}}
 
 /* hero */
 .dark{background:var(--ink);color:var(--on-dark)}
@@ -262,6 +266,10 @@ main:focus{outline:none}
   .logo small{display:none}
   .hdr .btn .hdr-wa-txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
   .hdr .btn{padding:10px}
+  .hdr .hdr-wa{display:none}
+  html:not([lang=de]):not([lang=en]) .nw{white-space:normal}
+  .hdr .hdr-book{padding:10px 12px;font-size:14px;gap:7px}
+  .lang select{max-width:5.6em;padding:8px 9px}
   .hero{padding:36px 0 56px}
   .hero .lead{font-size:17px}
   .hero-cta .btn{width:100%}
@@ -288,9 +296,14 @@ main:focus{outline:none}
   .cta::before{background:linear-gradient(180deg,rgba(14,18,26,.9) 0%,rgba(14,18,26,.86) 60%,rgba(14,18,26,.6) 100%)}
   .faq details p{padding-right:0}
   .ftr{padding-bottom:110px}
-  .mbar{display:block;position:fixed;left:12px;right:12px;bottom:12px;z-index:45;transform:translateY(160%);visibility:hidden;transition:transform .25s ease,visibility .25s}
+  .mbar{display:flex;position:fixed;left:12px;right:12px;bottom:12px;z-index:45;transform:translateY(160%);visibility:hidden;transition:transform .25s ease,visibility .25s}
   .mbar.show{transform:none;visibility:visible}
-  .mbar .btn{width:100%;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+
+  .mbar{gap:10px}
+  .mbar .btn{box-shadow:0 6px 24px rgba(0,0,0,.3)}
+  .mbar .btn-book{flex:1;font-size:17px;padding:16px 18px}
+  .mbar .mbar-wa{flex:none;width:56px;padding:0;border:1px solid rgba(255,255,255,.18)}
+  .mbar .mbar-wa svg{width:24px;height:24px}
 }
 @media (max-width:380px){
   .hdr-in{gap:12px}
@@ -299,13 +312,14 @@ main:focus{outline:none}
   .lang button{padding:8px 9px}
 }
 @media (max-height:500px){.hdr{position:static}}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.mbar{transition:none}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.mbar{transition:none}.hdr-book{animation:none}}
 </style>
 </head>
 <body>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-chat" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 19.5l1.3-3.9A8 8 0 1 1 8.4 18.7z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M9 10.5h6M9 13.5h4"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M9 15l2 2 4-4"/></g></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 19.5l1.3-3.9A8 8 0 1 1 8.4 18.7z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M9 10.5h6M9 13.5h4"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#E9A15B"/><path fill="none" stroke="#0E121A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M7 12.4l3.2 3.1L17 8.8"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="none" stroke="#9AA1AD" stroke-width="1.6"/><path fill="none" stroke="#5C6472" stroke-width="2" stroke-linecap="round" d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></symbol>
 </svg>
@@ -320,7 +334,6 @@ main:focus{outline:none}
       <a href="#ablauf" data-i18n="nav_how">Ablauf</a>
       <a href="#preis" data-i18n="nav_price">Preis</a>
       <a href="#faq" data-i18n="nav_faq">FAQ</a>
-      <a href="termin/" data-href-en="termin/?lang=en" data-i18n="nav_book">Termin buchen</a>
     </nav>
     <div class="hdr-right">
       <div class="lang">
@@ -333,7 +346,8 @@ main:focus{outline:none}
           <option value="sq" lang="sq">SQ · Shqip</option>
         </select>
       </div>
-      <a class="btn btn-primary" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span class="hdr-wa-txt">WhatsApp</span><span class="sr-only" data-i18n="newtab"> (öffnet WhatsApp in neuem Tab)</span></a>
+      <a class="btn btn-ghost hdr-wa" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span class="hdr-wa-txt">WhatsApp</span><span class="sr-only" data-i18n="newtab"> (öffnet WhatsApp in neuem Tab)</span></a>
+      <a class="btn btn-primary hdr-book" href="termin/" data-href-en="termin/?lang=en"><svg aria-hidden="true" focusable="false"><use href="#i-cal"/></svg><span data-i18n="nav_book">Termin buchen</span></a>
     </div>
   </div>
 </header>
@@ -347,8 +361,8 @@ main:focus{outline:none}
       <h1 data-i18n="hero_h1">Google Maps im Tacho und im <span class="nw">Head-up-Display.</span></h1>
       <p class="lead" data-i18n="hero_lead">Wir installieren einen App-Store auf dein iDrive. Damit siehst du die Karte von Google Maps, Apple Maps oder Waze direkt hinter dem Lenkrad. Reine Software, ohne Umbau.</p>
       <div class="hero-cta">
-        <a class="btn btn-primary" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span data-i18n="cta_check">Per WhatsApp prüfen lassen</span><span class="sr-only" data-i18n="newtab"> (öffnet WhatsApp in neuem Tab)</span></a>
-        <a class="btn btn-ghost" href="#ablauf" data-i18n="cta_how">So läuft's ab</a>
+        <a class="btn btn-primary btn-book" href="termin/" data-href-en="termin/?lang=en"><svg aria-hidden="true" focusable="false"><use href="#i-cal"/></svg><span data-i18n="cta_book">Termin online buchen</span></a>
+        <a class="btn btn-ghost" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span data-i18n="cta_check">Per WhatsApp prüfen lassen</span><span class="sr-only" data-i18n="newtab"> (öffnet WhatsApp in neuem Tab)</span></a>
       </div>
       <ul class="facts">
         <li><strong data-i18n="fact1a">ab 45 €</strong> <span data-i18n="fact1">einmalig, kein Abo</span></li>
@@ -433,7 +447,7 @@ main:focus{outline:none}
         <p class="plan-tag" data-i18n="plan2_tag">Komplettpaket</p>
         <h3 data-i18n="svc2">MGU-Store inkl. CarPlay Fullscreen View</h3>
         <p class="plan-price">119 €<small data-i18n="price_once">einmalig</small></p>
-        <p class="plan-desc" data-i18n="plan2_desc">Alles aus der Standard-Installation, dazu CarPlay über den kompletten Bildschirm.</p>
+        <p class="plan-desc" data-i18n="plan2_desc">Alles aus der Standard-Installation, dazu CarPlay über den kompletten Bildschirm. Bei der Buchung gibst du deine Fahrgestellnummer (VIN) an.</p>
         <a class="btn btn-primary" href="termin/?leistung=mgu_fullscreen" data-href-en="termin/?lang=en&amp;leistung=mgu_fullscreen" data-i18n="plan_book">Termin buchen</a>
       </article>
       <article class="plan">
@@ -561,7 +575,8 @@ main:focus{outline:none}
 <p class="sr-only" id="lang-status" aria-live="polite"></p>
 
 <div class="mbar" id="mbar">
-  <a class="btn btn-primary" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span data-i18n="cta_check">Per WhatsApp prüfen lassen</span><span class="sr-only" data-i18n="newtab"> (öffnet WhatsApp in neuem Tab)</span></a>
+  <a class="btn btn-primary btn-book" href="termin/" data-href-en="termin/?lang=en"><svg aria-hidden="true" focusable="false"><use href="#i-cal"/></svg><span data-i18n="cta_book">Termin online buchen</span></a>
+  <a class="btn btn-dark mbar-wa" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener" aria-label="WhatsApp"><svg aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span class="sr-only" data-i18n="newtab"> (öffnet WhatsApp in neuem Tab)</span></a>
 </div>
 
 <script src="lang/pl.js"></script>
@@ -624,7 +639,7 @@ main:focus{outline:none}
     price_from: "from", price_once: "one-time", plan_book: "Book appointment",
     plan1_tag: "Installation", plan2_tag: "Complete package", plan3_tag: "Unlock",
     plan1_desc: "MGU-Store setup, navigation in the gauge cluster and head-up display, CarPlay in the standard view.",
-    plan2_desc: "Everything from the standard installation, plus CarPlay across the full screen.",
+    plan2_desc: "Everything from the standard installation, plus CarPlay across the full screen. You enter your vehicle identification number (VIN) when booking.",
     plan3_desc: "Full-screen CarPlay for your car. Requires MGU-Store to be installed already. You enter your vehicle identification number (VIN) when booking.",
     check_h3: "Not sure your BMW is compatible?", check_p: "Send us your model and year. We check for free whether everything works.",
     svc1: "MGU-Store incl. CarPlay Standard View", svc2: "MGU-Store incl. CarPlay Fullscreen View", svc3: "CarPlay Fullscreen View unlock",

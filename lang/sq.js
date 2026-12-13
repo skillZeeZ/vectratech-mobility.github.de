@@ -66,7 +66,7 @@ window.LANDING_I18N.sq = {
     "plan2_tag": "Paketa e plotë",
     "plan3_tag": "Aktivizim",
     "plan1_desc": "Instalimi i MGU-Store, navigim në panelin e instrumenteve dhe në ekranin head-up, CarPlay në pamjen standarde.",
-    "plan2_desc": "Gjithçka nga instalimi standard, plus CarPlay në të gjithë ekranin.",
+    "plan2_desc": "Gjithçka nga instalimi standard, plus CarPlay në të gjithë ekranin. Numrin e shasisë (VIN) e shkruan gjatë rezervimit.",
     "plan3_desc": "CarPlay në ekran të plotë për makinën tënde. Kërkon që MGU-Store të jetë i instaluar tashmë. Numrin e shasisë (VIN) e shkruan gjatë rezervimit.",
     "check_h3": "Nuk je i sigurt nëse BMW-ja jote është e përputhshme?",
     "check_p": "Na dërgo modelin dhe vitin. Ne kontrollojmë falas nëse gjithçka funksionon.",

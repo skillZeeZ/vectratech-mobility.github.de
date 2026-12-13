@@ -66,7 +66,7 @@ window.LANDING_I18N.pl = {
     "plan2_tag": "Pakiet kompletny",
     "plan3_tag": "Odblokowanie",
     "plan1_desc": "Instalacja MGU-Store, nawigacja w zestawie wskaźników i na wyświetlaczu head-up, CarPlay w widoku standardowym.",
-    "plan2_desc": "Wszystko z instalacji standardowej, a do tego CarPlay na całym ekranie.",
+    "plan2_desc": "Wszystko z instalacji standardowej, a do tego CarPlay na całym ekranie. Numer nadwozia (VIN) podajesz przy rezerwacji.",
     "plan3_desc": "CarPlay na pełnym ekranie w Twoim aucie. Wymaga wcześniej zainstalowanego MGU-Store. Numer nadwozia (VIN) podajesz przy rezerwacji.",
     "check_h3": "Nie wiesz, czy Twoje BMW jest kompatybilne?",
     "check_p": "Podaj nam model i rocznik. Bezpłatnie sprawdzimy, czy wszystko zadziała.",
