@@ -158,3 +158,9 @@ input[type="date"] { color-scheme: dark; }
 .atts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .att-img { max-width: 220px; max-height: 220px; border-radius: 10px; cursor: zoom-in; display: block; flex-basis: 100%; object-fit: cover; }
 .att-chip { padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); color: inherit; font-size: 12px; cursor: pointer; }
+
+/* Web-App */
+.remember { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.remember input { width: 16px; height: 16px; accent-color: var(--accent); }
+.standalone .top { padding-top: max(14px, env(safe-area-inset-top)); }
+.standalone body, html.standalone body { padding-bottom: env(safe-area-inset-bottom); }
