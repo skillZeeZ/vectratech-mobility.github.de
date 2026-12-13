@@ -12,8 +12,20 @@ const state = { scope: 'upcoming', bookings: [], info: null, mailEnabled: false 
 // Login-Token liegt nur in diesem Browser-Tab (sessionStorage) und läuft nach 12 h ab.
 const API = window.TERMIN_API;
 const TOKEN_KEY = 'vt_admin_token';
-const getToken = () => { try { return sessionStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; } };
-const setToken = (t) => { try { t ? sessionStorage.setItem(TOKEN_KEY, t) : sessionStorage.removeItem(TOKEN_KEY); } catch { /* egal */ } };
+// „Angemeldet bleiben“ speichert die Sitzung dauerhaft (localStorage), sonst nur bis zum Schließen (sessionStorage)
+const getToken = () => {
+  try {
+    const t = localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || '';
+    if (t && Number(t.split('.')[0]) < Date.now()) { setToken(''); return ''; } // abgelaufen
+    return t;
+  } catch { return ''; }
+};
+const setToken = (t, remember = false) => {
+  try {
+    localStorage.removeItem(TOKEN_KEY); sessionStorage.removeItem(TOKEN_KEY);
+    if (t) (remember ? localStorage : sessionStorage).setItem(TOKEN_KEY, t);
+  } catch { /* egal */ }
+};
 
 async function rawFetch(path, opts = {}) {
   const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
@@ -62,14 +74,14 @@ async function login(e) {
   e.preventDefault();
   const btn = e.submitter || $('#loginForm button');
   btn.classList.add('loading'); btn.disabled = true;
-  const { ok, data } = await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ password: $('#pw').value }) });
+  const { ok, data } = await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ password: $('#pw').value, remember: $('#remember').checked }) });
   btn.classList.remove('loading'); btn.disabled = false;
   if (!ok) {
     $('#loginError').textContent = data.error || 'Anmeldung fehlgeschlagen.';
     const f = $('#pw').parentElement; f.classList.remove('invalid'); void f.offsetWidth; f.classList.add('invalid');
     return;
   }
-  setToken(data.token);
+  setToken(data.token, $('#remember').checked);
   $('#pw').value = ''; $('#loginError').textContent = '';
   start();
 }
@@ -505,6 +517,13 @@ async function saveBlock() {
   toast(`${r.data.blocked} Slot(s) blockiert ✓`);
   $('#blockDlg').close();
   load();
+}
+
+// ───────── Web-App ─────────
+const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+if (standalone) { document.documentElement.classList.add('standalone'); $('#remember').checked = true; }
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('admin-sw.js', { scope: './admin' }).catch(() => { /* ohne Offline-Modus weiter */ });
 }
 
 // ───────── Init ─────────

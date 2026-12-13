@@ -2,10 +2,18 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <title>Admin · VectraTech Termine</title>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self' https://vectratech-termine.vectratech.workers.dev http://localhost:8787; base-uri 'none'; form-action 'self'">
+  <link rel="manifest" href="admin.webmanifest">
+  <meta name="theme-color" content="#0E121A">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Termine">
+  <link rel="apple-touch-icon" href="app-icons/icon-180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="app-icons/icon-192.png">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self' https://vectratech-termine.vectratech.workers.dev http://localhost:8787; base-uri 'none'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="admin.css">
@@ -34,6 +42,7 @@
           <input id="pw" type="password" autocomplete="current-password" placeholder=" " required>
           <label for="pw">Admin-Passwort</label>
         </div>
+        <label class="remember"><input type="checkbox" id="remember"> Angemeldet bleiben (30 Tage, nur auf diesem Gerät)</label>
         <p class="error" id="loginError" role="alert"></p>
         <button class="primary" type="submit"><span class="label">Anmelden</span><span class="spinner" aria-hidden="true"></span></button>
       </form>
