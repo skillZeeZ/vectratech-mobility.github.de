@@ -627,6 +627,8 @@ html.anim .ax-dash:not(.on) .ax-bezel{opacity:0;transform:rotateX(24deg) transla
           <option value="ru" lang="ru">RU · Русский</option>
           <option value="hr" lang="hr">BKS · Bosanski/Hrvatski/Srpski</option>
           <option value="sq" lang="sq">SQ · Shqip</option>
+          <option value="it" lang="it">IT · Italiano</option>
+          <option value="es" lang="es">ES · Español</option>
         </select>
       </div>
       <a class="btn btn-ghost hdr-wa" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span class="hdr-wa-txt">WhatsApp</span><span class="sr-only" data-i18n="newtab"> (öffnet WhatsApp in neuem Tab)</span></a>
@@ -907,11 +909,13 @@ html.anim .ax-dash:not(.on) .ax-bezel{opacity:0;transform:rotateX(24deg) transla
 <script src="lang/ru.js"></script>
 <script src="lang/hr.js"></script>
 <script src="lang/sq.js"></script>
+<script src="lang/it.js"></script>
+<script src="lang/es.js"></script>
 <script>
 (function(){
   // Weitere Sprachen kommen aus lang/<code>.js (window.LANDING_I18N[code] = { dict, meta, wa })
   var EXTRA = window.LANDING_I18N || {};
-  var LANG_NAMES = { de: "Sprache: Deutsch", en: "Language: English", pl: "Język: polski", ru: "Язык: русский", hr: "Jezik: BKS", sq: "Gjuha: shqip" };
+  var LANG_NAMES = { de: "Sprache: Deutsch", en: "Language: English", pl: "Język: polski", ru: "Язык: русский", hr: "Jezik: BKS", sq: "Gjuha: shqip", it: "Lingua: italiano", es: "Idioma: español" };
   var WA = "4962197506705";
   var WA_TEXT = {
     de: "Hallo, ich möchte prüfen lassen, ob es bei meinem BMW geht.",

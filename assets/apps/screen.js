@@ -23,7 +23,11 @@
     hr: { stand: "Stanje {d} · {n} aplikacija", src: "Izvor", pkg: "Do paketa", by: "od", page: "Stranica {p} od {t}", prev: "Prethodna stranica", next: "Sljedeća stranica",
           lc: "Samo iDrive 7: velika CarPlay karta u instrument ploči, oko satova, s digitalnom brzinom. Mi je postavljamo i održavamo, u kompletnom paketu.", lcTag: "u paketu", lcBy: "održava VectraTech" },
     sq: { stand: "Gjendja {d} · {n} aplikacione", src: "Burimi", pkg: "Te paketa", by: "nga", page: "Faqja {p} nga {t}", prev: "Faqja e mëparshme", next: "Faqja tjetër",
-          lc: "Vetëm iDrive 7: hartë e madhe CarPlay në panelin e treguesve, rreth orëve, me shpejtësi digjitale. Ne e instalojmë dhe e mirëmbajmë, i përfshirë në paketën e plotë.", lcTag: "në paketë", lcBy: "mirëmbahet nga VectraTech" }
+          lc: "Vetëm iDrive 7: hartë e madhe CarPlay në panelin e treguesve, rreth orëve, me shpejtësi digjitale. Ne e instalojmë dhe e mirëmbajmë, i përfshirë në paketën e plotë.", lcTag: "në paketë", lcBy: "mirëmbahet nga VectraTech" },
+    it: { stand: "Aggiornato al {d} · {n} app", src: "Fonte", pkg: "Al pacchetto", by: "di", page: "Pagina {p} di {t}", prev: "Pagina precedente", next: "Pagina successiva",
+          lc: "Solo iDrive 7: una grande mappa CarPlay nel quadro strumenti, attorno agli indicatori, con velocità digitale. La installiamo e la gestiamo noi, inclusa nel pacchetto completo.", lcTag: "nel pacchetto", lcBy: "gestita da VectraTech" },
+    es: { stand: "Actualizado el {d} · {n} apps", src: "Fuente", pkg: "Ver paquete", by: "de", page: "Página {p} de {t}", prev: "Página anterior", next: "Página siguiente",
+          lc: "Solo iDrive 7: un gran mapa de CarPlay en el cuadro de instrumentos, alrededor de los relojes, con velocidad digital. Lo instalamos y gestionamos nosotros, incluido en el paquete completo.", lcTag: "en el paquete", lcBy: "gestionado por VectraTech" }
   };
   // Von uns eingerichtet und betreut (nicht von uns entwickelt): nur iDrive 7 (KOMBI4), führt zu den Paketen statt zu GitHub
   var FEATURED = { id: "livecockpit", title: "LiveCockpit", author: "VectraTech", hmi: ["ID7"], feat: true, url: "#preis" };
