@@ -412,6 +412,134 @@ html.stack .plan h3,html.stack .plan .plan-price{transform:translateZ(26px)}
 }
 @media (max-height:500px){.hdr{position:static}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.mbar{transition:none}.hdr-book{animation:none}}
+/* ── Apps-Tab: nachgestellter iDrive-Bildschirm (ID7/ID8), Daten aus assets/apps/apps.json ── */
+.ax .sec-head p{color:var(--on-dark-muted)}
+.ax .sec-head h2{color:#fff}
+html.stack main > .sec.ax{background:var(--ink)}
+.ax{overflow:hidden}
+.ax-bar{display:flex;align-items:center;justify-content:space-between;gap:14px 24px;flex-wrap:wrap;margin:-12px 0 26px}
+.ax-toggle{display:inline-flex;padding:4px;border-radius:12px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+.ax-toggle button{display:flex;align-items:baseline;gap:8px;border:0;background:none;color:var(--on-dark-muted);font:600 16px/1 var(--sans);padding:12px 18px;border-radius:9px;cursor:pointer;transition:background-color .25s,color .25s}
+.ax-toggle button b{font:700 20px/1 var(--cond);letter-spacing:.02em}
+.ax-toggle button:hover{color:#fff}
+.ax-toggle button[aria-pressed="true"]{background:var(--accent);color:var(--ink)}
+.ax-n{font-size:13px;opacity:.8;font-variant-numeric:tabular-nums}
+.ax-stand{font-size:14px;color:var(--on-dark-muted);min-height:1.6em;display:flex;align-items:center;gap:8px}
+.ax-stand::before{content:"";width:8px;height:8px;border-radius:50%;background:#3fd18b;box-shadow:0 0 0 0 rgba(63,209,139,.6);animation:axLive 2.4s ease-out infinite}
+@keyframes axLive{70%{box-shadow:0 0 0 8px rgba(63,209,139,0)}100%{box-shadow:0 0 0 0 rgba(63,209,139,0)}}
+.ax-dash{margin:0;perspective:1800px}
+.ax-bezel{position:relative;padding:14px;border-radius:26px;background:linear-gradient(160deg,#2a2f38 0%,#0b0d11 38%,#05060a 100%);box-shadow:0 40px 80px -30px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.07),inset 0 1px 0 rgba(255,255,255,.12);transform-origin:50% 100%;transition:transform 1.1s cubic-bezier(.2,.8,.2,1),opacity .9s ease,border-radius .6s ease}
+html.anim .ax-dash:not(.on) .ax-bezel{opacity:0;transform:rotateX(24deg) translateY(40px) scale(.96)}
+.ax-screen{--cols:6;--rows:2;--u:1cqw;--blue:#2f8cff;--txt:#e3ebf6;--dim:#8e9bb0;position:relative;container-type:inline-size;aspect-ratio:8/3;border-radius:10px;overflow:hidden;color:var(--txt);font-family:var(--sans);
+  background:radial-gradient(90% 120% at 15% 0%,#14304f 0%,transparent 60%),radial-gradient(80% 100% at 100% 100%,#0f2340 0%,transparent 55%),linear-gradient(180deg,#07111f,#03070d);
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;padding:0 2.2cqw 1cqw}
+.ax-screen::before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px);z-index:1}
+.ax-status{display:flex;align-items:center;gap:1.6cqw;height:4.4cqw;font-size:1.25cqw;letter-spacing:.04em;color:var(--dim);border-bottom:1px solid rgba(120,160,220,.16);margin-bottom:1.2cqw}
+.ax-title{font:600 1.55cqw/1 var(--sans);color:var(--txt);letter-spacing:.02em;margin-right:auto;display:flex;align-items:center;gap:.8cqw}
+.ax-title i{display:block;width:.35cqw;height:1.6cqw;background:var(--blue);transform:skewX(-14deg)}
+.ax-clock{font-variant-numeric:tabular-nums;color:var(--txt);font-weight:600}
+.ax-vp{position:relative;min-height:0}
+.ax-grid{list-style:none;display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-template-rows:repeat(var(--rows),minmax(0,1fr));gap:1.1cqw;height:100%;margin:0;padding:0}
+.ax-grid li{min-width:0;min-height:0}
+.ax-tile{position:relative;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8cqw;border:0;cursor:pointer;color:var(--txt);font:500 1.2cqw/1.15 var(--sans);text-align:center;padding:.8cqw;
+  background:linear-gradient(180deg,rgba(40,70,110,.38),rgba(12,24,42,.55));box-shadow:inset 0 0 0 1px rgba(120,170,240,.16);
+  clip-path:polygon(0 0,calc(100% - 1.4cqw) 0,100% 1.4cqw,100% 100%,0 100%);transition:transform .35s cubic-bezier(.2,.8,.2,1),background .35s,color .3s}
+.ax-tile img,.ax-tile svg,.ax-tile .ax-ico{width:42%;max-width:6.4cqw;aspect-ratio:1;object-fit:contain;flex:none;filter:drop-shadow(0 .3cqw .6cqw rgba(0,0,0,.5))}
+.ax-tile .ax-ico{display:grid;place-items:center;border-radius:22%;background:linear-gradient(135deg,#2f8cff,#163a72);font:700 2.6cqw/1 var(--cond);color:#fff}
+.ax-tile span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ax-tile small{display:block;font-size:.85cqw;color:var(--dim);margin-top:-.4cqw;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ax-tile.sel{transform:scale(1.06);background:linear-gradient(180deg,rgba(47,140,255,.55),rgba(20,60,120,.7));color:#fff}
+.ax-tile:focus-visible{outline:none}
+.ax-tile.feat{background:linear-gradient(160deg,rgba(233,161,91,.55),rgba(80,40,10,.6));box-shadow:inset 0 0 0 1px rgba(255,200,140,.5)}
+.ax-tile.feat.sel{background:linear-gradient(160deg,#E9A15B,#8a4d18)}
+.ax-tile.feat em{position:absolute;top:.6cqw;left:.7cqw;font:600 .75cqw/1 var(--sans);font-style:normal;letter-spacing:.08em;text-transform:uppercase;background:#0E121A;color:#E9A15B;padding:.35cqw .55cqw;border-radius:.4cqw}
+.ax-cursor{position:absolute;left:0;top:0;pointer-events:none;z-index:3;border-radius:.4cqw;box-shadow:0 0 0 .22cqw var(--blue),0 0 2.4cqw rgba(47,140,255,.65);transition:transform .45s cubic-bezier(.2,.8,.2,1),width .45s cubic-bezier(.2,.8,.2,1),height .45s cubic-bezier(.2,.8,.2,1),opacity .3s;opacity:0}
+.ax-cursor.on{opacity:1}
+.ax-info{position:relative;z-index:2;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:1.4cqw;height:6.4cqw;margin-top:1.2cqw;padding:0 1.4cqw;border-top:1px solid rgba(120,160,220,.16);font-size:1.2cqw}
+.ax-info img,.ax-info svg,.ax-info .ax-ico{width:3.6cqw;height:3.6cqw;object-fit:contain}
+.ax-info .ax-ico{display:grid;place-items:center;border-radius:22%;background:linear-gradient(135deg,#2f8cff,#163a72);font:700 1.6cqw/1 var(--cond);color:#fff}
+.ax-info strong{display:block;font:600 1.5cqw/1.2 var(--sans);color:#fff}
+.ax-info p{color:var(--dim);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ax-info a{color:var(--txt);font-weight:600;text-decoration:none;white-space:nowrap;border:1px solid rgba(120,170,240,.35);border-radius:.6cqw;padding:.7cqw 1.1cqw}
+.ax-info a:hover{border-color:var(--blue);color:#fff}
+.ax-info .txt{animation:axTxt .45s ease both}
+@keyframes axTxt{from{opacity:0;transform:translateY(.6cqw)}to{opacity:1;transform:none}}
+.ax-chips{display:inline-flex;gap:.5cqw;margin-left:.8cqw;vertical-align:middle}
+.ax-chips b{font:600 .8cqw/1 var(--sans);padding:.3cqw .5cqw;border-radius:.35cqw;background:rgba(47,140,255,.18);color:#9cc7ff}
+.ax-foot{display:flex;align-items:center;justify-content:center;gap:1.2cqw;height:2.6cqw}
+.ax-foot button{border:0;background:none;color:var(--dim);cursor:pointer;font:600 1.6cqw/1 var(--sans);padding:0 .8cqw}
+.ax-foot button:hover{color:#fff}
+.ax-dots{display:flex;gap:.6cqw}
+.ax-dots i{display:block;width:.6cqw;height:.6cqw;border-radius:50%;background:rgba(160,190,230,.3);transition:width .35s,background .35s,border-radius .35s}
+.ax-dots i.on{width:2cqw;border-radius:.3cqw;background:var(--blue)}
+.ax-in{animation:axIn .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--k,0) * 45ms)}
+@keyframes axIn{from{opacity:0;transform:translateY(1.6cqw) scale(.9)}to{opacity:1;transform:none}}
+.ax-out{animation:axOut .28s ease both}
+@keyframes axOut{to{opacity:0;transform:translateX(-2cqw) scale(.96)}}
+.ax-boot{position:absolute;inset:0;z-index:6;display:grid;place-items:center;align-content:center;gap:1.6cqw;background:#000;color:#fff;opacity:0;pointer-events:none;transition:opacity .35s ease}
+.ax-boot span{font:600 2.4cqw/1 var(--sans);letter-spacing:.3em;text-transform:uppercase;opacity:.9}
+.ax-boot i{display:block;width:18cqw;height:2px;background:linear-gradient(90deg,transparent,var(--blue),transparent);transform:scaleX(0)}
+.ax-screen.boot .ax-boot{opacity:1}
+.ax-screen.boot .ax-boot i{animation:axBoot .9s cubic-bezier(.4,0,.2,1) .1s both}
+@keyframes axBoot{to{transform:scaleX(1)}}
+.ax-glare{position:absolute;inset:0;z-index:4;pointer-events:none;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.06) 45%,transparent 60%);transform:translateX(-100%)}
+.ax-dash.on .ax-glare{animation:axGlare 7s ease-in-out 1.6s infinite}
+@keyframes axGlare{0%,70%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+/* iDrive 8: gebogenes Display, runde Kacheln, Licht im Hintergrund */
+.ax-dash[data-hmi="ID8"] .ax-bezel{border-radius:34px 34px 30px 30px;padding:10px;background:linear-gradient(160deg,#3a3f48 0%,#111318 30%,#07080b 100%)}
+.ax-dash[data-hmi="ID8"] .ax-screen{--blue:#5aa9ff;border-radius:24px;background:radial-gradient(50% 70% at 20% 10%,rgba(56,96,190,.45),transparent 70%),radial-gradient(45% 60% at 85% 90%,rgba(120,60,170,.35),transparent 70%),#06070b}
+.ax-dash[data-hmi="ID8"] .ax-screen::before{background:linear-gradient(90deg,rgba(0,0,0,.35),transparent 12%,transparent 88%,rgba(0,0,0,.35))}
+.ax-dash[data-hmi="ID8"] .ax-status{border-bottom:0;justify-content:flex-start}
+.ax-dash[data-hmi="ID8"] .ax-title i{width:.9cqw;height:.9cqw;border-radius:50%;transform:none;background:var(--blue);box-shadow:0 0 1cqw var(--blue)}
+.ax-dash[data-hmi="ID8"] .ax-tile{clip-path:none;border-radius:1.6cqw;background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.03));box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);backdrop-filter:blur(6px)}
+.ax-dash[data-hmi="ID8"] .ax-tile img,.ax-dash[data-hmi="ID8"] .ax-tile .ax-ico{border-radius:26%}
+.ax-dash[data-hmi="ID8"] .ax-tile.sel{background:linear-gradient(180deg,rgba(90,169,255,.4),rgba(90,169,255,.12))}
+.ax-dash[data-hmi="ID8"] .ax-cursor{border-radius:1.6cqw}
+.ax-dash[data-hmi="ID8"] .ax-info{border-top:0;background:rgba(255,255,255,.05);border-radius:1.4cqw}
+.ax-dash figcaption,.ax-dash + .ax-cap{font-size:14px;color:var(--on-dark-muted);margin-top:16px;text-align:center}
+/* Liste unter dem Bildschirm */
+.ax-list{margin-top:26px;border-top:1px solid var(--on-dark-line)}
+.ax-list summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 0;font:600 17px/1.3 var(--sans);color:#fff}
+.ax-list summary::-webkit-details-marker{display:none}
+.ax-list summary::after{content:"+";font:400 26px/1 var(--sans);color:var(--accent);transition:transform .3s}
+.ax-list[open] summary::after{transform:rotate(45deg)}
+.ax-list ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px;padding-bottom:12px}
+.ax-list li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:4px 14px;padding:14px 0;border-top:1px solid var(--on-dark-line)}
+.ax-list li img,.ax-list li svg,.ax-list li .ax-ico{grid-row:span 2;width:40px;height:40px;object-fit:contain;border-radius:9px}
+.ax-list li .ax-ico{display:grid;place-items:center;background:#1f3a66;color:#fff;font:700 18px/1 var(--cond)}
+.ax-list b{color:#fff;font-weight:600}
+.ax-list b a{color:inherit;text-decoration:none}
+.ax-list b a:hover{text-decoration:underline}
+.ax-list small{color:var(--on-dark-muted);font-size:13px;margin-left:6px}
+.ax-list p{color:var(--on-dark-muted);font-size:15px;line-height:1.45}
+.apps-all{display:inline-flex;align-items:center;gap:8px;margin-top:22px;font-weight:600;color:var(--accent-text);text-decoration:none}
+.apps-all:hover{text-decoration:underline}
+@media (max-width:960px){.ax-list ul{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:700px){
+  .ax-bezel{padding:8px;border-radius:18px}
+  .ax-screen{--cols:3;--rows:3;aspect-ratio:3/4;padding:0 3.6cqw 2cqw}
+  .ax-status{height:10cqw;font-size:3.4cqw;margin-bottom:2.6cqw}
+  .ax-title{font-size:4cqw;gap:2cqw}.ax-title i{width:.9cqw;height:4cqw}
+  .ax-grid{gap:2.6cqw}
+  .ax-tile{font-size:3.3cqw;gap:1.6cqw;padding:2cqw;clip-path:polygon(0 0,calc(100% - 3.4cqw) 0,100% 3.4cqw,100% 100%,0 100%)}
+  .ax-tile img,.ax-tile svg,.ax-tile .ax-ico{max-width:14cqw}.ax-tile .ax-ico{font-size:6cqw}
+  .ax-tile small{font-size:2.5cqw;margin-top:-1cqw}
+  .ax-tile.feat em{font-size:2.1cqw;padding:.9cqw 1.3cqw;top:1.4cqw;left:1.6cqw;border-radius:1cqw}
+  .ax-info{grid-template-columns:auto minmax(0,1fr);height:21cqw;font-size:3.1cqw;gap:3cqw;padding:0 3cqw;margin-top:2.6cqw}
+  .ax-info img,.ax-info svg,.ax-info .ax-ico{width:10cqw;height:10cqw}.ax-info .ax-ico{font-size:4.4cqw}
+  .ax-info strong{font-size:3.8cqw}
+  .ax-info a{display:none}
+  .ax-chips b{font-size:2.3cqw;padding:.8cqw 1.2cqw;border-radius:.9cqw}.ax-chips{gap:1.2cqw;margin-left:1.6cqw}
+  .ax-foot{height:7cqw;gap:3cqw}.ax-foot button{font-size:4.4cqw;padding:0 2cqw}
+  .ax-dots{gap:1.6cqw}.ax-dots i{width:1.6cqw;height:1.6cqw}.ax-dots i.on{width:5cqw;border-radius:.8cqw}
+  .ax-cursor{box-shadow:0 0 0 .6cqw var(--blue),0 0 5cqw rgba(47,140,255,.6);border-radius:1cqw}
+  .ax-dash[data-hmi="ID8"] .ax-tile,.ax-dash[data-hmi="ID8"] .ax-cursor{border-radius:3.6cqw}
+  .ax-dash[data-hmi="ID8"] .ax-screen{border-radius:16px}
+  .ax-dash[data-hmi="ID8"] .ax-info{border-radius:3cqw}
+  .ax-toggle{width:100%}.ax-toggle button{flex:1;justify-content:center;padding:12px 10px}
+}
+@media (max-width:640px){.mbar{left:auto}}
+@media (prefers-reduced-motion:reduce){.ax *,.ax *::before{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -430,6 +558,7 @@ html.stack .plan h3,html.stack .plan .plan-price{transform:translateZ(26px)}
     <a class="logo" href="#top"><i></i>VectraTech<small data-i18n="logo_sub">BMW Codierung</small></a>
     <nav class="nav" aria-label="Navigation">
       <a href="#leistung" data-i18n="nav_service">Leistung</a>
+      <a href="#apps" data-i18n="nav_apps">Apps</a>
       <a href="#ablauf" data-i18n="nav_how">Ablauf</a>
       <a href="#preis" data-i18n="nav_price">Preis</a>
       <a href="#faq" data-i18n="nav_faq">FAQ</a>
@@ -504,9 +633,41 @@ html.stack .plan h3,html.stack .plan .plan-price{transform:translateZ(26px)}
           <li><strong data-i18n="app4">Live-Daten</strong> <span data-i18n="app4d">Daten deines Autos in Echtzeit.</span></li>
           <li><strong data-i18n="app5">Warmlauf-Anzeige</strong> <span data-i18n="app5d">Zeigt dir, wann der Motor warm genug ist.</span></li>
         </ul>
+        <a class="apps-all" href="#apps" data-i18n="apps_all">Alle aktuellen Apps ansehen →</a>
       </div>
     </div>
     <p class="fine" data-i18n="feat_note">Welche Apps laufen, hängt von deinem Auto und seiner Software ab. Wir sagen dir vorher, was bei deinem BMW geht. Es kommen ständig neue Apps dazu.</p>
+  </div>
+</section>
+
+<section class="sec dark ax" id="apps">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="eyebrow" data-i18n="ax_eyebrow">MGU-Store · täglich aktualisiert</p>
+      <h2 data-i18n="ax_h2">Alle Apps auf einen Blick</h2>
+      <p data-i18n="ax_intro">So sieht der App-Store auf deinem iDrive aus. Wähl deine iDrive-Version, und du siehst, welche Apps es dafür gerade gibt.</p>
+    </div>
+    <div class="ax-bar">
+      <div class="ax-toggle" role="group" aria-label="iDrive">
+        <button type="button" data-hmi="ID7" aria-pressed="true"><b>iDrive 7</b><span class="ax-n" data-n="ID7"></span></button>
+        <button type="button" data-hmi="ID8" aria-pressed="false"><b>iDrive 8</b><span class="ax-n" data-n="ID8"></span></button>
+      </div>
+      <p class="ax-stand" id="axStand"></p>
+    </div>
+    <figure class="ax-dash" id="axDash" data-hmi="ID7">
+      <div class="ax-bezel">
+        <div class="ax-screen" id="axScreen">
+          <div class="ax-status"><span class="ax-title"><i></i><span data-i18n="ax_store">Apps</span></span><span class="ax-temp" aria-hidden="true">18 °C</span><span class="ax-clock" id="axClock" aria-hidden="true">12:00</span></div>
+          <div class="ax-vp"><ul class="ax-grid" id="axGrid"></ul><div class="ax-cursor" id="axCursor" aria-hidden="true"></div></div>
+          <div class="ax-info" id="axInfo" aria-live="polite"></div>
+          <div class="ax-foot"><button type="button" id="axPrev" aria-label="‹">‹</button><span class="ax-dots" id="axDots" aria-hidden="true"></span><button type="button" id="axNext" aria-label="›">›</button></div>
+          <div class="ax-boot" aria-hidden="true"><span id="axBootTxt">iDrive 7</span><i></i></div>
+          <div class="ax-glare" aria-hidden="true"></div>
+        </div>
+      </div>
+      <figcaption data-i18n="ax_cap">Nachgestellte Ansicht, kein Originalbild. Die Apps stammen von unabhängigen Open-Source-Entwicklern. Was bei deinem BMW läuft, sagen wir dir vorher.</figcaption>
+    </figure>
+    <details class="ax-list" id="axListWrap"><summary data-i18n="ax_list">Alle Apps als Liste</summary><ul id="axList"></ul></details>
   </div>
 </section>
 
@@ -524,8 +685,6 @@ html.stack .plan h3,html.stack .plan .plan-price{transform:translateZ(26px)}
     </ol>
     <div class="callout">
       <p data-i18n="onsite"><strong>Du wohnst in der Nähe?</strong> Du kannst es auch vor Ort in Mannheim machen lassen.</p>
-      <a class="btn btn-dark" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span data-i18n="cta_appt">Termin anfragen</span><span class="sr-only" data-i18n="newtab"> (öffnet WhatsApp in neuem Tab)</span></a>
-      <a class="btn btn-dark" href="terminbuchung/" data-href-en="terminbuchung/?lang=en" data-i18n="cta_book">Termin online buchen</a>
     </div>
   </div>
 </section>
@@ -656,8 +815,7 @@ html.stack .plan h3,html.stack .plan .plan-price{transform:translateZ(26px)}
     <h2 data-i18n="final_h2">Prüf jetzt, ob's bei deinem BMW geht.</h2>
     <p data-i18n="final_p">Ein Foto von deinem Tacho reicht. Der Check ist kostenlos und unverbindlich.</p>
     <div class="cta-btns">
-      <a class="btn btn-primary btn-book" href="terminbuchung/" data-href-en="terminbuchung/?lang=en"><svg aria-hidden="true" focusable="false"><use href="#i-cal"/></svg><span data-i18n="cta_book">Termin online buchen</span></a>
-      <a class="btn btn-ghost" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span data-i18n="cta_write">Per WhatsApp schreiben</span><span class="sr-only" data-i18n="newtab"> (öffnet WhatsApp in neuem Tab)</span></a>
+      <a class="btn btn-primary" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span data-i18n="cta_write">Per WhatsApp schreiben</span><span class="sr-only" data-i18n="newtab"> (öffnet WhatsApp in neuem Tab)</span></a>
     </div>
   </div>
 </section>
@@ -685,10 +843,10 @@ html.stack .plan h3,html.stack .plan .plan-price{transform:translateZ(26px)}
 <p class="sr-only" id="lang-status" aria-live="polite"></p>
 
 <div class="mbar" id="mbar">
-  <a class="btn btn-primary btn-book" href="terminbuchung/" data-href-en="terminbuchung/?lang=en"><svg aria-hidden="true" focusable="false"><use href="#i-cal"/></svg><span data-i18n="cta_book">Termin online buchen</span></a>
   <a class="btn btn-dark mbar-wa" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener" aria-label="WhatsApp"><svg aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span class="sr-only" data-i18n="newtab"> (öffnet WhatsApp in neuem Tab)</span></a>
 </div>
 
+<script src="assets/apps/screen.js" defer></script>
 <script src="lang/pl.js"></script>
 <script src="lang/ru.js"></script>
 <script src="lang/hr.js"></script>
@@ -712,6 +870,14 @@ html.stack .plan h3,html.stack .plan .plan-price{transform:translateZ(26px)}
   var EN = {
     logo_sub: "BMW Coding",
     nav_service: "Service", nav_how: "How it works", nav_price: "Price", nav_faq: "FAQ", nav_book: "Book online",
+    nav_apps: "Apps",
+    apps_all: "See all current apps →",
+    ax_eyebrow: "MGU Store · updated daily",
+    ax_h2: "All apps at a glance",
+    ax_intro: "This is what the app store looks like on your iDrive. Pick your iDrive version to see which apps are available for it right now.",
+    ax_store: "Apps",
+    ax_cap: "Recreated view, not an original screen. The apps come from independent open-source developers. We tell you beforehand what runs on your BMW.",
+    ax_list: "All apps as a list",
     hero_eyebrow: "BMW with iDrive 7 and 8",
     hero_h1: "Google Maps in your gauge cluster and <span class=\"nw\">head-up display.</span>",
     hero_lead: "We install an app store on your iDrive. It puts the map from Google Maps, Apple Maps or Waze right behind your steering wheel. Software only, no retrofit.",
