@@ -67,7 +67,7 @@
 }
 .del:hover { background: rgba(251,113,133,.2); transform: scale(1.08); }
 .del.armed { width: auto; padding: 0 10px; font-size: 12px; font-weight: 700; background: var(--bad); color: #fff; }
-.row .del-wrap { display: flex; justify-content: flex-end; gap: 8px; }
+.row .del-wrap { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 
 .list .empty { padding: 60px 0; }
 
@@ -104,3 +104,15 @@ input[type="date"] { color-scheme: dark; }
 .del.msg:hover { background: rgba(233,161,91,.25); }
 #msgDlg { width: min(640px, 94vw); }
 #msgDlg textarea { min-height: 220px; resize: vertical; }
+
+/* Abschließen / Verschieben */
+.del.done { border-color: rgba(52,211,153,.45); background: rgba(52,211,153,.1); color: var(--ok); }
+.del.done:hover { background: rgba(52,211,153,.25); }
+.del.move { border-color: rgba(147,197,253,.45); background: rgba(147,197,253,.1); color: #93c5fd; }
+.del.move:hover { background: rgba(147,197,253,.25); }
+#doneDlg .consent, #moveDlg .consent { margin: 6px 0 14px; font-size: 14px; }
+/* Abgeschlossene Aufträge bleiben sichtbar, aber durchgestrichen */
+.row.completed { opacity: .62; }
+.row.completed .time, .row.completed .who strong, .row.completed .service-tag { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: var(--ok); }
+.row.completed .who strong::after { content: '  ✓ abgeschlossen'; font-size: 12px; font-weight: 600; color: var(--ok); display: inline-block; text-decoration: none; margin-left: 8px; }
+.row.completed:hover { opacity: .9; }
