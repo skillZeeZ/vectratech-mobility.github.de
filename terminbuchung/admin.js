@@ -66,7 +66,7 @@ function toast(msg, bad = false) {
 
 // ───────── Login ─────────
 function showLogin() {
-  $('#dashView').hidden = true; $('#logoutBtn').hidden = true; $('#loginView').hidden = false;
+  $('#dashView').hidden = true; $('#logoutBtn').hidden = true; $('#pushBtn').hidden = true; $('#loginView').hidden = false;
   setTimeout(() => $('#pw').focus(), 50);
 }
 
@@ -100,7 +100,7 @@ async function start() {
   }
   state.info = info.data;
   state.mailEnabled = info.data.mailEnabled;
-  $('#loginView').hidden = true; $('#dashView').hidden = false; $('#logoutBtn').hidden = false;
+  $('#loginView').hidden = true; $('#dashView').hidden = false; $('#logoutBtn').hidden = false; pushState();
   await load();
 }
 
@@ -526,6 +526,79 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('admin-sw.js', { scope: './admin' }).catch(() => { /* ohne Offline-Modus weiter */ });
 }
 
+// ───────── LiveCockpit-Generator ─────────
+function showLc(d, approved) {
+  const out = $('#lcOut');
+  out.replaceChildren(
+    el('div', { className: 'lc-row' }, el('span', { className: 'muted', textContent: 'Freigabecode' }), el('strong', { className: 'lc-code', textContent: d.lcCode })),
+    d.lcUrl ? el('code', { className: 'lc-url', textContent: d.lcUrl }) : el('span', { className: 'lc-hint', textContent: 'Link fehlt: CATALOG_PEPPER ist im Worker nicht gesetzt.' }));
+  if (d.lcUrl) {
+    const copy = el('button', { type: 'button', className: 'lc-btn', textContent: 'Link kopieren' });
+    copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText(d.lcUrl); toast('Link kopiert ✓'); } catch { toast('Kopieren nicht möglich – bitte markieren', true); } });
+    out.append(copy);
+  }
+  if (approved) out.append(el('p', { className: 'lc-ok', textContent: '🔓 Freigeschaltet – der Link funktioniert in ca. 2–3 Minuten.' }));
+  out.hidden = false;
+}
+async function lcRequest(approve) {
+  const vin = $('#lcVin').value.trim();
+  if (!vin) return toast('Bitte die FIN eingeben.', true);
+  const btn = approve ? $('#lcGo') : $('#lcGen');
+  btn.disabled = true; btn.classList.add('loading');
+  const r = await api('/api/admin/livecockpit/generate', { method: 'POST', body: JSON.stringify({ vin, approve, label: $('#lcLabel').value.trim() }) });
+  btn.disabled = false; btn.classList.remove('loading');
+  if (!r.ok) return toast(r.data.error || 'Fehler', true);
+  showLc(r.data, r.data.approved);
+  if (r.data.approved) toast('Fahrzeug freigeschaltet ✓');
+}
+$('#lcBtn').addEventListener('click', () => { $('#lcVin').value = ''; $('#lcLabel').value = ''; $('#lcOut').hidden = true; $('#lcDlg').showModal(); setTimeout(() => $('#lcVin').focus(), 50); });
+$('#lcVin').addEventListener('input', () => { $('#lcVin').value = $('#lcVin').value.toUpperCase(); $('#lcOut').hidden = true; });
+$('#lcVin').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); lcRequest(false); } });
+$('#lcGen').addEventListener('click', () => lcRequest(false));
+$('#lcGo').addEventListener('click', () => lcRequest(true));
+
+// ───────── Push-Benachrichtigungen ─────────
+const pushSupported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+async function pushState() {
+  const btn = $('#pushBtn');
+  if (!getToken()) { btn.hidden = true; return; }
+  btn.hidden = false;
+  if (!pushSupported) { btn.textContent = '🔕'; btn.dataset.state = isIOS && !standalone ? 'install' : 'unsupported'; return; }
+  const reg = await navigator.serviceWorker.ready.catch(() => null);
+  const sub = reg && await reg.pushManager.getSubscription().catch(() => null);
+  btn.textContent = sub ? '🔔' : '🔕';
+  btn.dataset.state = sub ? 'on' : 'off';
+  btn.title = sub ? 'Benachrichtigungen sind an – tippen zum Ausschalten' : 'Benachrichtigungen einschalten';
+}
+const b64ToBytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+async function togglePush() {
+  const btn = $('#pushBtn');
+  if (btn.dataset.state === 'install') return toast('Auf dem iPhone: erst über Teilen → „Zum Home-Bildschirm“ als App installieren, dann dort 🔔 tippen.', true);
+  if (btn.dataset.state === 'unsupported') return toast('Dieser Browser unterstützt keine Benachrichtigungen.', true);
+  const reg = await navigator.serviceWorker.ready;
+  const existing = await reg.pushManager.getSubscription();
+  if (existing) {
+    await api('/api/admin/push/unsubscribe', { method: 'POST', body: JSON.stringify({ endpoint: existing.endpoint }) });
+    await existing.unsubscribe();
+    toast('Benachrichtigungen ausgeschaltet');
+    return pushState();
+  }
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') return toast('Benachrichtigungen wurden nicht erlaubt (Einstellungen → Mitteilungen).', true);
+  const k = await api('/api/admin/push/key');
+  if (!k.ok || !k.data.key) return toast('Push ist auf dem Server noch nicht eingerichtet.', true);
+  try {
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(k.data.key) });
+    const label = (isIOS ? 'iPhone' : navigator.userAgentData?.platform || navigator.platform || 'Gerät') + (standalone ? ' (App)' : '');
+    const r = await api('/api/admin/push/subscribe', { method: 'POST', body: JSON.stringify({ ...sub.toJSON(), label }) });
+    if (!r.ok) { await sub.unsubscribe(); return toast(r.data.error || 'Anmeldung fehlgeschlagen', true); }
+    toast('Benachrichtigungen an ✓ – eine Testnachricht ist unterwegs');
+  } catch (e) { toast('Anmeldung fehlgeschlagen: ' + (e.message || e), true); }
+  pushState();
+}
+$('#pushBtn').addEventListener('click', togglePush);
+
 // ───────── Init ─────────
 $('#loginForm').addEventListener('submit', login);
 $('#logoutBtn').addEventListener('click', logout);
@@ -561,6 +634,6 @@ $('#feedCopy').addEventListener('click', async () => {
 (async () => {
   if (!getToken()) { showLogin(); return; }
   const r = await api('/api/admin/info');
-  if (r.ok) { state.info = r.data; state.mailEnabled = r.data.mailEnabled; $('#dashView').hidden = false; $('#logoutBtn').hidden = false; load(); }
+  if (r.ok) { state.info = r.data; state.mailEnabled = r.data.mailEnabled; $('#dashView').hidden = false; $('#logoutBtn').hidden = false; pushState(); load(); }
   else if (r.status === 503) { $('#loginView').hidden = false; $('#loginError').textContent = r.data.error; }
 })();
