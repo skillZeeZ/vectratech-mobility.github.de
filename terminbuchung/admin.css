@@ -138,3 +138,15 @@ input[type="date"] { color-scheme: dark; }
 .del.msg.unread { position: relative; border-color: var(--bad); }
 .del.msg.unread::after { content: attr(data-n); position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
   background: var(--bad); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+
+/* LiveCockpit-Freischaltung */
+.lc-box { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0 2px; padding: 8px 10px; border-radius: 10px;
+  background: rgba(251,191,36,.08); border: 1px solid rgba(251,191,36,.35); font-size: 13px; width: 100%; }
+.lc-box.ok { background: rgba(52,211,153,.08); border-color: rgba(52,211,153,.4); }
+.lc-title { font-weight: 700; }
+.lc-code { font-family: ui-monospace, Consolas, monospace; letter-spacing: .04em; }
+.lc-url { font-family: ui-monospace, Consolas, monospace; font-size: 12px; word-break: break-all; user-select: all; flex: 1 1 260px; }
+.lc-hint { color: var(--muted); font-size: 12px; }
+.lc-btn { padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); color: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.lc-btn.primary { background: rgba(233,161,91,.2); border-color: rgba(233,161,91,.6); }
+.lc-btn:disabled { opacity: .5; cursor: not-allowed; }

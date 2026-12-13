@@ -164,6 +164,7 @@ function renderRow(b, i) {
     if (b.location) who.append(el('span', { className: 'pay-tag', textContent: b.location === 'vorort' ? '📍 vor Ort' : '💻 remote' }));
     if (b.lang === 'en') who.append(el('span', { className: 'pay-tag', textContent: 'EN' }));
     if (b.vin) who.append(el('span', { className: 'pay-tag', textContent: `VIN ${b.vin}` }));
+    if (b.lcCode) who.append(lcBox(b));
     if (b.reschedules) who.append(el('span', { className: 'pay-tag', textContent: `${b.reschedules}× verschoben` }));
   }
   if (!blocked) {
@@ -260,6 +261,35 @@ function openDone(b) {
   $('#doneNotify').disabled = !(b.email && state.mailEnabled);
   $('#doneDlg').showModal();
 }
+// LiveCockpit: Freigabecode + persönliche MGU-Store-Adresse
+function lcBox(b) {
+  const box = el('div', { className: 'lc-box' + (b.lcApproved ? ' ok' : '') });
+  box.append(el('span', { className: 'lc-title', textContent: b.lcApproved ? '🔓 LiveCockpit freigeschaltet' : '🔒 LiveCockpit noch nicht freigeschaltet' }));
+  box.append(el('span', { className: 'lc-code', textContent: b.lcCode }));
+  if (b.lcUrl) {
+    const link = el('code', { className: 'lc-url', textContent: b.lcUrl });
+    const copy = el('button', { type: 'button', className: 'lc-btn', textContent: 'Link kopieren' });
+    copy.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(b.lcUrl); toast('Link kopiert ✓'); } catch { toast('Kopieren nicht möglich – bitte markieren', true); }
+    });
+    box.append(link, copy);
+  } else box.append(el('span', { className: 'lc-hint', textContent: 'Link erscheint, sobald CATALOG_PEPPER im Worker gesetzt ist.' }));
+  if (!b.lcApproved) {
+    const go = el('button', { type: 'button', className: 'lc-btn primary', textContent: 'Jetzt freischalten' });
+    if (!b.lcReady) { go.disabled = true; go.title = 'GH_GATE_TOKEN ist im Worker noch nicht gesetzt'; }
+    go.addEventListener('click', async () => {
+      go.disabled = true; go.textContent = 'Wird freigeschaltet …';
+      const r = await api(`/api/admin/bookings/${b.code}/livecockpit`, { method: 'POST', body: '{}' });
+      if (!r.ok) { go.disabled = false; go.textContent = 'Jetzt freischalten'; return toast(r.data.error || 'Fehler', true); }
+      Object.assign(b, { lcApproved: r.data.lcApproved, lcUrl: r.data.lcUrl, admin_note: r.data.adminNote ?? b.admin_note });
+      toast('Freigeschaltet ✓ – Link ist in ca. 2–3 Minuten aktiv');
+      render();
+    });
+    box.append(go);
+  }
+  return box;
+}
+
 async function saveDone() {
   const btn = $('#doneSave'); if (!doneBooking || btn.disabled) return;
   btn.disabled = true; btn.classList.add('loading');
