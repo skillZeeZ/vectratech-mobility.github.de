@@ -7,8 +7,7 @@
   var screen = document.getElementById("axScreen"), grid = document.getElementById("axGrid"),
       cursor = document.getElementById("axCursor"), info = document.getElementById("axInfo"),
       dots = document.getElementById("axDots"), stand = document.getElementById("axStand"),
-      list = document.getElementById("axList"), clock = document.getElementById("axClock"),
-      bootTxt = document.getElementById("axBootTxt");
+      list = document.getElementById("axList"), clock = document.getElementById("axClock");
   var toggles = Array.prototype.slice.call(document.querySelectorAll(".ax-toggle button"));
   var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -125,24 +124,37 @@
     } else change();
   }
 
-  function boot(then) {
-    bootTxt.textContent = hmi.replace("ID", "iDrive ");
-    if (reduce) { then(); return; }
+  // Start-Animation je Generation (CSS .b7 / .b8): Bildschirm wird schwarz, Design wechselt verdeckt,
+  // Animation läuft, dann blendet der Startbildschirm aus und die Kacheln kommen herein.
+  var bootT = [];
+  function boot(h, then) {
+    bootT.forEach(clearTimeout); bootT = [];
+    screen.classList.remove("boot", "boot-out");
+    if (reduce) { dash.setAttribute("data-hmi", h); then(); return; }
+    screen.setAttribute("data-boot", h);
+    void screen.offsetWidth; // Animationen neu starten
     screen.classList.add("boot");
-    setTimeout(function () { then(); setTimeout(function () { screen.classList.remove("boot"); }, 120); }, 900);
+    cursor.classList.remove("on");
+    var dur = h === "ID8" ? 2900 : 2500;
+    bootT.push(setTimeout(function () { dash.setAttribute("data-hmi", h); }, 340));
+    bootT.push(setTimeout(function () {
+      then();
+      screen.classList.add("boot-out");
+      bootT.push(setTimeout(function () { screen.classList.remove("boot", "boot-out"); }, 650));
+    }, dur));
   }
 
   function setHmi(h, anim) {
-    hmi = h; dash.setAttribute("data-hmi", h);
+    hmi = h;
     toggles.forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-hmi") === h ? "true" : "false"); });
     page = 0; sel = 0;
     var run = function () { build(); renderPage(true); };
-    if (anim) boot(run); else run();
+    if (anim) boot(h, run); else { dash.setAttribute("data-hmi", h); run(); }
   }
 
   // Demo-Modus: der Controller-Cursor wandert von App zu App, dann zur nächsten Seite
   function tick() {
-    if (reduce || !visible || hover || Date.now() < pausedUntil || document.hidden) return;
+    if (screen.classList.contains("boot") || reduce || !visible || hover || Date.now() < pausedUntil || document.hidden) return;
     var n = grid.querySelectorAll(".ax-tile").length;
     if (sel + 1 < n) select(sel + 1); else if (pages > 1) go(page + 1, true); else select(0);
   }
