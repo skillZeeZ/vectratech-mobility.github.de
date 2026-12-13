@@ -160,7 +160,7 @@ function renderRow(b, i) {
     who.append(el('span', { className: 'service-tag', textContent: `${b.serviceLabel} · ${b.price} €` }));
     const paid = b.payment_status === 'bezahlt';
     const pending = b.status === 'reserviert';
-    who.append(el('span', { className: 'pay-tag' + (paid ? ' paid' : ''), textContent: pending ? '⏳ reserviert – Zahlung ausstehend' : paid ? '✓ bezahlt' : b.pay_method === 'vorort' ? 'zahlt vor Ort (bar/Karte)' : 'unbezahlt' }));
+    who.append(el('span', { className: 'pay-tag' + (paid ? ' paid' : ''), textContent: pending ? '⏳ reserviert – Zahlung ausstehend' : paid ? '✓ bezahlt' : b.pay_method === 'vorort' ? 'zahlt vor Ort mit Karte' : 'unbezahlt' }));
     if (b.location) who.append(el('span', { className: 'pay-tag', textContent: b.location === 'vorort' ? '📍 vor Ort' : '💻 remote' }));
     if (b.lang === 'en') who.append(el('span', { className: 'pay-tag', textContent: 'EN' }));
     if (b.vin) who.append(el('span', { className: 'pay-tag', textContent: `VIN ${b.vin}` }));
