@@ -94,6 +94,8 @@ window.LANDING_I18N.sq = {
     "no2": "iDrive 8.5, iDrive 9 dhe më të reja",
     "unsure": "Nuk je i sigurt? Na dërgo një foto të panelit të instrumenteve dhe të themi nëse funksionon.",
     "cta_photo": "Dërgo një foto",
+    "faq_more_h": "Pyetja jote nuk është këtu?",
+    "faq_more_btn": "Na pyet në WhatsApp",
     "faq_h2": "Pyetjet më të shpeshta",
     "q1": "A ndryshohet diçka në makinë?",
     "a1": "Jo. Është vetëm softuer, në makinë nuk montohet asgjë.",
