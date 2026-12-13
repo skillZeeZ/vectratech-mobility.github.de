@@ -120,7 +120,9 @@ function renderStats() {
   const now = new Date();
   const next = real.find((b) => { const d = fromYMD(b.date); d.setHours(b.hour + 1); return d > now; });
   countUp($('#stToday'), real.filter((b) => b.date === today).length);
-  countUp($('#stWeek'), real.filter((b) => b.date < weekYmd).length);
+  // Bereits bearbeitete Termine (abgeschlossen / nicht erschienen) zählen bei den nächsten 7 Tagen nicht mehr mit
+  const done = (b) => b.status === 'erledigt' || b.status === 'nicht_erschienen';
+  countUp($('#stWeek'), real.filter((b) => b.date < weekYmd && !done(b)).length);
   countUp($('#stOpen'), real.filter((b) => b.status === 'offen').length);
   $('#stNext').textContent = next
     ? `${fromYMD(next.date).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })}, ${pad(next.hour)}:00 · ${next.name}`
