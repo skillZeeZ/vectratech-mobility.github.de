@@ -1,6 +1,9 @@
 // Buchungsseite (ru) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.ru = {
+  "availMany": "много свободных",
+  "availFew": "почти занято",
+  "availNone": "мест нет",
   "vipGreet": "Рады вас видеть, {name}! Это время — только для вас.",
   "vipTicket": "Ваша VIP-запись",
   "vipWelcome": "Добро пожаловать на борт, {name}!",

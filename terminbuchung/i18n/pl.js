@@ -1,6 +1,9 @@
 // Buchungsseite (pl) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.pl = {
+  "availMany": "dużo wolnych",
+  "availFew": "prawie pełne",
+  "availNone": "brak terminów",
   "vipGreet": "Miło, że jesteś, {name}! Ten termin należy tylko do Ciebie.",
   "vipTicket": "Twój termin VIP",
   "vipWelcome": "Witamy na pokładzie, {name}!",
