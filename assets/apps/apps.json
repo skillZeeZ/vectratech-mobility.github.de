@@ -1,0 +1,481 @@
+{
+ "updated": "2026-12-13",
+ "count": 35,
+ "apps": [
+  {
+   "id": "ambient_config",
+   "title": "Ambient config",
+   "version": "2.8.14",
+   "hmi": [
+    "ID7",
+    "ID8"
+   ],
+   "de": "Jede Farbe fürs Ambientelicht, Animationen und ein Look je Fahrmodus.",
+   "en": "Any colour on the ambient light, animations and a look for each driving mode.",
+   "author": "cauliflowermossgrape",
+   "url": "https://github.com/cauliflowermossgrape/idrive7-apps/tree/main/apps/ambient_config",
+   "icon": "assets/apps/icons/ambient_config.png?v=42669c18"
+  },
+  {
+   "id": "iteriodev_ambient",
+   "title": "Ambient Light",
+   "version": "1.4.5",
+   "hmi": [
+    "ID7",
+    "ID8"
+   ],
+   "de": "Jede Farbe fürs Ambientelicht, Zone für Zone, mit Helligkeit und Presets.",
+   "en": "Any colour on the ambient light, zone by zone, with brightness and presets.",
+   "author": "IterioDev",
+   "url": "https://github.com/IterioDev/car-apps/tree/main/apps/iteriodev_ambient",
+   "icon": "assets/apps/icons/iteriodev_ambient.png?v=50d4a969"
+  },
+  {
+   "id": "wali_beemtube",
+   "title": "BeeMTube",
+   "version": "0.6.1",
+   "hmi": [
+    "ID8"
+   ],
+   "de": "Inoffizieller YouTube-Client für iDrive 8; Bild nur im Stand.",
+   "en": "Unofficial YouTube client for iDrive 8; picture only while parked.",
+   "author": "waliworld",
+   "url": "https://github.com/waliworld/BeeMTube/tree/main/apps/wali_beemtube",
+   "icon": "assets/apps/icons/wali_beemtube.png?v=ea92e56f"
+  },
+  {
+   "id": "brake_test",
+   "title": "Brake Test",
+   "version": "1.5.34",
+   "hmi": [
+    "ID7",
+    "ID8"
+   ],
+   "de": "Bremsweg 100–0 und 200–0, maximale Verzögerung und Fading.",
+   "en": "100–0 and 200–0 braking distance, peak deceleration and brake fade.",
+   "author": "cauliflowermossgrape",
+   "url": "https://github.com/cauliflowermossgrape/idrive7-apps/tree/main/apps/brake_test",
+   "icon": "assets/apps/icons/brake_test.png?v=047853cc"
+  },
+  {
+   "id": "mgu_browser",
+   "title": "Browser",
+   "version": "0.16.1",
+   "hmi": [
+    "ID8"
+   ],
+   "de": "Webbrowser mit Startseite, Verlauf, Lesezeichen und iDrive-Steuerung.",
+   "en": "Web browser with start page, history, bookmarks and iDrive control.",
+   "author": "waliworld",
+   "url": "https://github.com/waliworld/BeeMTube/tree/main/apps/mgu_browser",
+   "icon": ""
+  },
+  {
+   "id": "iteriodev_cardash",
+   "title": "Car Data",
+   "version": "1.5.1",
+   "hmi": [
+    "ID8"
+   ],
+   "de": "Live-Motordaten, Bordcomputer mit Kosten und Getriebewerte.",
+   "en": "Live engine data, a trip computer with costs and gearbox values.",
+   "author": "IterioDev",
+   "url": "https://github.com/IterioDev/car-apps/tree/main/apps/iteriodev_cardash",
+   "icon": "assets/apps/icons/iteriodev_cardash.png?v=166a8771"
+  },
+  {
+   "id": "cluster_themes",
+   "title": "Cluster Themes",
+   "version": "0.19.11",
+   "hmi": [
+    "ID7"
+   ],
+   "de": "Neue Tacho-Designs: GT3, M-Style, Retro, Drag und viele mehr.",
+   "en": "New cluster designs: GT3, M-style, retro, drag and many more.",
+   "author": "bimmer-lab",
+   "url": "https://github.com/bimmer-lab/apps/tree/main/apps/cluster_themes",
+   "icon": "assets/apps/icons/cluster_themes.png?v=f930ebb9"
+  },
+  {
+   "id": "doom",
+   "title": "Doom",
+   "version": "1.7.33",
+   "hmi": [
+    "ID7",
+    "ID8"
+   ],
+   "de": "Der Klassiker Doom (Freedoom) im Vollbild, gesteuert mit dem iDrive-Controller.",
+   "en": "The classic Doom (Freedoom) full screen, played with the iDrive controller.",
+   "author": "cauliflowermossgrape",
+   "url": "https://github.com/cauliflowermossgrape/idrive7-apps/tree/main/apps/doom",
+   "icon": "assets/apps/icons/doom.png?v=8c007f14"
+  },
+  {
+   "id": "draggy",
+   "title": "Drag Timer",
+   "version": "2.7.15",
+   "hmi": [
+    "ID7",
+    "ID8"
+   ],
+   "de": "0–100, 100–200 und Viertelmeile messen, mit Bestzeiten.",
+   "en": "0–100, 100–200 and quarter-mile timer with best times.",
+   "author": "cauliflowermossgrape",
+   "url": "https://github.com/cauliflowermossgrape/idrive7-apps/tree/main/apps/draggy",
+   "icon": "assets/apps/icons/draggy.png?v=2bafc70c"
+  },
+  {
+   "id": "iteriodev_draggy",
+   "title": "Drag Timer",
+   "version": "1.2.2",
+   "hmi": [
+    "ID8"
+   ],
+   "de": "Beschleunigung mit Zwischenzeiten messen, dazu ein Leistungslauf.",
+   "en": "Acceleration timer with splits, plus a power run.",
+   "author": "IterioDev",
+   "url": "https://github.com/IterioDev/car-apps/tree/main/apps/iteriodev_draggy",
+   "icon": "assets/apps/icons/iteriodev_draggy.png?v=6527590f"
+  },
+  {
+   "id": "oap-driverecorder-next",
+   "title": "Drive Recorder",
+   "version": "2.5.4",
+   "hmi": [
+    "ID7",
+    "ID8"
+   ],
+   "de": "Kameras zeichnen laufend auf, Clips sichern und auf USB kopieren.",
+   "en": "Keeps the cameras recording; save clips and copy them to USB.",
+   "author": "IterioDev",
+   "url": "https://github.com/IterioDev/car-apps/tree/main/apps/oap-driverecorder-next",
+   "icon": "assets/apps/icons/oap-driverecorder-next.png?v=a2668b2c"
+  },
+  {
+   "id": "iteriodev_dynomode",
+   "title": "Dyno Mode",
+   "version": "1.2.2",
+   "hmi": [
+    "ID8"
+   ],
+   "de": "Schaltet bei xDrive die Vorderachse für den 2WD-Prüfstand ab.",
+   "en": "Switches off the front axle of an xDrive car for a 2WD dyno.",
+   "author": "IterioDev",
+   "url": "https://github.com/IterioDev/car-apps/tree/main/apps/iteriodev_dynomode",
+   "icon": "assets/apps/icons/iteriodev_dynomode.png?v=4bc687db"
+  },
+  {
+   "id": "edrive",
+   "title": "eDrive",
+   "version": "2.11.24",
+   "hmi": [
+    "ID7",
+    "ID8"
+   ],
+   "de": "Echte E-Reichweite, Akku-Gesundheit, Ladeprotokoll und 12-V-Batterie.",
+   "en": "Real electric range, battery health, charge log and the 12 V battery.",
+   "author": "cauliflowermossgrape",
+   "url": "https://github.com/cauliflowermossgrape/idrive7-apps/tree/main/apps/edrive",
+   "icon": "assets/apps/icons/edrive.png?v=c4410740"
+  },
+  {
+   "id": "iteriodev_edrive",
+   "title": "eDrive",
+   "version": "1.1.2",
+   "hmi": [
+    "ID8"
+   ],
+   "de": "Für Plug-in-Hybride: echte E-Reichweite, Akku, Zellen und Ladeprotokoll.",
+   "en": "For plug-in hybrids: real electric range, battery, cells and charge log.",
+   "author": "IterioDev",
+   "url": "https://github.com/IterioDev/car-apps/tree/main/apps/iteriodev_edrive",
+   "icon": "assets/apps/icons/iteriodev_edrive.png?v=f001e44a"
+  },
+  {
+   "id": "live_adjustments",
+   "title": "Engine Config",
+   "version": "0.9.26",
+   "hmi": [
+    "ID7",
+    "ID8"
+   ],
+   "de": "Abgasklappe auf/zu/automatisch; mit BM3 oder MHD auch Kennfelder und Burbles.",
+   "en": "Exhaust flap open/closed/auto; with BM3 or MHD also maps and burbles.",
+   "author": "cauliflowermossgrape",
+   "url": "https://github.com/cauliflowermossgrape/idrive7-apps/tree/main/apps/live_adjustments",
+   "icon": "assets/apps/icons/live_adjustments.png?v=6c038ccb"
+  },
+  {
+   "id": "iteriodev_dtcscan",
+   "title": "Fault Codes",
+   "version": "1.2.2",
+   "hmi": [
+    "ID8"
+   ],
+   "de": "Fehlerspeicher aller Steuergeräte lesen und löschen.",
+   "en": "Read and clear the fault memory of every control unit.",
+   "author": "IterioDev",
+   "url": "https://github.com/IterioDev/car-apps/tree/main/apps/iteriodev_dtcscan",
+   "icon": "assets/apps/icons/iteriodev_dtcscan.png?v=17a9c82d"
+  },
+  {
+   "id": "dtc_scanner",
+   "title": "Fault Scanner",
+   "version": "2.15.10",
+   "hmi": [
+    "ID7",
+    "ID8"
+   ],
+   "de": "Fehlerspeicher aller Steuergeräte lesen und löschen, plus Check-Control-Meldungen.",
+   "en": "Read and clear the fault memory of every control unit, plus Check Control messages.",
+   "author": "cauliflowermossgrape",
+   "url": "https://github.com/cauliflowermossgrape/idrive7-apps/tree/main/apps/dtc_scanner",
+   "icon": "assets/apps/icons/dtc_scanner.png?v=ed6ff7b5"
+  },
+  {
+   "id": "gforce",
+   "title": "G-Force",
+   "version": "1.7.8",
+   "hmi": [
+    "ID7",
+    "ID8"
+   ],
+   "de": "Reibungskreis mit Grip-Grenze, Spitzen-g je Richtung und Rekorden.",
+   "en": "Friction circle with grip envelope, peak g per direction and records.",
+   "author": "cauliflowermossgrape",
+   "url": "https://github.com/cauliflowermossgrape/idrive7-apps/tree/main/apps/gforce",
+   "icon": "assets/apps/icons/gforce.png?v=59a2107c"
+  },
+  {
+   "id": "idrive_hud_widgets",
+   "title": "HUD Widgets",
+   "version": "0.15.10",
+   "hmi": [
+    "ID7"
+   ],
+   "de": "Gang, Schaltblitze, Ladedruck, Temperaturen und G-Meter im Head-up-Display.",
+   "en": "Gear, shift lights, boost, temperatures and a G-meter on the HUD.",
+   "author": "bimmer-lab",
+   "url": "https://github.com/bimmer-lab/apps/tree/main/apps/idrive_hud_widgets",
+   "icon": "assets/apps/icons/idrive_hud_widgets.png?v=d08ac2e8"
+  },
+  {
+   "id": "iteriodev_liveadjust",
+   "title": "Live Adjustments",
+   "version": "1.2.2",
+   "hmi": [
+    "ID8"
+   ],
+   "de": "Für MHD/MG Flasher: Kennfelder, Burbles und Abgasklappe live umschalten.",
+   "en": "For MHD/MG Flasher: switch maps, burbles and exhaust flap live.",
+   "author": "IterioDev",
+   "url": "https://github.com/IterioDev/car-apps/tree/main/apps/iteriodev_liveadjust",
+   "icon": "assets/apps/icons/iteriodev_liveadjust.png?v=a1560169"
+  },
+  {
+   "id": "live_data",
+   "title": "Live Data",
+   "version": "1.2.18",
+   "hmi": [
+    "ID7",
+    "ID8"
+   ],
+   "de": "Live-Werte aus dem Auto, Bordcomputer mit Spritkosten und eigene Anzeigen.",
+   "en": "Live values from the car, a trip computer with fuel cost and your own gauges.",
+   "author": "cauliflowermossgrape",
+   "url": "https://github.com/cauliflowermossgrape/idrive7-apps/tree/main/apps/live_data",
+   "icon": "assets/apps/icons/live_data.png?v=29b2f4ff"
+  },
+  {
+   "id": "car_vitals",
+   "title": "M Vitals",
+   "version": "2.28.8",
+   "hmi": [
+    "ID7",
+    "ID8"
+   ],
+   "de": "Live-Anzeigen für Motor, Temperaturen, Ansaugung, Reifen und Fahrwerk.",
+   "en": "Live gauges for engine, temperatures, intake, tyres and chassis.",
+   "author": "cauliflowermossgrape",
+   "url": "https://github.com/cauliflowermossgrape/idrive7-apps/tree/main/apps/car_vitals",
+   "icon": "assets/apps/icons/car_vitals.png?v=29cfb5bf"
+  },
+  {
+   "id": "iteriodev_overlays",
+   "title": "Overlays",
+   "version": "1.5.2",
+   "hmi": [
+    "ID8"
+   ],
+   "de": "Die Overlay-Leiste in der Klimaleiste frei belegen.",
+   "en": "Set up the Overlays strip in the climate bar your way.",
+   "author": "IterioDev",
+   "url": "https://github.com/IterioDev/car-apps/tree/main/apps/iteriodev_overlays",
+   "icon": "assets/apps/icons/iteriodev_overlays.png?v=d6237373"
+  },
+  {
+   "id": "redline",
+   "title": "Redline",
+   "version": "2.1.18",
+   "hmi": [
+    "ID7",
+    "ID8"
+   ],
+   "de": "Vollbild-Drehzahlmesser mit Schaltblitzen, Gang und Kaltlauf-Schutz.",
+   "en": "Full-screen rev tach with shift lights, gear and cold-engine guard.",
+   "author": "cauliflowermossgrape",
+   "url": "https://github.com/cauliflowermossgrape/idrive7-apps/tree/main/apps/redline",
+   "icon": "assets/apps/icons/redline.png?v=7ebaa5d7"
+  },
+  {
+   "id": "jap_ridetube",
+   "title": "RideTube",
+   "version": "0.7.2",
+   "hmi": [
+    "ID7"
+   ],
+   "de": "Inoffizieller YouTube-Client; Bild nur im Stand, Ton über das Auto.",
+   "en": "Unofficial YouTube client; picture only while parked, sound through the car.",
+   "author": "JustAnotherPU",
+   "url": "https://github.com/JustAnotherPU/ridetube/tree/main/apps/jap_ridetube",
+   "icon": "assets/apps/icons/jap_ridetube.png?v=ea92e56f"
+  },
+  {
+   "id": "iteriodev_seats",
+   "title": "Seats",
+   "version": "1.6.6",
+   "hmi": [
+    "ID7",
+    "ID8"
+   ],
+   "de": "Fahrer- und Beifahrersitz vom zentralen Display aus verstellen.",
+   "en": "Adjust the driver and passenger seats from the central display.",
+   "author": "IterioDev",
+   "url": "https://github.com/IterioDev/car-apps/tree/main/apps/iteriodev_seats",
+   "icon": "assets/apps/icons/iteriodev_seats.png?v=3e69a5b0"
+  },
+  {
+   "id": "service",
+   "title": "Service",
+   "version": "1.7.9",
+   "hmi": [
+    "ID7",
+    "ID8"
+   ],
+   "de": "Service-Bedarf aus dem Tacho, eigene Intervalle, Tankstopps und Teile.",
+   "en": "Service needs from the cluster, your own intervals, refuels and parts.",
+   "author": "cauliflowermossgrape",
+   "url": "https://github.com/cauliflowermossgrape/idrive7-apps/tree/main/apps/service",
+   "icon": "assets/apps/icons/service.png?v=8e8e1009"
+  },
+  {
+   "id": "iteriodev_service",
+   "title": "Service",
+   "version": "1.0.2",
+   "hmi": [
+    "ID8"
+   ],
+   "de": "Service-Bedarf aus dem Tacho: Öl, Bremsen, Fahrzeugcheck.",
+   "en": "Service needs from the cluster: oil, brakes, vehicle check.",
+   "author": "IterioDev",
+   "url": "https://github.com/IterioDev/car-apps/tree/main/apps/iteriodev_service",
+   "icon": "assets/apps/icons/iteriodev_service.png?v=582ba343"
+  },
+  {
+   "id": "iteriodev_sysmonitor",
+   "title": "System Monitor",
+   "version": "1.0.1",
+   "hmi": [
+    "ID8"
+   ],
+   "de": "Speicher und Prozessor der Head-Unit, wie ein Taskmanager.",
+   "en": "Memory and processor of the head unit, like an activity monitor.",
+   "author": "IterioDev",
+   "url": "https://github.com/IterioDev/car-apps/tree/main/apps/iteriodev_sysmonitor",
+   "icon": "assets/apps/icons/iteriodev_sysmonitor.png?v=b1820e6a"
+  },
+  {
+   "id": "iteriodev_tailscale",
+   "title": "Tailscale",
+   "version": "1.2.2",
+   "hmi": [
+    "ID7",
+    "ID8"
+   ],
+   "de": "Head-Unit per QR-Code in dein Tailscale-Netz einloggen.",
+   "en": "Log the head unit in to your tailnet with a QR code.",
+   "author": "IterioDev",
+   "url": "https://github.com/IterioDev/car-apps/tree/main/apps/iteriodev_tailscale",
+   "icon": "assets/apps/icons/iteriodev_tailscale.png?v=8270c256"
+  },
+  {
+   "id": "zf8hp",
+   "title": "Transmission Config",
+   "version": "1.5.21",
+   "hmi": [
+    "ID7",
+    "ID8"
+   ],
+   "de": "Experimenteller ZF-8HP-Monitor: Live-Daten, Adaptionen und Temperaturen.",
+   "en": "Experimental ZF 8HP monitor: live data, adaptations and temperatures.",
+   "author": "cauliflowermossgrape",
+   "url": "https://github.com/cauliflowermossgrape/idrive7-apps/tree/main/apps/zf8hp",
+   "icon": "assets/apps/icons/zf8hp.png?v=3009b750"
+  },
+  {
+   "id": "iteriodev_turnview",
+   "title": "Turn View",
+   "version": "1.7.3",
+   "hmi": [
+    "ID7",
+    "ID8"
+   ],
+   "de": "Frontkamera im Tacho mit Abbiege-Hinweisen aus der Navigation.",
+   "en": "Front camera in the cluster with turn hints from navigation.",
+   "author": "IterioDev",
+   "url": "https://github.com/IterioDev/car-apps/tree/main/apps/iteriodev_turnview",
+   "icon": "assets/apps/icons/iteriodev_turnview.png?v=ffc83a09"
+  },
+  {
+   "id": "dyno",
+   "title": "Virtual Dyno",
+   "version": "1.6.15",
+   "hmi": [
+    "ID7",
+    "ID8"
+   ],
+   "de": "Leistungs- und Drehmomentkurve aus einer Vollgasfahrt, speichern und vergleichen.",
+   "en": "Power and torque curves from a full-throttle pull, saved and compared.",
+   "author": "cauliflowermossgrape",
+   "url": "https://github.com/cauliflowermossgrape/idrive7-apps/tree/main/apps/dyno",
+   "icon": "assets/apps/icons/dyno.png?v=0b474ac6"
+  },
+  {
+   "id": "warmup",
+   "title": "Warm-Up",
+   "version": "1.12.13",
+   "hmi": [
+    "ID7",
+    "ID8"
+   ],
+   "de": "Zeigt, wann Öl und Wasser warm genug sind, und die sichere Drehzahl.",
+   "en": "Shows when oil and coolant are warm enough, and the safe rev limit.",
+   "author": "cauliflowermossgrape",
+   "url": "https://github.com/cauliflowermossgrape/idrive7-apps/tree/main/apps/warmup",
+   "icon": "assets/apps/icons/warmup.png?v=1724ee81"
+  },
+  {
+   "id": "robertn_waze_cluster",
+   "title": "Waze on Cluster",
+   "version": "0.7.1",
+   "hmi": [
+    "ID7"
+   ],
+   "de": "Die Waze-Karte direkt im Tacho, optional im Head-up-Display.",
+   "en": "The Waze map right in the cluster, optionally on the HUD.",
+   "author": "robertnisipeanu",
+   "url": "https://github.com/robertnisipeanu/idrive-apps/tree/main/apps/robertn_waze_cluster",
+   "icon": ""
+  }
+ ]
+}
