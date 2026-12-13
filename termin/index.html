@@ -154,8 +154,12 @@
               <label for="city" data-t="city">Ort *</label>
             </div>
           </div>
-          <div class="field">
-            <input id="country" name="country" required maxlength="60" autocomplete="country-name" placeholder=" ">
+          <div class="field" id="stateField" hidden>
+            <input id="state" name="state" maxlength="60" autocomplete="address-level1" placeholder=" ">
+            <label for="state" data-t="state">Bundesstaat / Provinz *</label>
+          </div>
+          <div class="field select-field">
+            <select id="country" name="country" required autocomplete="country"></select>
             <label for="country" data-t="country">Land *</label>
           </div>
           <div class="field">

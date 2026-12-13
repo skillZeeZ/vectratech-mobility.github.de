@@ -68,8 +68,7 @@ function applyLang(next, { persist = true } = {}) {
   renderCalendar();
   renderServices();
   updateFormState();
-  const c = $('#country');
-  if (!c.value || c.value === window.I18N.de.countryDefault) c.value = t('countryDefault');
+  renderCountries();
   if (state.selectedDate && document.querySelector('#panel-pick.active')) selectDate(state.selectedDate);
   if (state.selectedSlot && document.querySelector('#panel-form.active')) renderSummary();
 }
@@ -270,6 +269,20 @@ function renderSummary(box = $('#summary')) {
 // ───────── Formular ─────────
 const checked = (name) => document.querySelector(`input[name="${name}"]:checked`)?.value || '';
 
+function renderCountries() {
+  const sel = $('#country');
+  const keep = sel.value || t('countryDefault');
+  let names; try { names = new Intl.DisplayNames([lang], { type: 'region' }); } catch { names = { of: (c) => c }; }
+  const list = (state.config.countries || []).map((c) => ({ c, n: names.of(c) || c })).sort((a, b) => a.n.localeCompare(b.n, locale()));
+  sel.replaceChildren(Object.assign(document.createElement('option'), { value: '', textContent: t('chooseCountry') }),
+    ...list.map(({ c, n }) => Object.assign(document.createElement('option'), { value: c, textContent: n })));
+  sel.value = keep;
+  updateStateField();
+}
+function updateStateField() {
+  const need = (state.config?.stateRequired || []).includes($('#country').value);
+  $('#stateField').hidden = !need;
+}
 function renderServices() {
   const box = $('#services');
   const keep = checked('service') || state.preService;
@@ -327,7 +340,7 @@ function validate() {
   if (name.value.trim().length < 2) { name.parentElement.classList.add('invalid'); ok = false; }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.value.trim())) { email.parentElement.classList.add('invalid'); ok = false; }
   if (!ok) return err('errNameMail');
-  const addr = [['street', 3], ['zip', 3], ['city', 2], ['country', 2]];
+  const addr = [['street', 3], ['zip', 3], ['city', 2], ['country', 2], ...(!$('#stateField').hidden ? [['state', 2]] : [])];
   addr.forEach(([id]) => $('#' + id).parentElement.classList.remove('invalid'));
   const bad = addr.filter(([id, min]) => $('#' + id).value.trim().length < min);
   if (bad.length) { bad.forEach(([id]) => $('#' + id).parentElement.classList.add('invalid')); return err('errAddress'); }
@@ -358,6 +371,7 @@ async function submit(e) {
     zip: $('#zip').value,
     city: $('#city').value,
     country: $('#country').value,
+    state: $('#state').value,
     tz: USER_TZ,
     note: $('#note').value,
     consent: $('#consent').checked,
@@ -367,11 +381,12 @@ async function submit(e) {
 
   if (ok && data.pending && data.payUrl) { // Erst bezahlen, dann ist der Termin bestätigt
     btn.querySelector('.label').textContent = t('payRedirect');
+    try { sessionStorage.setItem('vt-pending', data.code); } catch { /* egal */ }
     location.href = data.payUrl;
     return;
   }
   btn.disabled = false; btn.classList.remove('loading');
-  if (ok) { $('#form').reset(); $('#country').value = t('countryDefault'); updateFormState(); return success(data); }
+  if (ok) { $('#form').reset(); $('#country').value = t('countryDefault'); updateStateField(); updateFormState(); return success(data); }
   if (status === 409) { toast(t('errTaken'), true); goBack(); return; }
   $('#formError').textContent = data.error || t('errBooking');
 }
@@ -412,8 +427,8 @@ function showPending(b) {
 async function checkPayment(code, { tries = 1 } = {}) {
   for (let i = 0; i < tries; i++) {
     const { ok, data } = await api(`/api/bookings/${code}`);
-    if (!ok) { toast(data.expired ? t('payExpired') : data.error || t('notFound'), true); showPanel('panel-pick'); setStep(1); return; }
-    if (!data.pending) { success(data); return; }
+    if (!ok) { try { sessionStorage.removeItem('vt-pending'); } catch { /* egal */ } toast(data.expired ? t('payExpired') : data.error || t('notFound'), true); showPanel('panel-pick'); setStep(1); return; }
+    if (!data.pending) { try { sessionStorage.removeItem('vt-pending'); } catch { /* egal */ } success(data); return; }
     if (i < tries - 1) await new Promise((r) => setTimeout(r, 2000));
     else { showPending(data); return data; }
   }
@@ -566,6 +581,7 @@ async function init() {
   $('#nextMonth').addEventListener('click', () => changeMonth(1));
   $('#form').addEventListener('submit', submit);
   $('#form').addEventListener('change', updateFormState);
+  $('#country').addEventListener('change', updateStateField);
   $('#vin').addEventListener('input', () => { $('#vin').value = $('#vin').value.toUpperCase(); });
   $('#backBtn').addEventListener('click', goBack);
   $('#againBtn').addEventListener('click', restart);
@@ -595,6 +611,11 @@ async function init() {
   if (z === 'fehler') toast(t('payFail'), true);
   else if (z === 'aus') toast(t('payOff'), true);
   else if (z === 'abgelaufen') toast(t('payExpired'), true);
+  // Zurück-Taste von der SumUp-Seite: offene Reservierung erkennen und Status zeigen
+  let open = '';
+  try { open = sessionStorage.getItem('vt-pending') || ''; } catch { /* egal */ }
+  if (!code && /^[A-F0-9]{8}$/.test(open)) { await checkPayment(open, { tries: 1 }); }
+  addEventListener('pageshow', (e) => { if (e.persisted) { let c = ''; try { c = sessionStorage.getItem('vt-pending') || ''; } catch { /* egal */ } if (c) checkPayment(c, { tries: 1 }); } });
   if (/^[A-F0-9]{8}$/.test(code)) {
     history.replaceState(null, '', location.pathname + (lang === 'en' ? '?lang=en' : ''));
     if (z === 'zurueck') { // nach der Zahlung: bestätigen, sobald SumUp die Zahlung meldet
