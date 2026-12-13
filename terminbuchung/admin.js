@@ -238,6 +238,7 @@ function renderRow(b, i) {
   if (!blocked && b.email && state.mailEnabled) {
     const mb = el('button', { className: 'del msg', type: 'button', textContent: '✉' });
     mb.title = 'Nachricht an Kunden'; mb.setAttribute('aria-label', mb.title);
+    if (b.unread) { mb.classList.add('unread'); mb.dataset.n = b.unread; mb.title = `${b.unread} neue Antwort(en)`; }
     mb.addEventListener('click', () => openMsg(b, row));
     delWrap.append(mb);
   }
@@ -325,8 +326,36 @@ function openMsg(b, row) {
   $('#msgSubject').value = de ? `Dein Termin am ${b.date.split('-').reverse().join('.')} um ${pad(b.hour)}:00` : `Your appointment on ${b.date.split('-').reverse().join('.')} at ${pad(b.hour)}:00`;
   $('#msgText').value = (de ? `Hallo ${first},\n\n\n\nViele Grüße\nVectraTech Mobility\nBuchungscode: ` : `Hi ${first},\n\n\n\nBest regards\nVectraTech Mobility\nBooking code: `) + b.code;
   $('#msgDlg').showModal();
+  loadThread(b);
   const ta = $('#msgText'); const pos = ta.value.indexOf('\n\n') + 2; ta.focus(); ta.setSelectionRange(pos, pos);
 }
+// Verlauf als Chat: rechts unsere Mails, links die Antworten des Kunden
+async function loadThread(b) {
+  const box = $('#msgThread');
+  box.replaceChildren(el('p', { className: 'muted small-text', textContent: 'Verlauf wird geladen …' }));
+  const r = await api(`/api/admin/bookings/${b.code}/messages`);
+  box.replaceChildren();
+  if (!r.ok) return box.append(el('p', { className: 'muted small-text', textContent: r.data.error || 'Verlauf nicht verfügbar.' }));
+  const msgs = r.data.messages || [];
+  if (!msgs.length) box.append(el('p', { className: 'muted small-text', textContent: 'Noch kein Mailverlauf gespeichert.' }));
+  msgs.forEach((m) => {
+    const t = new Date(m.created_at).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const bubble = el('div', { className: 'bubble ' + (m.direction === 'in' ? 'in' : 'out') },
+      el('div', { className: 'bubble-meta', textContent: `${m.direction === 'in' ? '↩ ' + (b.name || m.from_addr) : 'Du'} · ${t}` }),
+      el('div', { className: 'bubble-subj', textContent: m.subject || '' }),
+      el('div', { className: 'bubble-body', textContent: m.body || '' }));
+    if (m.direction === 'out' && (m.body || '').length > 600) {
+      bubble.classList.add('long');
+      bubble.addEventListener('click', () => bubble.classList.toggle('open'));
+    }
+    box.append(bubble);
+  });
+  const lastIn = [...msgs].reverse().find((m) => m.direction === 'in');
+  if (lastIn && lastIn.subject) $('#msgSubject').value = /^(re|aw|odp|ответ|sv):/i.test(lastIn.subject) ? lastIn.subject : 'Re: ' + lastIn.subject;
+  box.scrollTop = box.scrollHeight;
+  if (b.unread) { b.unread = 0; render(); }
+}
+
 async function sendMsg() {
   const btn = $('#msgSend'); if (!msgBooking || btn.disabled) return;
   btn.disabled = true; btn.classList.add('loading');
@@ -335,8 +364,9 @@ async function sendMsg() {
   if (!r.ok) return toast(r.data.error || 'Fehler', true);
   msgBooking.admin_note = r.data.adminNote;
   const ta = msgRow && msgRow.querySelector('.inote'); if (ta) ta.value = r.data.adminNote;
-  $('#msgDlg').close();
   toast('Mail gesendet ✓');
+  $('#msgText').value = '';
+  loadThread(msgBooking);
 }
 $('#msgSend').addEventListener('click', sendMsg);
 
@@ -362,7 +392,30 @@ async function loadBlockDay() {
   });
 }
 
+let blockMode = 'slots';
+function setBlockMode(mode) {
+  blockMode = mode;
+  document.querySelectorAll('#blockDlg .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
+  $('#blockSlotsMode').hidden = mode !== 'slots';
+  $('#blockDaysMode').hidden = mode !== 'days';
+  $('#blockSave .label').textContent = mode === 'days' ? 'Tage blockieren' : 'Ausgewählte blockieren';
+  if (mode === 'days') { $('#blockFrom').min = $('#blockTo').min = state.info.today; if (!$('#blockFrom').value) $('#blockFrom').value = $('#blockDate').value || state.info.today; }
+}
+document.querySelectorAll('#blockDlg .seg-btn').forEach((b) => b.addEventListener('click', () => setBlockMode(b.dataset.mode)));
+$('#blockFrom').addEventListener('change', () => { $('#blockTo').min = $('#blockFrom').value; if ($('#blockTo').value && $('#blockTo').value < $('#blockFrom').value) $('#blockTo').value = ''; });
+
 async function saveBlock() {
+  if (blockMode === 'days') {
+    const from = $('#blockFrom').value, to = $('#blockTo').value || from;
+    if (!from) return toast('Bitte ein Datum wählen.', true);
+    const btn = $('#blockSave'); btn.disabled = true; btn.classList.add('loading');
+    const r = await api('/api/admin/block', { method: 'POST', body: JSON.stringify({ allDay: true, from, to, reason: $('#blockReason').value }) });
+    btn.disabled = false; btn.classList.remove('loading');
+    if (!r.ok) return toast(r.data.error || 'Fehler', true);
+    toast(`${r.data.days} Tag(e) blockiert – ${r.data.blocked} Slot(s) ✓`);
+    $('#blockDlg').close();
+    return load();
+  }
   if (!blockSel.size) return toast('Bitte mindestens einen Slot auswählen.', true);
   const r = await api('/api/admin/block', {
     method: 'POST',
