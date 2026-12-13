@@ -1,6 +1,6 @@
 // Service Worker der Admin-Web-App: hält die App-Oberfläche offline bereit.
 // Daten (API) werden nie zwischengespeichert – die kommen immer frisch vom Server.
-const CACHE = 'vt-admin-v1';
+const CACHE = 'vt-admin-v2';
 const SHELL = ['admin.html', 'admin.js', 'admin.css', 'styles.css', 'config.js', 'admin.webmanifest',
   'app-icons/icon-180.png', 'app-icons/icon-192.png', 'app-icons/icon-512.png'];
 
@@ -11,6 +11,25 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
+});
+
+// Push-Benachrichtigungen (neue Buchung, Kundenantwort, Zahlung)
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { title: 'VectraTech', body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'VectraTech Termine', {
+    body: d.body || '', tag: d.tag, renotify: Boolean(d.tag), icon: 'app-icons/icon-192.png', badge: 'app-icons/icon-192.png',
+    data: { url: new URL(d.url || 'admin.html', self.registration.scope).href },
+  }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || new URL('admin.html', self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    const open = list.find((c) => c.url.includes('admin'));
+    if (open) { open.navigate(url).catch(() => {}); return open.focus(); }
+    return self.clients.openWindow(url);
+  }));
 });
 
 // Netzwerk zuerst (immer die neueste Version), bei Funkloch aus dem Speicher

@@ -29,6 +29,7 @@
       <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5l8 14 8-14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
       <span>VectraTech <span class="muted">· Admin</span></span>
     </div>
+    <button class="ghost" id="pushBtn" type="button" hidden title="Benachrichtigungen auf diesem Gerät">🔔</button>
     <button class="ghost" id="logoutBtn" type="button" hidden>Abmelden</button>
   </header>
 
@@ -65,6 +66,7 @@
         <input class="search" id="search" type="search" placeholder="Suchen: Name, E-Mail, Code …">
         <div class="actions">
           <button class="ghost" id="blockBtn" type="button">⛔ Zeiten blockieren</button>
+          <button class="ghost" id="lcBtn" type="button">🚗 LiveCockpit-Link</button>
           <a class="ghost" href="#" id="csvBtn">⬇ CSV-Export</a>
           <button class="ghost" id="feedBtn" type="button">📅 Kalender-Abo</button>
         </div>
@@ -144,6 +146,19 @@
     <div class="field"><textarea id="msgText" rows="12" maxlength="5000" placeholder=" "></textarea><label for="msgText">Nachricht</label></div>
     <p class="muted small-text" id="msgHint">Absender ist die Buchungsadresse. Die Mail erscheint im Verlauf und in der internen Notiz.</p>
     <button class="primary" type="button" id="msgSend"><span class="label">Mail senden</span></button>
+  </dialog>
+
+  <dialog id="lcDlg">
+    <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
+    <h2>LiveCockpit-Link</h2>
+    <p class="muted">FIN eingeben – Freigabecode und persönliche MGU-Store-Adresse werden sofort berechnet.</p>
+    <div class="field"><input id="lcVin" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder=" "><label for="lcVin">FIN / VIN (17 Zeichen)</label></div>
+    <div class="field"><input id="lcLabel" maxlength="20" placeholder=" "><label for="lcLabel">Notiz (optional, öffentlich – keine Namen)</label></div>
+    <div id="lcOut" class="lc-out" hidden></div>
+    <div class="lc-actions">
+      <button class="ghost" type="button" id="lcGen"><span class="label">Code &amp; Link berechnen</span></button>
+      <button class="primary" type="button" id="lcGo"><span class="label">Freischalten</span><span class="spinner" aria-hidden="true"></span></button>
+    </div>
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
