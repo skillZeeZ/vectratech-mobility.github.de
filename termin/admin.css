@@ -96,3 +96,5 @@ input[type="date"] { color-scheme: dark; }
 
 .who .service-tag { display: inline-block; margin: 4px 0 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px;
   color: var(--accent-2); background: rgba(233,161,91,.12); border: 1px solid rgba(233,161,91,.35); }
+.who .pay-tag { display: inline-block; margin: 0 0 6px 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; color: var(--muted); border: 1px solid var(--card-border); }
+.who .pay-tag.paid { color: var(--ok); border-color: rgba(52,211,153,.4); }

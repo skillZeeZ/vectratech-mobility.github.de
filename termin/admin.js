@@ -156,7 +156,12 @@ function renderRow(b, i) {
   const time = el('div', { className: 'time', textContent: `${pad(b.hour)}:00` }, el('small', { textContent: `bis ${pad(b.hour + 1)}:00` }));
 
   const who = el('div', { className: 'who' }, el('strong', { textContent: blocked ? '⛔ Blockiert' : b.name }));
-  if (!blocked && b.serviceLabel) who.append(el('div', { className: 'service-tag', textContent: b.serviceLabel }));
+  if (!blocked && b.serviceLabel) {
+    who.append(el('span', { className: 'service-tag', textContent: `${b.serviceLabel} · ${b.price} €` }));
+    const paid = b.payment_status === 'bezahlt';
+    who.append(el('span', { className: 'pay-tag' + (paid ? ' paid' : ''), textContent: paid ? '✓ bezahlt' : 'offen' }));
+    if (b.reschedules) who.append(el('span', { className: 'pay-tag', textContent: `${b.reschedules}× verschoben` }));
+  }
   if (!blocked) {
     who.append(el('a', { href: `mailto:${b.email}`, textContent: b.email }));
     if (b.phone) who.append(el('a', { href: `tel:${b.phone.replace(/[^\d+]/g, '')}`, textContent: b.phone }));
@@ -271,7 +276,7 @@ $('#feedBtn').addEventListener('click', () => {
   $('#feedUrl').textContent = state.info.feedUrl;
   $('#mailState').textContent = state.info.mailEnabled
     ? '✉️ E-Mail-Benachrichtigungen sind aktiv.'
-    : '✉️ E-Mail-Benachrichtigungen sind aus (im Worker RESEND_API_KEY und MAIL_FROM setzen).';
+    : '✉️ E-Mail-Benachrichtigungen sind aus (Postfach-Passwort SMTP_PASS im Worker setzen).';
   $('#feedDlg').showModal();
 });
 $('#feedCopy').addEventListener('click', async () => {

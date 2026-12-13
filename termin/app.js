@@ -181,6 +181,7 @@ function chooseSlot(slot, el) {
   state.selectedSlot = slot;
   el.classList.add('chosen');
   setTimeout(() => {
+    if (state.move) { renderSummary($('#moveSummary')); $('#moveError').textContent = ''; showPanel('panel-move'); return; }
     renderSummary();
     setStep(3);
     showPanel('panel-form');
@@ -188,9 +189,8 @@ function chooseSlot(slot, el) {
   }, reduceMotion ? 0 : 220);
 }
 
-function renderSummary() {
+function renderSummary(box = $('#summary')) {
   const date = fromYMD(state.selectedDate);
-  const box = $('#summary');
   box.replaceChildren();
   const ico = document.createElement('div');
   ico.className = 'cal-ico';
@@ -211,10 +211,14 @@ function renderServices() {
     const label = document.createElement('label');
     label.className = 'service';
     const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'service', value: s.id, required: true });
-    input.addEventListener('change', () => box.classList.remove('invalid'));
+    input.addEventListener('change', () => {
+      box.classList.remove('invalid');
+      $('#bindingPrice').textContent = ` · ${s.price} €`;
+    });
     const dot = Object.assign(document.createElement('span'), { className: 'radio' });
     dot.setAttribute('aria-hidden', 'true');
-    label.append(input, dot, Object.assign(document.createElement('span'), { textContent: s.label }));
+    label.append(input, dot, Object.assign(document.createElement('span'), { className: 'service-name', textContent: s.label }),
+      Object.assign(document.createElement('span'), { className: 'service-price', textContent: `${s.price} €` }));
     box.append(label);
   }
 }
@@ -267,9 +271,14 @@ async function submit(e) {
 
 function success(b) {
   const date = fromYMD(b.date);
-  $('#doneText').textContent = `${b.name}, wir sehen uns am ${fmtLong(date)} von ${b.label} Uhr. Leistung: ${b.serviceLabel}.`;
+  $('#doneTitle').textContent = 'Termin bestätigt!';
+  $('#doneText').textContent = `${b.name}, wir sehen uns am ${fmtLong(date)} von ${b.label} Uhr. Leistung: ${b.serviceLabel} (${b.price} €).`
+    + (b.mailEnabled ? ' Eine Bestätigung ist per E-Mail unterwegs.' : '');
   $('#doneCode').textContent = b.code;
   $('#icsLink').href = `${API}/api/bookings/${b.code}.ics`;
+  $('#payLink').hidden = !b.payUrl;
+  if (b.payUrl) $('#payLink').href = b.payUrl;
+  $('#bindingPrice').textContent = '';
   setStep(4);
   document.querySelectorAll('.steps li').forEach((li) => li.classList.add('done'));
   showPanel('panel-done');
@@ -302,20 +311,72 @@ async function lookup() {
 
   const p = document.createElement('p');
   p.textContent = `${data.name} · ${fmtLong(fromYMD(data.date))}, ${pad(data.hour)}:00 – ${pad(data.hour + 1)}:00 Uhr`
-    + (data.serviceLabel ? ` · ${data.serviceLabel}` : '');
-  const del = document.createElement('button');
-  del.type = 'button'; del.className = 'danger'; del.textContent = 'Termin stornieren';
-  let armed = false;
-  del.addEventListener('click', async () => {
-    if (!armed) { armed = true; del.textContent = 'Wirklich stornieren? Nochmal klicken'; return; }
-    const r = await api(`/api/bookings/${code}`, { method: 'DELETE' });
-    if (r.ok) {
-      out.textContent = 'Termin wurde storniert.';
-      toast('Termin storniert ✓');
-      if (state.selectedDate === data.date && $('#panel-pick').classList.contains('active')) selectDate(state.selectedDate);
-    } else out.textContent = r.data.error || 'Stornierung fehlgeschlagen.';
+    + (data.serviceLabel ? ` · ${data.serviceLabel} (${data.price} €)` : '');
+  const status = document.createElement('p');
+  status.className = 'pay-state' + (data.paid ? ' paid' : '');
+  status.textContent = data.paid ? '✓ Bezahlt' : 'Noch nicht bezahlt';
+  out.append(p, status);
+
+  if (data.payUrl) {
+    const pay = Object.assign(document.createElement('a'), { className: 'primary pay-btn', href: data.payUrl });
+    pay.append(Object.assign(document.createElement('span'), { className: 'label', textContent: 'Jetzt online bezahlen' }));
+    out.append(pay);
+  }
+  out.append(cal);
+  if (data.canReschedule) {
+    const mv = Object.assign(document.createElement('button'), { type: 'button', className: 'ghost move-btn', textContent: '↔ Termin verschieben' });
+    mv.addEventListener('click', () => startMove(data));
+    out.append(mv);
+  } else {
+    out.append(Object.assign(document.createElement('p'), { className: 'muted small-text',
+      textContent: `Verschieben ist nur bis ${state.config.rescheduleCutoffHours} Stunden vorher möglich. Bitte melde dich direkt bei uns.` }));
+  }
+}
+
+// ───────── Verschieben ─────────
+function startMove(b) {
+  state.move = b;
+  $('#manage').close();
+  $('#moveBannerText').textContent = `Neuen Termin wählen für ${b.serviceLabel} (bisher ${fmtLong(fromYMD(b.date))}, ${pad(b.hour)}:00 Uhr)`;
+  $('#moveFrom').textContent = `Bisher: ${fmtLong(fromYMD(b.date))}, ${pad(b.hour)}:00 – ${pad(b.hour + 1)}:00 Uhr`;
+  $('#moveBanner').hidden = false;
+  state.selectedSlot = null;
+  setStep(1);
+  showPanel('panel-pick');
+  if (state.selectedDate) selectDate(state.selectedDate);
+  $('#moveBanner').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+}
+
+function endMove() {
+  state.move = null;
+  $('#moveBanner').hidden = true;
+  goBack();
+}
+
+async function confirmMove() {
+  const btn = $('#moveBtn');
+  btn.disabled = true; btn.classList.add('loading');
+  const { ok, status, data } = await api(`/api/bookings/${state.move.code}`, {
+    method: 'PATCH', body: JSON.stringify({ date: state.selectedDate, hour: state.selectedSlot.hour }),
   });
-  out.append(p, cal, del);
+  btn.disabled = false; btn.classList.remove('loading');
+  if (!ok) {
+    if (status === 409) { toast(data.error || 'Dieser Termin ist schon vergeben.', true); goBack(); return; }
+    $('#moveError').textContent = data.error || 'Verschieben fehlgeschlagen.';
+    return;
+  }
+  state.move = null;
+  $('#moveBanner').hidden = true;
+  $('#doneTitle').textContent = 'Termin verschoben!';
+  $('#doneText').textContent = `Dein Termin wurde verschoben auf ${fmtLong(fromYMD(data.date))}, ${data.label} Uhr. Leistung: ${data.serviceLabel}.`;
+  $('#doneCode').textContent = data.code;
+  $('#icsLink').href = `${API}/api/bookings/${data.code}.ics`;
+  $('#payLink').hidden = !data.payUrl;
+  if (data.payUrl) $('#payLink').href = data.payUrl;
+  setStep(4);
+  document.querySelectorAll('.steps li').forEach((li) => li.classList.add('done'));
+  showPanel('panel-done');
+  toast('Termin verschoben ✓');
 }
 
 // ───────── Konfetti ─────────
@@ -382,6 +443,22 @@ async function init() {
   });
   $('#lookupBtn').addEventListener('click', lookup);
   $('#codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') lookup(); });
+  $('#moveBtn').addEventListener('click', confirmMove);
+  $('#moveBackBtn').addEventListener('click', goBack);
+  $('#moveCancel').addEventListener('click', endMove);
+
+  // Links aus der Mail bzw. Rücksprung von SumUp: ?code=XXXXXXXX[&bezahlt=1|&zahlung=fehler|aus]
+  const qs = new URLSearchParams(location.search);
+  const code = (qs.get('code') || '').toUpperCase();
+  if (qs.get('bezahlt') === '1') toast('Danke! Deine Zahlung wird verarbeitet ✓');
+  else if (qs.get('zahlung') === 'fehler') toast('Zahlung konnte gerade nicht gestartet werden – bitte später erneut versuchen.', true);
+  else if (qs.get('zahlung') === 'aus') toast('Online-Zahlung ist gerade nicht verfügbar.', true);
+  if (/^[A-F0-9]{8}$/.test(code)) {
+    history.replaceState(null, '', location.pathname);
+    $('#codeInput').value = code;
+    $('#manage').showModal();
+    lookup();
+  }
 }
 
 init();
