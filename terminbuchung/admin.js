@@ -280,6 +280,7 @@ function openMove(b) {
   moveBooking = b; moveHour = null;
   $('#moveInfo').textContent = `${b.name} · bisher ${fmtD(b.date)} ${pad(b.hour)}:00`;
   $('#moveDate').value = b.date;
+  $('#moveReason').value = '';
   $('#moveNotify').checked = Boolean(b.email && state.mailEnabled);
   $('#moveNotify').disabled = !(b.email && state.mailEnabled);
   $('#moveDlg').showModal();
@@ -304,7 +305,7 @@ async function saveMove() {
   if (moveHour === null) return toast('Bitte einen freien Slot wählen.', true);
   btn.disabled = true; btn.classList.add('loading');
   const r = await api(`/api/admin/bookings/${moveBooking.code}/move`, { method: 'POST',
-    body: JSON.stringify({ date: $('#moveDate').value, hour: moveHour, notify: $('#moveNotify').checked }) });
+    body: JSON.stringify({ date: $('#moveDate').value, hour: moveHour, notify: $('#moveNotify').checked, reason: $('#moveReason').value }) });
   btn.disabled = false; btn.classList.remove('loading');
   if (!r.ok) { toast(r.data.error || 'Fehler', true); return loadMoveDay(); }
   $('#moveDlg').close();
