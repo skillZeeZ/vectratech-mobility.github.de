@@ -376,6 +376,38 @@ function openMsg(b, row) {
   loadThread(b);
   const ta = $('#msgText'); const pos = ta.value.indexOf('\n\n') + 2; ta.focus(); ta.setSelectionRange(pos, pos);
 }
+// Anhänge: Bilder als Vorschau (mit Token per fetch geladen), sonst als Datei-Knopf
+function attachmentList(m) {
+  const wrap = el('div', { className: 'atts' });
+  m.attachments.forEach((a) => {
+    const url = `/api/admin/messages/${m.id}/attachments/${a.id}`;
+    const chip = el('button', { type: 'button', className: 'att-chip', textContent: `📎 ${a.filename}` });
+    const open = async () => {
+      const blob = await fetchAttachment(url);
+      if (!blob) return;
+      const link = el('a', { href: URL.createObjectURL(blob), download: a.filename });
+      link.target = '_blank'; document.body.append(link); link.click(); link.remove();
+    };
+    chip.addEventListener('click', open);
+    if (/^image\//.test(a.content_type)) {
+      const img = el('img', { className: 'att-img', alt: a.filename });
+      img.addEventListener('click', open);
+      img.addEventListener('error', () => img.remove()); // z. B. HEIC in Chrome: nur der Datei-Knopf bleibt
+      fetchAttachment(url).then((blob) => { if (blob) img.src = URL.createObjectURL(blob); else img.remove(); });
+      wrap.append(img);
+    }
+    wrap.append(chip);
+  });
+  return wrap;
+}
+async function fetchAttachment(url) {
+  try {
+    const r = await fetch(API + url, { headers: { Authorization: `Bearer ${getToken()}` } });
+    if (!r.ok) { toast('Anhang nicht abrufbar', true); return null; }
+    return await r.blob();
+  } catch { toast('Anhang nicht abrufbar', true); return null; }
+}
+
 // Verlauf als Chat: rechts unsere Mails, links die Antworten des Kunden
 async function loadThread(b) {
   const box = $('#msgThread');
@@ -391,6 +423,7 @@ async function loadThread(b) {
       el('div', { className: 'bubble-meta', textContent: `${m.direction === 'in' ? '↩ ' + (b.name || m.from_addr) : 'Du'} · ${t}` }),
       el('div', { className: 'bubble-subj', textContent: m.subject || '' }),
       el('div', { className: 'bubble-body', textContent: m.body || '' }));
+    if (m.attachments && m.attachments.length) bubble.append(attachmentList(m));
     if (m.direction === 'out' && (m.body || '').length > 600) {
       bubble.classList.add('long');
       bubble.addEventListener('click', () => bubble.classList.toggle('open'));
