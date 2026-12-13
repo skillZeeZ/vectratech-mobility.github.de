@@ -36,6 +36,11 @@
       <li data-step="4"><span>4</span>Fertig</li>
     </ol>
 
+    <div class="move-banner" id="moveBanner" hidden>
+      <span id="moveBannerText"></span>
+      <button class="ghost small" type="button" id="moveCancel">Abbrechen</button>
+    </div>
+
     <div class="card" id="card">
       <!-- Schritt 1 + 2: Kalender & Slots -->
       <div class="panel active" id="panel-pick">
@@ -75,6 +80,9 @@
         <button class="back" type="button" id="backBtn">← Zurück</button>
         <div class="summary" id="summary"></div>
         <form id="form" novalidate>
+          <fieldset class="services" id="services">
+            <legend>Leistung wählen *</legend>
+          </fieldset>
           <div class="field">
             <input id="name" name="name" required minlength="2" maxlength="80" autocomplete="name" placeholder=" ">
             <label for="name">Name *</label>
@@ -96,12 +104,29 @@
             <span class="box" aria-hidden="true"></span>
             <span>Ich habe die <a href="../datenschutz.html#termin" target="_blank" rel="noopener">Datenschutzhinweise</a> gelesen und bin einverstanden, dass meine Angaben zur Terminabwicklung gespeichert werden. *</span>
           </label>
+          <div class="binding" id="bindingNote">
+            <strong>Verbindliche Buchung<span id="bindingPrice"></span></strong>
+            <span>Mit dem Klick buchst du den Termin verbindlich. Du kannst ihn bis 24 Stunden vorher selbst verschieben; eine Stornierung ist nicht vorgesehen. Bezahlt wird nach erfolgreicher Installation, auf Wunsch vorab online. Dein gesetzliches Widerrufsrecht bleibt unberührt.</span>
+          </div>
           <p class="error" id="formError" role="alert"></p>
           <button class="primary" type="submit" id="submitBtn">
-            <span class="label">Termin verbindlich buchen</span>
+            <span class="label">Zahlungspflichtig buchen</span>
             <span class="spinner" aria-hidden="true"></span>
           </button>
         </form>
+      </div>
+
+      <!-- Verschieben bestätigen -->
+      <div class="panel" id="panel-move">
+        <button class="back" type="button" id="moveBackBtn">← Anderen Termin wählen</button>
+        <h2 class="move-title">Termin verschieben</h2>
+        <p class="muted" id="moveFrom"></p>
+        <div class="summary" id="moveSummary"></div>
+        <p class="error" id="moveError" role="alert"></p>
+        <button class="primary" type="button" id="moveBtn">
+          <span class="label">Auf diesen Termin verschieben</span>
+          <span class="spinner" aria-hidden="true"></span>
+        </button>
       </div>
 
       <!-- Schritt 4: Erfolg -->
@@ -111,14 +136,15 @@
             <circle cx="26" cy="26" r="24" fill="none"/>
             <path fill="none" d="M15 27l7 7 15-15"/>
           </svg>
-          <h2>Termin bestätigt!</h2>
+          <h2 id="doneTitle">Termin bestätigt!</h2>
           <p id="doneText" class="muted"></p>
           <div class="code-box">
             <span class="muted">Dein Buchungscode</span>
             <strong id="doneCode">–</strong>
             <button class="ghost small" type="button" id="copyBtn">Kopieren</button>
           </div>
-          <p class="muted small-text">Mit dem Code kannst du den Termin über „Buchung verwalten“ stornieren.</p>
+          <p class="muted small-text" id="doneHint">Mit dem Code kannst du den Termin über „Buchung verwalten“ bis 24 Stunden vorher verschieben.</p>
+          <a class="primary pay-btn" id="payLink" href="#" hidden><span class="label">Jetzt online bezahlen</span></a>
           <a class="ghost cal-btn" id="icsLink" href="#" download>📅 Zum Kalender hinzufügen</a>
           <button class="primary" type="button" id="againBtn"><span class="label">Weiteren Termin buchen</span></button>
         </div>

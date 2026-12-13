@@ -378,3 +378,39 @@ dialog p { margin: 0 0 18px; }
 }
 
 .plain-link { color: inherit; text-decoration: none; }
+
+/* Leistungsauswahl */
+.services { border: 0; padding: 0; margin: 0 0 18px; display: grid; gap: 10px; }
+.services legend { font-size: 13px; color: var(--muted); margin-bottom: 10px; padding: 0; }
+.service { position: relative; display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-radius: 14px; cursor: pointer;
+  background: rgba(255,255,255,.04); border: 1px solid var(--card-border); font-size: 15px; line-height: 1.35;
+  transition: border-color .2s, background .2s, transform .2s var(--ease); }
+.service:hover { border-color: rgba(233,161,91,.5); transform: translateY(-1px); }
+.service input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.service .radio { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--muted); display: grid; place-items: center; transition: border-color .2s; }
+.service .radio::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); transform: scale(0); transition: transform .3s var(--spring); }
+.service:has(input:checked) { border-color: var(--accent); background: rgba(233,161,91,.12); }
+.service input:checked + .radio { border-color: var(--accent); }
+.service input:checked + .radio::after { transform: scale(1); }
+.service input:focus-visible + .radio { outline: 2px solid var(--accent-2); outline-offset: 3px; }
+.services.invalid .service { border-color: var(--bad); }
+.services.invalid { animation: shake .45s; }
+.service .service-name { flex: 1; }
+.service .service-price { flex: none; font-weight: 700; color: var(--accent-2); }
+
+/* Hinweis verbindliche Buchung */
+.binding { display: grid; gap: 4px; margin: 14px 0 6px; padding: 12px 14px; border-radius: 12px; font-size: 13px; line-height: 1.45;
+  color: var(--muted); background: rgba(233,161,91,.08); border: 1px solid rgba(233,161,91,.3); }
+.binding strong { color: var(--text); font-size: 14px; }
+
+/* Zahlung & Verschieben */
+.pay-btn { display: inline-flex; justify-content: center; text-decoration: none; margin: 4px 0 10px; }
+.pay-btn[hidden] { display: none; }
+.pay-state { display: inline-block; margin: 0 0 12px; padding: 3px 10px; border-radius: 999px; font-size: 12px;
+  color: var(--muted); border: 1px solid var(--card-border); }
+.pay-state.paid { color: var(--ok); border-color: rgba(52,211,153,.4); }
+.move-btn { display: block; width: 100%; margin-top: 4px; }
+.move-banner { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin: 0 auto 16px; padding: 12px 16px;
+  border-radius: 14px; background: rgba(233,161,91,.12); border: 1px solid rgba(233,161,91,.4); font-size: 14px; }
+.move-banner[hidden] { display: none; }
+.move-title { margin: 8px 0 4px; }
