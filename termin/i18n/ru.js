@@ -1,6 +1,10 @@
 // Buchungsseite (ru) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.ru = {
+  "vipGreet": "Рады вас видеть, {name}! Это время — только для вас.",
+  "vipTicket": "Ваша VIP-запись",
+  "vipWelcome": "Добро пожаловать на борт, {name}!",
+  "vipPromise": "Целый час мы уделим только вам и вашему BMW.",
   "title": "Записаться · VectraTech",
   "homeTitle": "На главную",
   "manage": "Управление записью",

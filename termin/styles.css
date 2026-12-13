@@ -453,3 +453,62 @@ dialog p { margin: 0 0 18px; }
 .select-field select option { color: #111; }
 .select-field label { top: 8px !important; font-size: 11px !important; transform: none !important; }
 .field[hidden] { display: none; }
+
+/* ───────── Weltraum-Erlebnis (space.js) ───────── */
+#stars { position: absolute; inset: 0; z-index: 0; }
+.bg .blob { mix-blend-mode: screen; }
+.steps { position: relative; padding-bottom: 14px; }
+.steps::before, .steps::after { content: ''; position: absolute; left: 50%; bottom: 2px; height: 2px; border-radius: 2px; width: min(420px, 80%); transform: translateX(-50%); }
+.steps::before { background: rgba(255,255,255,.08); }
+.steps::after { width: calc(min(420px, 80%) * var(--prog, 0)); transform: none; left: calc(50% - min(210px, 40%));
+  background: linear-gradient(90deg, rgba(233,161,91,0), var(--accent) 60%, #fff); box-shadow: 0 0 12px var(--accent), 0 0 2px #fff;
+  transition: width .9s cubic-bezier(.2,.8,.2,1); }
+.card { position: relative; }
+.card::before { content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: conic-gradient(from var(--ang, 0deg), transparent 0 70%, rgba(242,181,122,.8) 80%, transparent 90%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: orbitBorder 8s linear infinite; }
+@property --ang { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes orbitBorder { to { --ang: 360deg; } }
+.day.selected { animation: selPulse 2.4s ease-in-out infinite; }
+@keyframes selPulse { 50% { box-shadow: 0 0 0 6px rgba(233,161,91,.18), 0 10px 30px -8px var(--accent); } }
+.slot.free::after { content: ''; position: absolute; inset: -2px; border-radius: inherit; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle at 50% 0%, rgba(255,226,184,.5), transparent 60%); transition: opacity .3s; }
+.slot.free:hover::after { opacity: 1; }
+.slot.chosen { animation: lockIn .5s cubic-bezier(.3,1.6,.5,1); box-shadow: 0 0 0 3px rgba(233,161,91,.35), 0 0 40px -6px var(--accent); }
+@keyframes lockIn { 0% { transform: scale(.9); } 60% { transform: scale(1.1); } 100% { transform: scale(1.04); } }
+.vip-greet { min-height: 0; max-height: 0; overflow: hidden; margin: 0; opacity: 0; font-weight: 600; color: var(--accent-2);
+  transition: max-height .5s ease, opacity .5s ease, margin .5s ease; }
+.vip-greet.show { max-height: 80px; opacity: 1; margin: 0 0 14px; }
+.vip-greet.pop { animation: greetPop .6s cubic-bezier(.3,1.5,.5,1); }
+@keyframes greetPop { from { transform: translateY(6px) scale(.97); filter: blur(3px); } to { transform: none; filter: none; } }
+.summary.ticket { position: relative; overflow: hidden; padding-right: 128px; border-style: dashed; }
+.summary.ticket::after { content: ''; position: absolute; top: 0; bottom: 0; left: -40%; width: 30%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.18), transparent); animation: ticketShine 4.5s ease-in-out 1s infinite; }
+@keyframes ticketShine { 0%, 60% { left: -40%; } 100% { left: 130%; } }
+.ticket-tag { position: absolute; right: 0; top: 0; bottom: 0; width: 116px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; text-align: center; border-left: 2px dashed rgba(233,161,91,.45); padding: 6px 8px; background: rgba(14,18,26,.35); }
+.ticket-tag b { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-2); line-height: 1.2; }
+.ticket-tag small { font-size: 14px; font-weight: 700; color: var(--text); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ticket-tag.named small { animation: greetPop .5s cubic-bezier(.3,1.5,.5,1); }
+.crown { display: inline-block; font-size: 22px; animation: crownFloat 3s ease-in-out infinite; filter: drop-shadow(0 4px 10px rgba(233,161,91,.6)); }
+.crown.big { font-size: 44px; display: block; margin: 0 auto 6px; }
+@keyframes crownFloat { 50% { transform: translateY(-4px) rotate(-6deg); } }
+.done-vip { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 4px 0 14px; animation: rise .8s .7s var(--ease) both; }
+.done-vip strong { font-size: 1.25rem; background: linear-gradient(90deg, var(--accent), #fff, var(--accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent;
+  background-size: 200% 100%; animation: shimmerText 3s linear infinite; }
+@keyframes shimmerText { to { background-position: -200% 0; } }
+.primary { overflow: hidden; }
+.primary .label { position: relative; z-index: 1; }
+html.warping .card { animation: warpShake .9s ease-in-out; }
+@keyframes warpShake { 30% { transform: scale(.985); } 60% { transform: scale(1.01); } }
+.service:has(input:checked) { box-shadow: 0 0 0 1px rgba(233,161,91,.6), 0 0 26px -8px var(--accent); }
+@media (max-width: 560px) {
+  .summary.ticket { flex-wrap: wrap; padding-right: 16px; padding-bottom: 0; }
+  .ticket-tag { position: static; width: calc(100% + 32px); margin: 4px -16px 0; flex-direction: row; gap: 8px; border-left: 0; border-top: 2px dashed rgba(233,161,91,.45); padding: 10px 16px; justify-content: flex-start; }
+  .ticket-tag small { margin-left: auto; }
+  .summary.ticket > div:not(.cal-ico):not(.ticket-tag) { flex: 1; min-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card::before, .day.selected, .slot.chosen, .summary.ticket::after, .crown, .done-vip strong, html.warping .card { animation: none; }
+}

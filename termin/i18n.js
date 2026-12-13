@@ -2,6 +2,10 @@
 // Texte der Buchungsseite (Deutsch/Englisch). {x} wird durch Werte ersetzt.
 window.I18N = {
   de: {
+    vipGreet: "Schön, dass du da bist, {name}! Dieser Termin gehört ganz dir.",
+    vipTicket: "Dein VIP-Termin",
+    vipWelcome: "Willkommen an Bord, {name}!",
+    vipPromise: "Wir nehmen uns die volle Stunde nur für dich und deinen BMW Zeit.",
     title: 'Termin buchen · VectraTech', homeTitle: 'Zur Startseite',
     manage: 'Buchung verwalten', eyebrow: 'Online-Terminbuchung', h1a: 'Dein Termin.', h1b: 'In drei Klicks.',
     sub: 'Wähle einen Tag, schnapp dir einen freien 60-Minuten-Slot und fertig.',
@@ -66,6 +70,10 @@ window.I18N = {
     vinLabel: 'VIN', location: 'Ort',
   },
   en: {
+    vipGreet: "Great to have you here, {name}! This appointment is all yours.",
+    vipTicket: "Your VIP appointment",
+    vipWelcome: "Welcome aboard, {name}!",
+    vipPromise: "We take the full hour just for you and your BMW.",
     title: 'Book an appointment · VectraTech', homeTitle: 'Back to the homepage',
     manage: 'Manage booking', eyebrow: 'Online booking', h1a: 'Your appointment.', h1b: 'In three clicks.',
     sub: 'Pick a day, grab a free 60-minute slot and you are done.',
