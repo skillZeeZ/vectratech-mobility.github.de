@@ -1,6 +1,10 @@
 // Buchungsseite (it) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.it = {
+  "prevMonth": "Mese precedente",
+  "nextMonth": "Mese successivo",
+  "close": "Chiudi",
+  "progress": "Avanzamento",
   "availMany": "molti liberi",
   "availFew": "quasi pieno",
   "availNone": "tutto esaurito",
