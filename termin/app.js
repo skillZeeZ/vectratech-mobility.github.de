@@ -5,16 +5,53 @@ const $ = (s) => document.querySelector(s);
 const pad = (n) => String(n).padStart(2, '0');
 const toYMD = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const fromYMD = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
-const fmtLong = (d) => d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
+
+// ───────── Sprache ─────────
+let lang = 'de';
+const locale = () => (lang === 'en' ? 'en-GB' : 'de-DE');
+function t(key, vars = {}) {
+  const s = (window.I18N[lang] || window.I18N.de)[key] ?? window.I18N.de[key] ?? key;
+  return typeof s === 'string' ? s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? '')) : s;
+}
+const fmtLong = (d) => d.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const timeText = (h) => (lang === 'en' ? `${pad(h)}:00–${pad(h + 1)}:00` : `${pad(h)}:00 – ${pad(h + 1)}:00`);
+const svcLabel = (s) => (lang === 'en' ? s.labelEn || s.label : s.label);
+const svcById = (id) => (state.config?.services || []).find((s) => s.id === id);
+
+function applyLang(next, { persist = true } = {}) {
+  lang = next === 'en' ? 'en' : 'de';
+  document.documentElement.lang = lang;
+  document.title = t('title');
+  document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); });
+  document.querySelectorAll('[data-t-html]').forEach((el) => { el.innerHTML = t(el.dataset.tHtml); });
+  document.querySelectorAll('.lang-switch button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+  $('#weekdays').replaceChildren(...t('weekdays').map((w) => Object.assign(document.createElement('span'), { textContent: w })));
+  const q = lang === 'en' ? '?lang=en' : '';
+  $('#homeLink').href = `../${q}`; $('#homeLink').title = t('homeTitle');
+  $('#footHome').href = `../${q}`;
+  $('#footPrivacy').href = lang === 'en' ? '../privacy.html' : '../datenschutz.html';
+  if (persist) {
+    try { const u = new URL(location.href); if (lang === 'en') u.searchParams.set('lang', 'en'); else u.searchParams.delete('lang'); history.replaceState(null, '', u); } catch { /* egal */ }
+  }
+  if (!state.config) return;
+  renderCalendar();
+  renderServices();
+  updateFormState();
+  if (state.selectedDate && document.querySelector('#panel-pick.active')) selectDate(state.selectedDate);
+  if (state.selectedSlot && document.querySelector('#panel-form.active')) renderSummary();
+}
 
 const state = {
   config: null,
   today: null,
   maxDate: null,
-  viewMonth: null, // erster Tag des angezeigten Monats
-  selectedDate: null, // 'YYYY-MM-DD'
-  selectedSlot: null, // { hour, label }
+  viewMonth: null,
+  selectedDate: null,
+  selectedSlot: null,
+  move: null,
+  pending: null, // Buchung, die noch auf die Zahlung wartet
 };
 
 // ───────── API ─────────
@@ -23,7 +60,7 @@ async function api(path, opts = {}) {
   try {
     res = await fetch(API + path, { headers: { 'Content-Type': 'application/json' }, ...opts });
   } catch {
-    return { ok: false, status: 0, data: { error: 'Server nicht erreichbar – bitte später erneut versuchen.' } };
+    return { ok: false, status: 0, data: { error: t('errServer') } };
   }
   let data = {};
   try { data = await res.json(); } catch { /* leer */ }
@@ -33,12 +70,12 @@ async function api(path, opts = {}) {
 // ───────── Toast ─────────
 let toastTimer;
 function toast(msg, bad = false) {
-  const t = $('#toast');
-  t.textContent = msg;
-  t.classList.toggle('bad', bad);
-  t.classList.add('show');
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.toggle('bad', bad);
+  el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 4200);
 }
 
 // ───────── Schritte / Panels ─────────
@@ -68,13 +105,11 @@ function showPanel(id) {
 }
 
 // ───────── Kalender ─────────
-function isOpenDay(d) {
-  return Boolean(state.config.openingHours[d.getDay()]);
-}
+const isOpenDay = (d) => Boolean(state.config.openingHours[d.getDay()]);
 
 function renderCalendar() {
   const vm = state.viewMonth;
-  $('#monthLabel').textContent = vm.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+  $('#monthLabel').textContent = vm.toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
 
   const firstOfThis = new Date(state.today.getFullYear(), state.today.getMonth(), 1);
   const firstOfMax = new Date(state.maxDate.getFullYear(), state.maxDate.getMonth(), 1);
@@ -86,12 +121,7 @@ function renderCalendar() {
   const offset = (vm.getDay() + 6) % 7; // Montag zuerst
   const count = new Date(vm.getFullYear(), vm.getMonth() + 1, 0).getDate();
   let i = 0;
-
-  for (let k = 0; k < offset; k++) {
-    const b = document.createElement('span');
-    b.className = 'day blank';
-    days.append(b);
-  }
+  for (let k = 0; k < offset; k++) days.append(Object.assign(document.createElement('span'), { className: 'day blank' }));
   for (let d = 1; d <= count; d++) {
     const date = new Date(vm.getFullYear(), vm.getMonth(), d);
     const ymd = toYMD(date);
@@ -123,17 +153,17 @@ async function selectDate(ymd) {
   setStep(2);
 
   const date = fromYMD(ymd);
-  $('#slotsTitle').textContent = date.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
-  $('#slotsSub').textContent = 'Lade verfügbare Zeiten …';
+  $('#slotsTitle').textContent = date.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
+  $('#slotsSub').textContent = t('loadingSlots');
 
   const slots = $('#slots');
   slots.replaceChildren(...Array.from({ length: 6 }, () => Object.assign(document.createElement('div'), { className: 'skeleton' })));
 
   const { ok, data } = await api(`/api/slots?date=${ymd}`);
-  if (state.selectedDate !== ymd) return; // inzwischen anderer Tag gewählt
+  if (state.selectedDate !== ymd) return;
   if (!ok) {
     slots.replaceChildren();
-    $('#slotsSub').textContent = data.error || 'Fehler beim Laden.';
+    $('#slotsSub').textContent = data.error || t('loadError');
     return;
   }
   renderSlots(data);
@@ -143,9 +173,7 @@ function renderSlots(data) {
   const slots = $('#slots');
   slots.replaceChildren();
   const free = data.slots.filter((s) => s.status === 'free').length;
-  $('#slotsSub').textContent = data.closed
-    ? 'An diesem Tag ist geschlossen.'
-    : free === 0 ? 'Leider ist an diesem Tag alles ausgebucht.' : `${free} von ${data.slots.length} Slots frei · je 60 Minuten`;
+  $('#slotsSub').textContent = data.closed ? t('closed') : free === 0 ? t('full') : t('slotsFree', { free, all: data.slots.length });
 
   data.slots.forEach((s, i) => {
     const b = document.createElement('button');
@@ -155,11 +183,11 @@ function renderSlots(data) {
     const strong = document.createElement('strong');
     strong.textContent = `${pad(s.hour)}:00`;
     const small = document.createElement('small');
-    small.textContent = s.status === 'free' ? `bis ${pad(s.hour + 1)}:00` : s.status === 'booked' ? 'vergeben' : 'vorbei';
+    small.textContent = s.status === 'free' ? t('until', { t: `${pad(s.hour + 1)}:00` }) : s.status === 'booked' ? t('taken') : t('past');
     const tag = document.createElement('i');
     tag.className = 'tag';
     b.append(tag, strong, small);
-    b.setAttribute('aria-label', `${s.label} – ${small.textContent}`);
+    b.setAttribute('aria-label', `${timeText(s.hour)} – ${small.textContent}`);
 
     if (s.status === 'free') {
       b.addEventListener('pointermove', (e) => {
@@ -169,9 +197,7 @@ function renderSlots(data) {
       });
       b.addEventListener('click', () => chooseSlot(s, b));
     } else {
-      b.addEventListener('click', () => {
-        b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
-      });
+      b.addEventListener('click', () => { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); });
     }
     slots.append(b);
   });
@@ -185,7 +211,6 @@ function chooseSlot(slot, el) {
     renderSummary();
     setStep(3);
     showPanel('panel-form');
-    setTimeout(() => $('#name').focus({ preventScroll: true }), 400);
   }, reduceMotion ? 0 : 220);
 }
 
@@ -194,96 +219,156 @@ function renderSummary(box = $('#summary')) {
   box.replaceChildren();
   const ico = document.createElement('div');
   ico.className = 'cal-ico';
-  const m = document.createElement('b'); m.textContent = date.toLocaleDateString('de-DE', { month: 'short' });
+  const m = document.createElement('b'); m.textContent = date.toLocaleDateString(locale(), { month: 'short' });
   const d = document.createElement('span'); d.textContent = date.getDate();
   ico.append(m, d);
   const txt = document.createElement('div');
-  const s = document.createElement('strong'); s.textContent = state.selectedSlot.label + ' Uhr';
+  const s = document.createElement('strong'); s.textContent = `${timeText(state.selectedSlot.hour)} ${t('oclock')}`.trim();
   const sub = document.createElement('span'); sub.className = 'muted'; sub.textContent = fmtLong(date);
   txt.append(s, sub);
   box.append(ico, txt);
 }
 
 // ───────── Formular ─────────
+const checked = (name) => document.querySelector(`input[name="${name}"]:checked`)?.value || '';
+
 function renderServices() {
   const box = $('#services');
+  const keep = checked('service') || state.preService;
+  box.querySelectorAll('.service').forEach((el) => el.remove());
   for (const s of state.config.services || []) {
     const label = document.createElement('label');
     label.className = 'service';
-    const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'service', value: s.id, required: true });
-    input.addEventListener('change', () => {
-      box.classList.remove('invalid');
-      $('#bindingPrice').textContent = ` · ${s.price} €`;
-    });
+    const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'service', value: s.id, checked: s.id === keep });
+    input.addEventListener('change', () => { box.classList.remove('invalid'); updateFormState(); });
     const dot = Object.assign(document.createElement('span'), { className: 'radio' });
     dot.setAttribute('aria-hidden', 'true');
-    label.append(input, dot, Object.assign(document.createElement('span'), { className: 'service-name', textContent: s.label }),
+    const nameEl = Object.assign(document.createElement('span'), { className: 'service-name' });
+    nameEl.append(Object.assign(document.createElement('strong'), { textContent: svcLabel(s) }));
+    const note = lang === 'en' ? s.noteEn : s.note;
+    if (note) nameEl.append(Object.assign(document.createElement('small'), { className: 'service-note', textContent: `ⓘ ${note}` }));
+    label.append(input, dot, nameEl,
       Object.assign(document.createElement('span'), { className: 'service-price', textContent: `${s.price} €` }));
     box.append(label);
   }
 }
-const selectedService = () => document.querySelector('input[name="service"]:checked');
+
+// Zeigt/versteckt VIN, Zahlweise und Voraussetzungen passend zur Auswahl
+function prepayChosen() {
+  return state.config?.payEnabled && (checked('location') === 'remote' || (checked('location') === 'vorort' && checked('payMethod') === 'online'));
+}
+function updateFormState() {
+  const svc = svcById(checked('service'));
+  $('#vinField').hidden = !svc?.needsVin;
+  const loc = checked('location');
+  $('#payMethods').hidden = loc !== 'vorort' || !state.config.payEnabled;
+  $('#requirements').hidden = loc !== 'remote';
+  $('#bindingPrice').textContent = svc ? ` · ${svc.price} €` : '';
+  const prepay = prepayChosen() || (!loc && state.config.payEnabled);
+  $('#bindingText').textContent = t(prepay ? 'bindingPrepay' : 'bindingOnSite',
+    { min: state.config.paymentHoldMinutes || 30, h: state.config.rescheduleCutoffHours });
+  $('#submitLabel').textContent = t(prepay ? 'submitPay' : 'submitSite');
+}
+
+function shake(el) { el.classList.remove('invalid'); void el.offsetWidth; el.classList.add('invalid'); }
 
 function validate() {
-  let ok = true;
+  const err = (key, el) => { if (el) shake(el); $('#formError').textContent = t(key); return false; };
+  const svc = svcById(checked('service'));
+  if (!svc) return err('errService', $('#services'));
+  const vin = $('#vin').value.toUpperCase().replace(/[\s-]/g, '');
+  $('#vinField').classList.remove('invalid');
+  if (svc.needsVin && !VIN_RE.test(vin)) { $('#vinField').classList.add('invalid'); return err('errVin'); }
+  const loc = checked('location');
+  if (!loc) return err('errLocation', $('#locations'));
+  if (loc === 'vorort' && state.config.payEnabled && !checked('payMethod')) return err('errPay', $('#payMethods'));
+  if (loc === 'remote' && !$('#reqOk').checked) return err('errReq', $('#requirements'));
   const name = $('#name'), email = $('#email');
   [name, email].forEach((el) => el.parentElement.classList.remove('invalid'));
+  let ok = true;
   if (name.value.trim().length < 2) { name.parentElement.classList.add('invalid'); ok = false; }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.value.trim())) { email.parentElement.classList.add('invalid'); ok = false; }
-  return ok;
+  if (!ok) return err('errNameMail');
+  if (!$('#consent').checked) return err('errConsent');
+  return true;
 }
 
 async function submit(e) {
   e.preventDefault();
   $('#formError').textContent = '';
-  if (!selectedService()) {
-    const box = $('#services'); box.classList.remove('invalid'); void box.offsetWidth; box.classList.add('invalid');
-    $('#formError').textContent = 'Bitte wähle eine Leistung aus.';
-    return;
-  }
-  if (!validate()) { $('#formError').textContent = 'Bitte Name und gültige E-Mail angeben.'; return; }
-  if (!$('#consent').checked) { $('#formError').textContent = 'Bitte bestätige die Datenschutzhinweise.'; return; }
+  if (!validate()) return;
 
   const btn = $('#submitBtn');
   btn.disabled = true; btn.classList.add('loading');
-
+  const loc = checked('location');
   const payload = {
     date: state.selectedDate,
     hour: state.selectedSlot.hour,
-    service: selectedService().value,
+    service: checked('service'),
+    vin: $('#vin').value,
+    location: loc,
+    payMethod: loc === 'vorort' ? checked('payMethod') || 'vorort' : 'online',
+    requirements: loc === 'remote' ? $('#reqOk').checked : undefined,
     name: $('#name').value,
     email: $('#email').value,
     phone: $('#phone').value,
     note: $('#note').value,
     consent: $('#consent').checked,
+    lang,
   };
   const { ok, status, data } = await api('/api/bookings', { method: 'POST', body: JSON.stringify(payload) });
-  btn.disabled = false; btn.classList.remove('loading');
 
-  if (ok) return success(data);
-  if (status === 409) {
-    toast('Dieser Slot wurde gerade vergeben – bitte wähle einen anderen.', true);
-    goBack();
+  if (ok && data.pending && data.payUrl) { // Erst bezahlen, dann ist der Termin bestätigt
+    btn.querySelector('.label').textContent = t('payRedirect');
+    location.href = data.payUrl;
     return;
   }
-  $('#formError').textContent = data.error || 'Buchung fehlgeschlagen.';
+  btn.disabled = false; btn.classList.remove('loading');
+  if (ok) { $('#form').reset(); updateFormState(); return success(data); }
+  if (status === 409) { toast(t('errTaken'), true); goBack(); return; }
+  $('#formError').textContent = data.error || t('errBooking');
 }
 
-function success(b) {
+function success(b, { moved = false } = {}) {
   const date = fromYMD(b.date);
-  $('#doneTitle').textContent = 'Termin bestätigt!';
-  $('#doneText').textContent = `${b.name}, wir sehen uns am ${fmtLong(date)} von ${b.label} Uhr. Leistung: ${b.serviceLabel} (${b.price} €).`
-    + (b.mailEnabled ? ' Eine Bestätigung ist per E-Mail unterwegs.' : '');
+  const svc = svcById(b.service);
+  $('#doneTitle').textContent = t(moved ? 'movedTitle' : 'doneTitle');
+  if (moved) {
+    $('#doneText').textContent = t('movedText', { date: fmtLong(date), time: timeText(b.hour), service: svc ? svcLabel(svc) : b.serviceLabel });
+  } else {
+    $('#doneText').textContent = t('doneText', { name: b.name, date: fmtLong(date), time: timeText(b.hour), service: svc ? svcLabel(svc) : b.serviceLabel, price: `${b.price} €` })
+      + (b.paid ? t('donePaid') : b.payMethod === 'vorort' ? t('doneSite') : '')
+      + (state.config.mailEnabled !== false ? t('doneMail') : '');
+  }
+  $('#doneHint').textContent = t('doneHint', { h: state.config.rescheduleCutoffHours });
   $('#doneCode').textContent = b.code;
   $('#icsLink').href = `${API}/api/bookings/${b.code}.ics`;
-  $('#payLink').hidden = !b.payUrl;
-  if (b.payUrl) $('#payLink').href = b.payUrl;
-  $('#bindingPrice').textContent = '';
   setStep(4);
   document.querySelectorAll('.steps li').forEach((li) => li.classList.add('done'));
   showPanel('panel-done');
-  $('#form').reset();
-  if (!reduceMotion) setTimeout(confetti, 450);
+  if (!reduceMotion && !moved) setTimeout(confetti, 450);
+}
+
+// ───────── Zahlung ausstehend / Rücksprung von SumUp ─────────
+function showPending(b) {
+  state.pending = b;
+  const svc = svcById(b.service);
+  const until = b.holdUntil ? new Date(b.holdUntil).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) : '–';
+  $('#payPendingText').textContent = t('payPendingText', { date: fmtLong(fromYMD(b.date)), time: `${pad(b.hour)}:00`, price: `${svc?.price ?? b.price} €`, until });
+  $('#payPendingLink').href = b.payUrl || '#';
+  $('#payPendingLink').hidden = !b.payUrl;
+  setStep(3);
+  showPanel('panel-pay');
+}
+
+async function checkPayment(code, { tries = 1 } = {}) {
+  for (let i = 0; i < tries; i++) {
+    const { ok, data } = await api(`/api/bookings/${code}`);
+    if (!ok) { toast(data.expired ? t('payExpired') : data.error || t('notFound'), true); showPanel('panel-pick'); setStep(1); return; }
+    if (!data.pending) { success(data); return; }
+    if (i < tries - 1) await new Promise((r) => setTimeout(r, 2000));
+    else { showPending(data); return data; }
+  }
 }
 
 function goBack() {
@@ -302,34 +387,35 @@ async function lookup() {
   const code = $('#codeInput').value.trim().toUpperCase();
   const out = $('#lookupResult');
   out.replaceChildren();
-  if (!/^[A-F0-9]{8}$/.test(code)) { out.textContent = 'Der Code besteht aus 8 Zeichen (0–9, A–F).'; return; }
+  if (!/^[A-F0-9]{8}$/.test(code)) { out.textContent = t('codeFormat'); return; }
   const { ok, data } = await api(`/api/bookings/${code}`);
-  if (!ok) { out.textContent = data.error || 'Nicht gefunden.'; return; }
-  const cal = document.createElement('a');
-  cal.className = 'ghost cal-btn'; cal.href = `${API}/api/bookings/${code}.ics`; cal.download = '';
-  cal.textContent = '📅 In Kalender speichern';
+  if (!ok) { out.textContent = data.error || t('notFound'); return; }
+  const svc = svcById(data.service);
 
   const p = document.createElement('p');
-  p.textContent = `${data.name} · ${fmtLong(fromYMD(data.date))}, ${pad(data.hour)}:00 – ${pad(data.hour + 1)}:00 Uhr`
-    + (data.serviceLabel ? ` · ${data.serviceLabel} (${data.price} €)` : '');
+  p.textContent = `${data.name} · ${fmtLong(fromYMD(data.date))}, ${timeText(data.hour)} ${t('oclock')}`.trim()
+    + (svc ? ` · ${svcLabel(svc)} (${data.price} €)` : '')
+    + (data.vin ? ` · ${t('vinLabel')}: ${data.vin}` : '');
   const status = document.createElement('p');
   status.className = 'pay-state' + (data.paid ? ' paid' : '');
-  status.textContent = data.paid ? '✓ Bezahlt' : 'Noch nicht bezahlt';
+  status.textContent = data.pending ? t('pendingState') : data.paid ? t('paid') : data.payMethod === 'vorort' ? t('paySiteState') : t('notPaid');
   out.append(p, status);
 
-  if (data.payUrl) {
+  if (data.payUrl && (data.pending || data.payMethod !== 'vorort')) {
     const pay = Object.assign(document.createElement('a'), { className: 'primary pay-btn', href: data.payUrl });
-    pay.append(Object.assign(document.createElement('span'), { className: 'label', textContent: 'Jetzt online bezahlen' }));
+    pay.append(Object.assign(document.createElement('span'), { className: 'label', textContent: t('payOnlineNow') }));
     out.append(pay);
   }
+  if (data.pending) return;
+  const cal = Object.assign(document.createElement('a'), { className: 'ghost cal-btn', href: `${API}/api/bookings/${code}.ics`, textContent: t('calSave') });
+  cal.download = '';
   out.append(cal);
   if (data.canReschedule) {
-    const mv = Object.assign(document.createElement('button'), { type: 'button', className: 'ghost move-btn', textContent: '↔ Termin verschieben' });
+    const mv = Object.assign(document.createElement('button'), { type: 'button', className: 'ghost move-btn', textContent: t('moveBtn') });
     mv.addEventListener('click', () => startMove(data));
     out.append(mv);
   } else {
-    out.append(Object.assign(document.createElement('p'), { className: 'muted small-text',
-      textContent: `Verschieben ist nur bis ${state.config.rescheduleCutoffHours} Stunden vorher möglich. Bitte melde dich direkt bei uns.` }));
+    out.append(Object.assign(document.createElement('p'), { className: 'muted small-text', textContent: t('moveTooLate', { h: state.config.rescheduleCutoffHours }) }));
   }
 }
 
@@ -337,8 +423,10 @@ async function lookup() {
 function startMove(b) {
   state.move = b;
   $('#manage').close();
-  $('#moveBannerText').textContent = `Neuen Termin wählen für ${b.serviceLabel} (bisher ${fmtLong(fromYMD(b.date))}, ${pad(b.hour)}:00 Uhr)`;
-  $('#moveFrom').textContent = `Bisher: ${fmtLong(fromYMD(b.date))}, ${pad(b.hour)}:00 – ${pad(b.hour + 1)}:00 Uhr`;
+  const svc = svcById(b.service);
+  const vars = { service: svc ? svcLabel(svc) : b.serviceLabel, date: fmtLong(fromYMD(b.date)), time: `${pad(b.hour)}:00` };
+  $('#moveBannerText').textContent = t('moveBanner', vars);
+  $('#moveFrom').textContent = t('moveFrom', { ...vars, time: timeText(b.hour) });
   $('#moveBanner').hidden = false;
   state.selectedSlot = null;
   setStep(1);
@@ -357,26 +445,18 @@ async function confirmMove() {
   const btn = $('#moveBtn');
   btn.disabled = true; btn.classList.add('loading');
   const { ok, status, data } = await api(`/api/bookings/${state.move.code}`, {
-    method: 'PATCH', body: JSON.stringify({ date: state.selectedDate, hour: state.selectedSlot.hour }),
+    method: 'PATCH', body: JSON.stringify({ date: state.selectedDate, hour: state.selectedSlot.hour, lang }),
   });
   btn.disabled = false; btn.classList.remove('loading');
   if (!ok) {
-    if (status === 409) { toast(data.error || 'Dieser Termin ist schon vergeben.', true); goBack(); return; }
-    $('#moveError').textContent = data.error || 'Verschieben fehlgeschlagen.';
+    if (status === 409) { toast(data.error || t('moveTaken'), true); goBack(); return; }
+    $('#moveError').textContent = data.error || t('moveFail');
     return;
   }
   state.move = null;
   $('#moveBanner').hidden = true;
-  $('#doneTitle').textContent = 'Termin verschoben!';
-  $('#doneText').textContent = `Dein Termin wurde verschoben auf ${fmtLong(fromYMD(data.date))}, ${data.label} Uhr. Leistung: ${data.serviceLabel}.`;
-  $('#doneCode').textContent = data.code;
-  $('#icsLink').href = `${API}/api/bookings/${data.code}.ics`;
-  $('#payLink').hidden = !data.payUrl;
-  if (data.payUrl) $('#payLink').href = data.payUrl;
-  setStep(4);
-  document.querySelectorAll('.steps li').forEach((li) => li.classList.add('done'));
-  showPanel('panel-done');
-  toast('Termin verschoben ✓');
+  success(data, { moved: true });
+  toast(t('movedToast'));
 }
 
 // ───────── Konfetti ─────────
@@ -397,9 +477,9 @@ function confetti() {
     color: colors[(Math.random() * colors.length) | 0],
   }));
   const start = performance.now();
-  (function frame(t) {
+  (function frame(now) {
     ctx.clearRect(0, 0, innerWidth, innerHeight);
-    const life = (t - start) / 3000;
+    const life = (now - start) / 3000;
     parts.forEach((p) => {
       p.vy += 0.38; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
       ctx.save();
@@ -416,26 +496,34 @@ function confetti() {
 
 // ───────── Init ─────────
 async function init() {
+  const qs = new URLSearchParams(location.search);
+  let startLang = qs.get('lang');
+  if (!startLang) startLang = (navigator.languages || [navigator.language || 'de']).some((l) => String(l).toLowerCase().startsWith('de')) ? 'de' : 'en';
+  applyLang(startLang, { persist: false });
+  $('#year').textContent = new Date().getFullYear();
+
   const { ok, data } = await api('/api/config');
-  if (!ok) { toast('Terminbuchung gerade nicht erreichbar – bitte später erneut versuchen.', true); return; }
+  if (!ok) { toast(t('errOffline'), true); return; }
   state.config = data;
-  renderServices();
+  const pre = qs.get('leistung');
+  if (pre && data.services.some((s) => s.id === pre)) state.preService = pre;
   state.today = fromYMD(data.today);
   state.maxDate = new Date(state.today); state.maxDate.setDate(state.maxDate.getDate() + data.bookingHorizonDays);
   state.viewMonth = new Date(state.today.getFullYear(), state.today.getMonth(), 1);
   $('#brandName').textContent = data.businessName;
-  document.title = `Termin buchen · ${data.businessName}`;
-  $('#year').textContent = new Date().getFullYear();
-  renderCalendar();
+  applyLang(lang, { persist: false });
 
+  document.querySelectorAll('.lang-switch button').forEach((b) => b.addEventListener('click', () => applyLang(b.dataset.lang)));
   $('#prevMonth').addEventListener('click', () => changeMonth(-1));
   $('#nextMonth').addEventListener('click', () => changeMonth(1));
   $('#form').addEventListener('submit', submit);
+  $('#form').addEventListener('change', updateFormState);
+  $('#vin').addEventListener('input', () => { $('#vin').value = $('#vin').value.toUpperCase(); });
   $('#backBtn').addEventListener('click', goBack);
   $('#againBtn').addEventListener('click', restart);
   $('#copyBtn').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText($('#doneCode').textContent); toast('Code kopiert ✓'); }
-    catch { toast('Kopieren nicht möglich', true); }
+    try { await navigator.clipboard.writeText($('#doneCode').textContent); toast(t('copied')); }
+    catch { toast(t('copyFail'), true); }
   });
   $('#manageBtn').addEventListener('click', () => {
     $('#lookupResult').replaceChildren(); $('#codeInput').value = '';
@@ -446,18 +534,31 @@ async function init() {
   $('#moveBtn').addEventListener('click', confirmMove);
   $('#moveBackBtn').addEventListener('click', goBack);
   $('#moveCancel').addEventListener('click', endMove);
+  $('#payRecheck').addEventListener('click', async () => {
+    if (!state.pending) return;
+    toast(t('payChecking'));
+    const still = await checkPayment(state.pending.code, { tries: 2 });
+    if (still) toast(t('payNotYet'), true);
+  });
 
-  // Links aus der Mail bzw. Rücksprung von SumUp: ?code=XXXXXXXX[&bezahlt=1|&zahlung=fehler|aus]
-  const qs = new URLSearchParams(location.search);
+  // Links aus der Mail bzw. Rücksprung von SumUp: ?code=XXXXXXXX[&zahlung=zurueck|fehler|aus|abgelaufen]
   const code = (qs.get('code') || '').toUpperCase();
-  if (qs.get('bezahlt') === '1') toast('Danke! Deine Zahlung wird verarbeitet ✓');
-  else if (qs.get('zahlung') === 'fehler') toast('Zahlung konnte gerade nicht gestartet werden – bitte später erneut versuchen.', true);
-  else if (qs.get('zahlung') === 'aus') toast('Online-Zahlung ist gerade nicht verfügbar.', true);
+  const z = qs.get('zahlung');
+  if (z === 'fehler') toast(t('payFail'), true);
+  else if (z === 'aus') toast(t('payOff'), true);
+  else if (z === 'abgelaufen') toast(t('payExpired'), true);
   if (/^[A-F0-9]{8}$/.test(code)) {
-    history.replaceState(null, '', location.pathname);
-    $('#codeInput').value = code;
-    $('#manage').showModal();
-    lookup();
+    history.replaceState(null, '', location.pathname + (lang === 'en' ? '?lang=en' : ''));
+    if (z === 'zurueck') { // nach der Zahlung: bestätigen, sobald SumUp die Zahlung meldet
+      toast(t('payChecking'));
+      await checkPayment(code, { tries: 4 });
+      return;
+    }
+    if (z !== 'abgelaufen') {
+      $('#codeInput').value = code;
+      $('#manage').showModal();
+      lookup();
+    }
   }
 }
 

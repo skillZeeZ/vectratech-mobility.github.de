@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VectraTech | Google Maps im BMW-Tacho für iDrive 7</title>
-<meta name="description" content="Google Maps, Apple Maps oder Waze im Tacho und im Head-up-Display deines BMW mit iDrive 7. Reine Software, ohne Umbau. Einmalig 89 €, remote weltweit oder vor Ort in Mannheim.">
+<meta name="description" content="Google Maps, Apple Maps oder Waze im Tacho und im Head-up-Display deines BMW mit iDrive 7. Reine Software, ohne Umbau. Einmalig ab 45 €, remote weltweit oder vor Ort in Mannheim.">
 <meta name="theme-color" content="#0E121A">
 <meta property="og:title" content="VectraTech | Google Maps im BMW-Tacho für iDrive 7">
-<meta property="og:description" content="Navigation im Tacho und im Head-up-Display. Reine Software, ohne Umbau. Einmalig 89 €.">
+<meta property="og:description" content="Navigation im Tacho und im Head-up-Display. Reine Software, ohne Umbau. Einmalig ab 45 €.">
 <meta property="og:image" content="https://skillzeez.github.io/vectratech-mobility.github.de/assets/img/hero-1080.jpg">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230E121A'/%3E%3Cpath d='M8 9h4l4 11 4-11h4l-6.2 15h-3.6z' fill='%23E9A15B'/%3E%3C/svg%3E">
 <link rel="preload" href="assets/fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -139,6 +139,24 @@ main:focus{outline:none}
 .rows strong{font-weight:600;color:#fff;white-space:nowrap}
 .price-card .btn{margin-top:30px}
 .vat{font-size:13px;color:var(--on-dark-muted);margin-top:18px}
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:stretch}
+.plan{position:relative;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:var(--radius);padding:30px 28px 28px}
+.plan h3{font-size:20px;line-height:1.25;margin:10px 0 18px;min-height:2.5em}
+.plan-tag{font:600 12px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--accent-text)}
+.plan-price{font:700 64px/.9 var(--cond);color:var(--ink);display:flex;align-items:baseline;gap:10px}
+.plan-price small{font:500 15px/1.3 var(--sans);color:var(--muted)}
+.plan-desc{font-size:16px;color:var(--muted);margin:18px 0 26px;flex:1}
+.plan .btn{justify-content:center}
+.plan-top{background:var(--ink);color:var(--on-dark);border:2px solid var(--accent);border-top-width:4px;box-shadow:0 18px 40px -18px rgba(233,161,91,.55);transform:translateY(-8px)}
+.plan-top .plan-tag{color:var(--accent)}
+.plan-top .plan-price{color:#fff}
+.plan-top .plan-price small,.plan-top .plan-desc{color:var(--on-dark-muted)}
+.plan-facts{display:flex;flex-wrap:wrap;gap:12px 32px;margin-top:30px}
+.plan-facts li{display:flex;align-items:center;gap:10px;font-size:16px}
+.plan-facts svg{width:20px;height:20px;flex:none}
+#preis .refund{margin-top:18px;font-size:15px;color:var(--ink)}
+#preis .vat{color:var(--muted);margin:12px 0 36px}
+.needs-check p{color:var(--muted);margin-bottom:22px}
 .needs{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:36px}
 .needs h3{margin-bottom:18px}
 .checks li{display:flex;gap:14px;padding:12px 0}
@@ -191,6 +209,7 @@ main:focus{outline:none}
   .nav{display:none}
   .hdr-right{margin-left:auto}
   .hero-grid,.feat-grid,.price-grid,.compat{grid-template-columns:1fr}
+  .plans{grid-template-columns:minmax(0,1fr)} .plan-top{transform:none} .plan h3{min-height:0}
   .hero-grid{gap:40px}
   .hero-photo .ph{aspect-ratio:4/3}
   .hero-photo img{object-position:50% 60%}
@@ -263,7 +282,7 @@ main:focus{outline:none}
       <a href="#ablauf" data-i18n="nav_how">Ablauf</a>
       <a href="#preis" data-i18n="nav_price">Preis</a>
       <a href="#faq" data-i18n="nav_faq">FAQ</a>
-      <a href="termin/" data-i18n="nav_book">Termin buchen</a>
+      <a href="termin/" data-href-en="termin/?lang=en" data-i18n="nav_book">Termin buchen</a>
     </nav>
     <div class="hdr-right">
       <div class="lang" role="group" aria-label="Sprache / Language">
@@ -288,7 +307,7 @@ main:focus{outline:none}
         <a class="btn btn-ghost" href="#ablauf" data-i18n="cta_how">So läuft's ab</a>
       </div>
       <ul class="facts">
-        <li><strong>89 €</strong> <span data-i18n="fact1">einmalig, kein Abo</span></li>
+        <li><strong data-i18n="fact1a">ab 45 €</strong> <span data-i18n="fact1">einmalig, kein Abo</span></li>
         <li><strong data-i18n="fact2a">30 bis 40 Min.</strong> <span data-i18n="fact2">pro Installation</span></li>
         <li><strong data-i18n="fact3a">Weltweit</strong> <span data-i18n="fact3">remote oder vor Ort in Mannheim</span></li>
       </ul>
@@ -343,12 +362,12 @@ main:focus{outline:none}
       <li><span class="num" aria-hidden="true">1</span><h3 data-i18n="s1">Foto schicken</h3><p data-i18n="s1d">Schick uns per WhatsApp ein Foto von deinem Tacho. Wir prüfen, ob dein BMW kompatibel ist.</p></li>
       <li><span class="num" aria-hidden="true">2</span><h3 data-i18n="s2">Termin ausmachen</h3><p data-i18n="s2d">Wir finden einen Termin, der dir passt, oder du buchst ihn direkt online.</p></li>
       <li><span class="num" aria-hidden="true">3</span><h3 data-i18n="s3">Laptop anschließen</h3><p data-i18n="s3d">Du verbindest deinen Laptop mit einem ENET-Kabel mit dem Auto. Wir schalten uns aus der Ferne dazu.</p></li>
-      <li><span class="num" aria-hidden="true">4</span><h3 data-i18n="s4">Wir installieren, du schaust zu</h3><p data-i18n="s4d">Nach 30 bis 40 Minuten ist die Karte im Tacho. Den Rest zahlst du erst, wenn alles läuft.</p></li>
+      <li><span class="num" aria-hidden="true">4</span><h3 data-i18n="s4">Wir installieren, du schaust zu</h3><p data-i18n="s4d">Nach 30 bis 40 Minuten ist die Karte im Tacho.</p></li>
     </ol>
     <div class="callout">
       <p data-i18n="onsite"><strong>Du wohnst in der Nähe?</strong> Du kannst es auch vor Ort in Mannheim machen lassen.</p>
       <a class="btn btn-dark" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span data-i18n="cta_appt">Termin anfragen</span><span class="sr-only" data-i18n="newtab"> (öffnet WhatsApp in neuem Tab)</span></a>
-      <a class="btn btn-dark" href="termin/" data-i18n="cta_book">Termin online buchen</a>
+      <a class="btn btn-dark" href="termin/" data-href-en="termin/?lang=en" data-i18n="cta_book">Termin online buchen</a>
     </div>
   </div>
 </section>
@@ -356,19 +375,39 @@ main:focus{outline:none}
 <section class="sec" id="preis">
   <div class="wrap">
     <div class="sec-head">
-      <h2 data-i18n="price_h2">Ein Preis. Kein Abo.</h2>
+      <h2 data-i18n="price_h2">Klare Preise. Kein Abo.</h2>
     </div>
+    <div class="plans">
+      <article class="plan">
+        <p class="plan-tag" data-i18n="plan1_tag">Installation</p>
+        <h3 data-i18n="svc1">MGU-Store inkl. CarPlay Standard View</h3>
+        <p class="plan-price">89 €<small data-i18n="price_once">einmalig</small></p>
+        <p class="plan-desc" data-i18n="plan1_desc">MGU-Store einrichten, Navigation im Tacho und im Head-up-Display, CarPlay in der normalen Ansicht.</p>
+        <a class="btn btn-dark" href="termin/?leistung=mgu_standard" data-href-en="termin/?lang=en&amp;leistung=mgu_standard" data-i18n="plan_book">Termin buchen</a>
+      </article>
+      <article class="plan plan-top">
+        <p class="plan-tag" data-i18n="plan2_tag">Komplettpaket</p>
+        <h3 data-i18n="svc2">MGU-Store inkl. CarPlay Fullscreen View</h3>
+        <p class="plan-price">119 €<small data-i18n="price_once">einmalig</small></p>
+        <p class="plan-desc" data-i18n="plan2_desc">Alles aus der Standard-Installation, dazu CarPlay über den kompletten Bildschirm.</p>
+        <a class="btn btn-primary" href="termin/?leistung=mgu_fullscreen" data-href-en="termin/?lang=en&amp;leistung=mgu_fullscreen" data-i18n="plan_book">Termin buchen</a>
+      </article>
+      <article class="plan">
+        <p class="plan-tag" data-i18n="plan3_tag">Freischaltung</p>
+        <h3 data-i18n="svc3">Freischaltung CarPlay Fullscreen View</h3>
+        <p class="plan-price">45 €<small data-i18n="price_once">einmalig</small></p>
+        <p class="plan-desc" data-i18n="plan3_desc">CarPlay im Vollbild für dein Fahrzeug. Voraussetzung: Der MGU-Store ist bereits installiert. Bei der Buchung gibst du deine Fahrgestellnummer (VIN) an.</p>
+        <a class="btn btn-dark" href="termin/?leistung=fullscreen_only" data-href-en="termin/?lang=en&amp;leistung=fullscreen_only" data-i18n="plan_book">Termin buchen</a>
+      </article>
+    </div>
+    <ul class="plan-facts">
+      <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span data-i18n="row2">Zahlung im Voraus bei der Buchung</span></li>
+      <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span data-i18n="row3">Kompatibilitäts-Check vorab kostenlos</span></li>
+      <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span data-i18n="row2v">Online per Karte, Apple Pay oder Google Pay, vor Ort auch bar</span></li>
+    </ul>
+    <p class="refund" data-i18n="refund">Geld zurück, falls die Installation an deinem Fahrzeug technisch nicht funktioniert. <br>Keine Erstattung bei Kompatibilitätsproblemen einzelner Apps von Drittanbietern.</p>
+    <p class="vat" data-i18n="vat">Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.</p>
     <div class="price-grid">
-      <div class="price-card dark">
-        <p class="eyebrow" data-i18n="price_label">Installation und Einrichtung</p>
-        <p class="amount">89 € <small data-i18n="price_once">einmalig</small></p>
-        <ul class="rows">
-          <li><span data-i18n="row2">Zahlung, wenn alles bei dir läuft</span> <strong>89 €</strong></li>
-          <li><span data-i18n="row3">Kompatibilitäts-Check vorab</span> <strong data-i18n="row3v">kostenlos</strong></li>
-        </ul>
-        <a class="btn btn-primary" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span data-i18n="cta_check">Per WhatsApp prüfen lassen</span><span class="sr-only" data-i18n="newtab"> (öffnet WhatsApp in neuem Tab)</span></a>
-        <p class="vat" data-i18n="vat">Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.</p>
-      </div>
       <div class="needs">
         <h3 data-i18n="needs_h3">Das brauchst du für remote</h3>
         <ul class="checks">
@@ -378,6 +417,11 @@ main:focus{outline:none}
           <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span data-i18n="need4">30 bis 40 Minuten Zeit</span></li>
         </ul>
         <p class="fine" data-i18n="needs_note">Welches Kabel passt, sagen wir dir gern vorher per WhatsApp.</p>
+      </div>
+      <div class="needs needs-check">
+        <h3 data-i18n="check_h3">Unsicher, ob dein BMW passt?</h3>
+        <p data-i18n="check_p">Schick uns kurz Modell und Baujahr. Wir prüfen kostenlos, ob alles funktioniert.</p>
+        <a class="btn btn-primary" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span data-i18n="cta_check">Per WhatsApp prüfen lassen</span><span class="sr-only" data-i18n="newtab"> (öffnet WhatsApp in neuem Tab)</span></a>
       </div>
     </div>
   </div>
@@ -421,7 +465,7 @@ main:focus{outline:none}
       <details><summary data-i18n="q2">Was ist, wenn mein BMW nicht passt?</summary><p data-i18n="a2">Dann sagen wir dir das vorher, und du zahlst nichts.</p></details>
       <details><summary data-i18n="q3">Laufen alle Apps bei jedem BMW?</summary><p data-i18n="a3">Nicht immer. Das hängt von deinem Auto und seiner Software ab. Wir sagen dir vorher, was bei dir geht.</p></details>
       <details><summary data-i18n="q4">Brauche ich technisches Wissen?</summary><p data-i18n="a4">Nein. Du steckst das Kabel ein und startest ein Fernwartungsprogramm. Den Rest machen wir, und du kannst die ganze Zeit zuschauen.</p></details>
-      <details><summary data-i18n="q5">Gibt es ein Abo?</summary><p data-i18n="a5">Nein. Du zahlst einmalig 89 €, und zwar erst, wenn alles läuft.</p></details>
+      <details><summary data-i18n="q5">Gibt es ein Abo?</summary><p data-i18n="a5">Nein. Du zahlst einmalig 89 € (Standard View), 119 € (Fullscreen View) oder 45 € (Fullscreen-Freischaltung, setzt einen installierten MGU-Store voraus). Bezahlt wird im Voraus bei der Buchung, bei einem Termin vor Ort auch bar.</p></details>
       <details><summary data-i18n="q6">Habt ihr den MGU-Store entwickelt?</summary><p data-i18n="a6">Nein. Der MGU-Store ist ein kostenloses Open-Source-Projekt. Wir übernehmen die Installation und Einrichtung, damit du dich um nichts kümmern musst.</p></details>
     </div>
   </div>
@@ -471,9 +515,9 @@ main:focus{outline:none}
   };
   var META = {
     de: { title: "VectraTech | Google Maps im BMW-Tacho für iDrive 7",
-          desc: "Google Maps, Apple Maps oder Waze im Tacho und im Head-up-Display deines BMW mit iDrive 7. Reine Software, ohne Umbau. Einmalig 89 €, remote weltweit oder vor Ort in Mannheim." },
+          desc: "Google Maps, Apple Maps oder Waze im Tacho und im Head-up-Display deines BMW mit iDrive 7. Reine Software, ohne Umbau. Einmalig ab 45 €, remote weltweit oder vor Ort in Mannheim." },
     en: { title: "VectraTech | Google Maps in your BMW cluster for iDrive 7",
-          desc: "Google Maps, Apple Maps or Waze in the gauge cluster and head-up display of your BMW with iDrive 7. Software only, no retrofit. One-time €89, remote worldwide." }
+          desc: "Google Maps, Apple Maps or Waze in the gauge cluster and head-up display of your BMW with iDrive 7. Software only, no retrofit. One-time from €45, remote worldwide." }
   };
   var EN = {
     logo_sub: "BMW Coding",
@@ -483,7 +527,7 @@ main:focus{outline:none}
     hero_lead: "We install an app store on your iDrive. It puts the map from Google Maps, Apple Maps or Waze right behind your steering wheel. Software only, no retrofit.",
     cta_check: "Check my BMW on WhatsApp",
     cta_how: "How it works",
-    fact1: "one-time, no subscription",
+    fact1a: "from €45", fact1: "one-time, no subscription",
     fact2a: "30 to 40 min", fact2: "per installation",
     fact3a: "Worldwide", fact3: "remote, or on-site in Mannheim",
     hero_alt: "BMW 5 Series Touring at sunset",
@@ -506,14 +550,21 @@ main:focus{outline:none}
     s1: "Send a photo", s1d: "Send us a photo of your gauge cluster on WhatsApp. We check if your BMW is compatible.",
     s2: "Book a time", s2d: "We find a time that suits you, in your time zone, or you book it directly online.",
     s3: "Connect your laptop", s3d: "You connect your laptop to the car with an ENET cable. We connect to it remotely.",
-    s4: "We install, you watch", s4d: "After 30 to 40 minutes the map is in your cluster. You only pay the rest once everything works.",
+    s4: "We install, you watch", s4d: "After 30 to 40 minutes the map is in your cluster.",
     onsite: "<strong>Live near Mannheim, Germany?</strong> You can also have it done on-site.",
     cta_appt: "Request a time",
     cta_book: "Book online (German)",
-    price_h2: "One price. No subscription.",
+    price_h2: "Clear prices. No subscription.",
     price_label: "Installation and setup",
-    price_once: "one-time",
-    row2: "Payment once everything works", row3: "Compatibility check upfront", row3v: "free",
+    price_from: "from", price_once: "one-time", plan_book: "Book appointment",
+    plan1_tag: "Installation", plan2_tag: "Complete package", plan3_tag: "Unlock",
+    plan1_desc: "MGU-Store setup, navigation in the gauge cluster and head-up display, CarPlay in the standard view.",
+    plan2_desc: "Everything from the standard installation, plus CarPlay across the full screen.",
+    plan3_desc: "Full-screen CarPlay for your car. Requires MGU-Store to be installed already. You enter your vehicle identification number (VIN) when booking.",
+    check_h3: "Not sure your BMW is compatible?", check_p: "Send us your model and year. We check for free whether everything works.",
+    svc1: "MGU-Store incl. CarPlay Standard View", svc2: "MGU-Store incl. CarPlay Fullscreen View", svc3: "CarPlay Fullscreen View unlock",
+    refund: "Money back if the installation does not work on your car. <br>No refund for compatibility issues of individual third-party apps.",
+    row2: "Payment in advance when booking", row2v: "Online by card, Apple Pay or Google Pay; cash also possible on site", row3: "Free compatibility check upfront", row3v: "free",
     vat: "No VAT is charged under § 19 of the German VAT Act (small business).",
     needs_h3: "What you need for remote",
     need1: "A laptop with Windows 10 or 11",
@@ -531,7 +582,7 @@ main:focus{outline:none}
     q2: "What if my BMW isn't compatible?", a2: "Then we tell you beforehand, and you don't pay anything.",
     q3: "Do all apps work on every BMW?", a3: "Not always. It depends on your car and its software. We tell you beforehand what works on yours.",
     q4: "Do I need technical skills?", a4: "No. You plug in the cable and start a remote access program. We do the rest, and you can watch the whole time.",
-    q5: "Is there a subscription?", a5: "No. You pay €89 once, and only once everything works.",
+    q5: "Is there a subscription?", a5: "No. You pay once: €89 (Standard View), €119 (Fullscreen View) or €45 (Fullscreen unlock, requires MGU-Store to be installed). Payment is made in advance when booking; for on-site appointments cash is also possible.",
     q6: "Did you develop the MGU Store?", a6: "No. The MGU Store is a free open-source project. We take care of the installation and setup, so you don't have to.",
     final_h2: "Check if it works on your BMW.",
     final_p: "A photo of your gauge cluster is all we need. The check is free and with no obligation.",

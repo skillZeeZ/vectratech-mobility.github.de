@@ -129,7 +129,7 @@ function render() {
   list.replaceChildren();
   const term = $('#search').value.trim().toLowerCase();
   const rows = state.bookings.filter((b) =>
-    !term || [b.name, b.email, b.code, b.phone, b.note, b.admin_note, b.serviceLabel].some((v) => v && String(v).toLowerCase().includes(term)));
+    !term || [b.name, b.email, b.code, b.phone, b.note, b.admin_note, b.serviceLabel, b.vin].some((v) => v && String(v).toLowerCase().includes(term)));
 
   if (!rows.length) {
     list.append(el('div', { className: 'empty' }, el('div', { className: 'pulse-ring' }),
@@ -159,7 +159,11 @@ function renderRow(b, i) {
   if (!blocked && b.serviceLabel) {
     who.append(el('span', { className: 'service-tag', textContent: `${b.serviceLabel} · ${b.price} €` }));
     const paid = b.payment_status === 'bezahlt';
-    who.append(el('span', { className: 'pay-tag' + (paid ? ' paid' : ''), textContent: paid ? '✓ bezahlt' : 'offen' }));
+    const pending = b.status === 'reserviert';
+    who.append(el('span', { className: 'pay-tag' + (paid ? ' paid' : ''), textContent: pending ? '⏳ reserviert – Zahlung ausstehend' : paid ? '✓ bezahlt' : b.pay_method === 'vorort' ? 'zahlt vor Ort (bar/Karte)' : 'unbezahlt' }));
+    if (b.location) who.append(el('span', { className: 'pay-tag', textContent: b.location === 'vorort' ? '📍 vor Ort' : '💻 remote' }));
+    if (b.lang === 'en') who.append(el('span', { className: 'pay-tag', textContent: 'EN' }));
+    if (b.vin) who.append(el('span', { className: 'pay-tag', textContent: `VIN ${b.vin}` }));
     if (b.reschedules) who.append(el('span', { className: 'pay-tag', textContent: `${b.reschedules}× verschoben` }));
   }
   if (!blocked) {
@@ -185,7 +189,7 @@ function renderRow(b, i) {
   else {
     const sel = el('select', { className: 'status' });
     sel.setAttribute('aria-label', 'Status');
-    [['offen', '● Offen'], ['erledigt', '✓ Erledigt'], ['nicht_erschienen', '✕ Nicht erschienen']].forEach(([v, t]) =>
+    [...(b.status === 'reserviert' ? [['reserviert', '⏳ Reserviert']] : []), ['offen', '● Offen'], ['erledigt', '✓ Erledigt'], ['nicht_erschienen', '✕ Nicht erschienen']].forEach(([v, t]) =>
       sel.append(el('option', { value: v, textContent: t, selected: b.status === v })));
     sel.dataset.s = b.status;
     sel.addEventListener('change', async () => {
