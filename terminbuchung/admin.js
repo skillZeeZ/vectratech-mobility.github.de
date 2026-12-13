@@ -222,9 +222,42 @@ function renderRow(b, i) {
     setTimeout(() => { state.bookings = state.bookings.filter((x) => x.code !== b.code); if (state.scope === 'upcoming') renderStats(); render(); }, 340);
   });
 
-  row.append(time, who, noteWrap, statusWrap, el('div', { className: 'del-wrap' }, del));
+  const delWrap = el('div', { className: 'del-wrap' });
+  if (!blocked && b.email && state.mailEnabled) {
+    const mb = el('button', { className: 'del msg', type: 'button', textContent: '✉' });
+    mb.title = 'Nachricht an Kunden'; mb.setAttribute('aria-label', mb.title);
+    mb.addEventListener('click', () => openMsg(b, row));
+    delWrap.append(mb);
+  }
+  delWrap.append(del);
+  row.append(time, who, noteWrap, statusWrap, delWrap);
   return row;
 }
+
+// ───────── Nachricht an Kunden ─────────
+let msgBooking = null, msgRow = null;
+function openMsg(b, row) {
+  msgBooking = b; msgRow = row;
+  const first = String(b.name || '').trim().split(/\s+/)[0] || '';
+  const de = (b.lang || 'de') === 'de';
+  $('#msgTo').textContent = `An: ${b.name} <${b.email}> · Termin ${b.date.split('-').reverse().join('.')} ${pad(b.hour)}:00`;
+  $('#msgSubject').value = de ? `Dein Termin am ${b.date.split('-').reverse().join('.')} um ${pad(b.hour)}:00` : `Your appointment on ${b.date.split('-').reverse().join('.')} at ${pad(b.hour)}:00`;
+  $('#msgText').value = (de ? `Hallo ${first},\n\n\n\nViele Grüße\nVectraTech Mobility\nBuchungscode: ` : `Hi ${first},\n\n\n\nBest regards\nVectraTech Mobility\nBooking code: `) + b.code;
+  $('#msgDlg').showModal();
+  const ta = $('#msgText'); const pos = ta.value.indexOf('\n\n') + 2; ta.focus(); ta.setSelectionRange(pos, pos);
+}
+async function sendMsg() {
+  const btn = $('#msgSend'); if (!msgBooking || btn.disabled) return;
+  btn.disabled = true; btn.classList.add('loading');
+  const r = await api(`/api/admin/bookings/${msgBooking.code}/message`, { method: 'POST', body: JSON.stringify({ subject: $('#msgSubject').value, text: $('#msgText').value }) });
+  btn.disabled = false; btn.classList.remove('loading');
+  if (!r.ok) return toast(r.data.error || 'Fehler', true);
+  msgBooking.admin_note = r.data.adminNote;
+  const ta = msgRow && msgRow.querySelector('.inote'); if (ta) ta.value = r.data.adminNote;
+  $('#msgDlg').close();
+  toast('Mail gesendet ✓');
+}
+$('#msgSend').addEventListener('click', sendMsg);
 
 // ───────── Blockieren ─────────
 const blockSel = new Set();
