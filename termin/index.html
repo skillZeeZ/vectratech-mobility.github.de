@@ -18,27 +18,33 @@
   <canvas id="confetti" aria-hidden="true"></canvas>
 
   <header class="top">
-    <a class="brand plain-link" href="../" title="Zur Startseite"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5l8 14 8-14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span id="brandName">VectraTech</span></a>
-    <button class="ghost" id="manageBtn" type="button">Buchung verwalten</button>
+    <a class="brand plain-link" href="../" id="homeLink" title="Zur Startseite"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5l8 14 8-14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span id="brandName">VectraTech</span></a>
+    <div class="top-actions">
+      <div class="lang-switch" role="group" aria-label="Sprache / Language">
+        <button type="button" data-lang="de" aria-pressed="true">DE</button>
+        <button type="button" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+      <button class="ghost" id="manageBtn" type="button" data-t="manage">Buchung verwalten</button>
+    </div>
   </header>
 
   <main class="shell">
     <section class="hero">
-      <p class="eyebrow">Online-Terminbuchung</p>
-      <h1>Dein Termin.<br><span class="grad">In drei Klicks.</span></h1>
-      <p class="sub">Wähle einen Tag, schnapp dir einen freien 60-Minuten-Slot und fertig.</p>
+      <p class="eyebrow" data-t="eyebrow">Online-Terminbuchung</p>
+      <h1><span data-t="h1a">Dein Termin.</span><br><span class="grad" data-t="h1b">In drei Klicks.</span></h1>
+      <p class="sub" data-t="sub">Wähle einen Tag, schnapp dir einen freien 60-Minuten-Slot und fertig.</p>
     </section>
 
     <ol class="steps" aria-label="Fortschritt">
-      <li class="active" data-step="1"><span>1</span>Datum</li>
-      <li data-step="2"><span>2</span>Uhrzeit</li>
-      <li data-step="3"><span>3</span>Details</li>
-      <li data-step="4"><span>4</span>Fertig</li>
+      <li class="active" data-step="1"><span>1</span><b data-t="step1">Datum</b></li>
+      <li data-step="2"><span>2</span><b data-t="step2">Uhrzeit</b></li>
+      <li data-step="3"><span>3</span><b data-t="step3">Details</b></li>
+      <li data-step="4"><span>4</span><b data-t="step4">Fertig</b></li>
     </ol>
 
     <div class="move-banner" id="moveBanner" hidden>
       <span id="moveBannerText"></span>
-      <button class="ghost small" type="button" id="moveCancel">Abbrechen</button>
+      <button class="ghost small" type="button" id="moveCancel" data-t="cancel">Abbrechen</button>
     </div>
 
     <div class="card" id="card">
@@ -47,29 +53,29 @@
         <div class="pick-grid">
           <div class="calendar">
             <div class="cal-head">
-              <button class="icon" id="prevMonth" type="button" aria-label="Vorheriger Monat">‹</button>
+              <button class="icon" id="prevMonth" type="button" aria-label="‹">‹</button>
               <h2 id="monthLabel">–</h2>
-              <button class="icon" id="nextMonth" type="button" aria-label="Nächster Monat">›</button>
+              <button class="icon" id="nextMonth" type="button" aria-label="›">›</button>
             </div>
-            <div class="weekdays"><span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span>Sa</span><span>So</span></div>
+            <div class="weekdays" id="weekdays"></div>
             <div class="days" id="days"></div>
           </div>
 
           <div class="slots-wrap">
             <div class="slots-head">
-              <h3 id="slotsTitle">Wähle einen Tag</h3>
-              <p id="slotsSub" class="muted">Freie Zeiten erscheinen hier.</p>
+              <h3 id="slotsTitle" data-t="pickDay">Wähle einen Tag</h3>
+              <p id="slotsSub" class="muted" data-t="slotsHint">Freie Zeiten erscheinen hier.</p>
             </div>
             <div class="slots" id="slots">
               <div class="empty">
                 <div class="pulse-ring"></div>
-                <p>← Tippe auf ein Datum im Kalender</p>
+                <p data-t="tapDay">← Tippe auf ein Datum im Kalender</p>
               </div>
             </div>
             <div class="legend">
-              <span><i class="dot free"></i>frei</span>
-              <span><i class="dot booked"></i>vergeben</span>
-              <span><i class="dot past"></i>nicht verfügbar</span>
+              <span><i class="dot free"></i><span data-t="free">frei</span></span>
+              <span><i class="dot booked"></i><span data-t="taken">vergeben</span></span>
+              <span><i class="dot past"></i><span data-t="na">nicht verfügbar</span></span>
             </div>
           </div>
         </div>
@@ -77,54 +83,101 @@
 
       <!-- Schritt 3: Formular -->
       <div class="panel" id="panel-form">
-        <button class="back" type="button" id="backBtn">← Zurück</button>
+        <button class="back" type="button" id="backBtn" data-t="back">← Zurück</button>
         <div class="summary" id="summary"></div>
         <form id="form" novalidate>
           <fieldset class="services" id="services">
-            <legend>Leistung wählen *</legend>
+            <legend data-t="chooseService">Leistung wählen *</legend>
           </fieldset>
+
+          <div class="field" id="vinField" hidden>
+            <input id="vin" name="vin" maxlength="20" autocomplete="off" spellcheck="false" placeholder=" ">
+            <label for="vin" data-t="vin">Fahrgestellnummer (VIN) *</label>
+            <small class="hint" data-t="vinHint">17 Zeichen, steht im Fahrzeugschein unter Feld E.</small>
+          </div>
+
+          <fieldset class="services" id="locations">
+            <legend data-t="chooseLocation">Wo soll die Installation stattfinden? *</legend>
+            <label class="service"><input type="radio" name="location" value="remote"><span class="radio" aria-hidden="true"></span>
+              <span class="service-name"><strong data-t="locRemote">Remote</strong><small data-t="locRemoteSub">Online per Fernwartung, weltweit</small></span></label>
+            <label class="service"><input type="radio" name="location" value="vorort"><span class="radio" aria-hidden="true"></span>
+              <span class="service-name"><strong data-t="locSite">Vor Ort in Mannheim</strong><small data-t="locSiteSub">Du kommst mit deinem BMW zu uns</small></span></label>
+          </fieldset>
+
+          <fieldset class="services" id="payMethods" hidden>
+            <legend data-t="choosePay">Wie möchtest du bezahlen? *</legend>
+            <label class="service"><input type="radio" name="payMethod" value="online"><span class="radio" aria-hidden="true"></span>
+              <span class="service-name"><strong data-t="payOnline">Jetzt online bezahlen</strong><small data-t="payOnlineSub">Karte, Apple Pay oder Google Pay</small></span></label>
+            <label class="service"><input type="radio" name="payMethod" value="vorort"><span class="radio" aria-hidden="true"></span>
+              <span class="service-name"><strong data-t="paySite">Beim Termin bezahlen</strong><small data-t="paySiteSub">Bar oder mit Karte vor Ort</small></span></label>
+          </fieldset>
+
+          <div class="requirements" id="requirements" hidden>
+            <strong data-t="reqTitle">Voraussetzungen für die Remote-Installation</strong>
+            <ul>
+              <li data-t="req1">ENET-Kabel (ca. 10 bis 15 €, z. B. bei Amazon)</li>
+              <li data-t="req2">Laptop mit Windows 10 oder 11</li>
+              <li data-t="req3">Stabile Internetverbindung am Fahrzeug, z. B. per Handy-Hotspot</li>
+            </ul>
+            <label class="consent">
+              <input type="checkbox" id="reqOk">
+              <span class="box" aria-hidden="true"></span>
+              <span data-t="reqOk">Ich habe ENET-Kabel, Windows-Laptop und stabiles Internet zum Termin bereit. *</span>
+            </label>
+          </div>
+
           <div class="field">
             <input id="name" name="name" required minlength="2" maxlength="80" autocomplete="name" placeholder=" ">
-            <label for="name">Name *</label>
+            <label for="name" data-t="name">Name *</label>
           </div>
           <div class="field">
             <input id="email" name="email" type="email" required maxlength="120" autocomplete="email" placeholder=" ">
-            <label for="email">E-Mail *</label>
+            <label for="email" data-t="email">E-Mail *</label>
           </div>
           <div class="field">
             <input id="phone" name="phone" type="tel" maxlength="40" autocomplete="tel" placeholder=" ">
-            <label for="phone">Telefon (optional)</label>
+            <label for="phone" data-t="phone">Telefon (optional)</label>
           </div>
           <div class="field">
             <textarea id="note" name="note" rows="3" maxlength="500" placeholder=" "></textarea>
-            <label for="note">Anmerkung (optional)</label>
+            <label for="note" data-t="note">Anmerkung (optional)</label>
           </div>
           <label class="consent">
             <input type="checkbox" id="consent" required>
             <span class="box" aria-hidden="true"></span>
-            <span>Ich habe die <a href="../datenschutz.html#termin" target="_blank" rel="noopener">Datenschutzhinweise</a> gelesen und bin einverstanden, dass meine Angaben zur Terminabwicklung gespeichert werden. *</span>
+            <span data-t-html="consent">Ich habe die <a href="../datenschutz.html#termin" target="_blank" rel="noopener">Datenschutzhinweise</a> gelesen und bin einverstanden, dass meine Angaben zur Terminabwicklung gespeichert werden. *</span>
           </label>
           <div class="binding" id="bindingNote">
-            <strong>Verbindliche Buchung<span id="bindingPrice"></span></strong>
-            <span>Mit dem Klick buchst du den Termin verbindlich. Du kannst ihn bis 24 Stunden vorher selbst verschieben; eine Stornierung ist nicht vorgesehen. Bezahlt wird nach erfolgreicher Installation, auf Wunsch vorab online. Dein gesetzliches Widerrufsrecht bleibt unberührt.</span>
+            <strong><span data-t="bindingTitle">Verbindliche Buchung</span><span id="bindingPrice"></span></strong>
+            <span id="bindingText"></span>
           </div>
           <p class="error" id="formError" role="alert"></p>
           <button class="primary" type="submit" id="submitBtn">
-            <span class="label">Zahlungspflichtig buchen</span>
+            <span class="label" id="submitLabel">Zahlungspflichtig buchen</span>
             <span class="spinner" aria-hidden="true"></span>
           </button>
         </form>
       </div>
 
+      <!-- Zahlung ausstehend -->
+      <div class="panel" id="panel-pay">
+        <div class="success">
+          <h2 data-t="payPendingTitle">Zahlung ausstehend</h2>
+          <p id="payPendingText" class="muted"></p>
+          <a class="primary pay-btn" id="payPendingLink" href="#"><span class="label" data-t="payNow">Jetzt bezahlen</span></a>
+          <button class="ghost" type="button" id="payRecheck" data-t="payRecheck">Ich habe bezahlt – Status prüfen</button>
+        </div>
+      </div>
+
       <!-- Verschieben bestätigen -->
       <div class="panel" id="panel-move">
-        <button class="back" type="button" id="moveBackBtn">← Anderen Termin wählen</button>
-        <h2 class="move-title">Termin verschieben</h2>
+        <button class="back" type="button" id="moveBackBtn" data-t="moveBack">← Anderen Termin wählen</button>
+        <h2 class="move-title" data-t="moveTitle">Termin verschieben</h2>
         <p class="muted" id="moveFrom"></p>
         <div class="summary" id="moveSummary"></div>
         <p class="error" id="moveError" role="alert"></p>
         <button class="primary" type="button" id="moveBtn">
-          <span class="label">Auf diesen Termin verschieben</span>
+          <span class="label" data-t="moveConfirm">Auf diesen Termin verschieben</span>
           <span class="spinner" aria-hidden="true"></span>
         </button>
       </div>
@@ -139,14 +192,13 @@
           <h2 id="doneTitle">Termin bestätigt!</h2>
           <p id="doneText" class="muted"></p>
           <div class="code-box">
-            <span class="muted">Dein Buchungscode</span>
+            <span class="muted" data-t="yourCode">Dein Buchungscode</span>
             <strong id="doneCode">–</strong>
-            <button class="ghost small" type="button" id="copyBtn">Kopieren</button>
+            <button class="ghost small" type="button" id="copyBtn" data-t="copy">Kopieren</button>
           </div>
-          <p class="muted small-text" id="doneHint">Mit dem Code kannst du den Termin über „Buchung verwalten“ bis 24 Stunden vorher verschieben.</p>
-          <a class="primary pay-btn" id="payLink" href="#" hidden><span class="label">Jetzt online bezahlen</span></a>
-          <a class="ghost cal-btn" id="icsLink" href="#" download>📅 Zum Kalender hinzufügen</a>
-          <button class="primary" type="button" id="againBtn"><span class="label">Weiteren Termin buchen</span></button>
+          <p class="muted small-text" id="doneHint"></p>
+          <a class="ghost cal-btn" id="icsLink" href="#" download data-t="addCal">📅 Zum Kalender hinzufügen</a>
+          <button class="primary" type="button" id="againBtn"><span class="label" data-t="again">Weiteren Termin buchen</span></button>
         </div>
       </div>
     </div>
@@ -154,25 +206,26 @@
 
   <footer class="foot">
     <span>© <span id="year"></span> VectraTech</span>
-    <nav><a href="../">Startseite</a><a href="../impressum.html">Impressum</a><a href="../datenschutz.html">Datenschutz</a></nav>
+    <nav><a href="../" id="footHome" data-t="home">Startseite</a><a href="../impressum.html" data-t="imprint">Impressum</a><a href="../datenschutz.html" id="footPrivacy" data-t="privacy">Datenschutz</a></nav>
   </footer>
 
   <!-- Verwalten-Dialog -->
   <dialog id="manage">
-    <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
-    <h2>Buchung verwalten</h2>
-    <p class="muted">Gib deinen 8-stelligen Buchungscode ein.</p>
+    <form method="dialog" class="dlg-close"><button class="icon" aria-label="×">×</button></form>
+    <h2 data-t="manage">Buchung verwalten</h2>
+    <p class="muted" data-t="enterCode">Gib deinen 8-stelligen Buchungscode ein.</p>
     <div class="field">
       <input id="codeInput" maxlength="8" placeholder=" " autocomplete="off" spellcheck="false">
-      <label for="codeInput">Buchungscode</label>
+      <label for="codeInput" data-t="code">Buchungscode</label>
     </div>
-    <button class="primary" type="button" id="lookupBtn"><span class="label">Suchen</span></button>
+    <button class="primary" type="button" id="lookupBtn"><span class="label" data-t="search">Suchen</span></button>
     <div id="lookupResult" class="lookup"></div>
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="config.js"></script>
+  <script src="i18n.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -414,3 +414,22 @@ dialog p { margin: 0 0 18px; }
   border-radius: 14px; background: rgba(233,161,91,.12); border: 1px solid rgba(233,161,91,.4); font-size: 14px; }
 .move-banner[hidden] { display: none; }
 .move-title { margin: 8px 0 4px; }
+
+/* Sprache, Ort/Zahlweise, VIN, Voraussetzungen */
+.top-actions { display: flex; align-items: center; gap: 10px; }
+.lang-switch { display: flex; border: 1px solid var(--card-border); border-radius: 999px; overflow: hidden; }
+.lang-switch button { background: transparent; color: var(--muted); border: 0; padding: 8px 11px; font: 600 12px/1 inherit; cursor: pointer; }
+.lang-switch button[aria-pressed="true"] { background: rgba(233,161,91,.18); color: var(--text); }
+.steps li b { font-weight: inherit; }
+.service .service-name { display: grid; gap: 2px; }
+.service .service-name strong { font-weight: 500; }
+.service .service-name small { font-size: 12px; color: var(--muted); }
+.service .service-note { color: var(--accent-2) !important; }
+.services[hidden], .field[hidden], .requirements[hidden] { display: none; }
+.field .hint { display: block; font-size: 12px; color: var(--muted); margin: 6px 4px 0; }
+.field.invalid input { border-color: var(--bad); }
+.requirements { margin: 0 0 18px; padding: 14px 16px; border-radius: 14px; background: rgba(233,161,91,.08); border: 1px solid rgba(233,161,91,.35); }
+.requirements strong { display: block; font-size: 14px; margin-bottom: 8px; }
+.requirements ul { margin: 0 0 12px; padding-left: 20px; font-size: 13px; color: var(--muted); line-height: 1.6; }
+.requirements.invalid { border-color: var(--bad); animation: shake .45s; }
+@media (max-width: 520px) { .top { gap: 10px; } .top-actions .ghost { padding: 8px 12px; font-size: 13px; } }
