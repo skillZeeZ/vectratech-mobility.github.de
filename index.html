@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VectraTech | Google Maps im BMW-Tacho für iDrive 7</title>
-<meta name="description" content="Google Maps, Apple Maps oder Waze im Tacho und im Head-up-Display deines BMW mit iDrive 7. Reine Software, ohne Umbau. Einmalig ab 45 €, remote weltweit oder vor Ort in Mannheim.">
+<title>VectraTech | Google Maps im BMW-Tacho für iDrive 7 und 8</title>
+<meta name="description" content="Google Maps, Apple Maps oder Waze im Tacho und im Head-up-Display deines BMW mit iDrive 7 oder 8. Reine Software, ohne Umbau. Einmalig ab 45 €, remote weltweit oder vor Ort in Mannheim.">
 <meta name="theme-color" content="#0E121A">
-<meta property="og:title" content="VectraTech | Google Maps im BMW-Tacho für iDrive 7">
+<meta property="og:title" content="VectraTech | Google Maps im BMW-Tacho für iDrive 7 und 8">
 <meta property="og:description" content="Navigation im Tacho und im Head-up-Display. Reine Software, ohne Umbau. Einmalig ab 45 €.">
 <meta property="og:image" content="https://skillzeez.github.io/vectratech-mobility.github.de/assets/img/hero-1080.jpg">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230E121A'/%3E%3Cpath d='M8 9h4l4 11 4-11h4l-6.2 15h-3.6z' fill='%23E9A15B'/%3E%3C/svg%3E">
@@ -18,6 +18,12 @@
 @font-face{font-family:"Barlow";src:url(assets/fonts/barlow-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
 @font-face{font-family:"Barlow Condensed";src:url(assets/fonts/barlow-condensed-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
 @font-face{font-family:"Barlow Condensed";src:url(assets/fonts/barlow-condensed-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Barlow";src:url(assets/fonts/barlow-latin-ext-400-normal.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Barlow";src:url(assets/fonts/barlow-latin-ext-500-normal.woff2) format("woff2");font-weight:500;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Barlow";src:url(assets/fonts/barlow-latin-ext-600-normal.woff2) format("woff2");font-weight:600;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Barlow Condensed";src:url(assets/fonts/barlow-condensed-latin-ext-600-normal.woff2) format("woff2");font-weight:600;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Barlow Condensed";src:url(assets/fonts/barlow-condensed-latin-ext-700-normal.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+:lang(ru) body, :lang(ru) h1,:lang(ru) h2,:lang(ru) h3{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
 
 :root{
   --ink:#0E121A;--ink-2:#171C26;--paper:#F6F4F0;--card:#FFFFFF;
@@ -67,7 +73,9 @@ main:focus{outline:none}
 .nav a{color:var(--on-dark-muted);text-decoration:none;font-weight:500;font-size:15px}
 .nav a:hover{color:#fff}
 .hdr-right{display:flex;align-items:center;gap:12px}
-.lang{display:flex;border:1px solid rgba(255,255,255,.18);border-radius:8px;overflow:hidden}
+.lang{display:flex}
+.lang select{appearance:none;-webkit-appearance:none;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:8px;font:600 13px/1 var(--sans);letter-spacing:.04em;padding:8px 11px;cursor:pointer;max-width:7.5em;text-overflow:ellipsis}
+.lang select option{color:#111}
 .lang button{background:none;border:0;color:var(--on-dark-muted);font:600 13px/1 var(--sans);letter-spacing:.08em;padding:8px 11px;cursor:pointer}
 .lang button[aria-pressed="true"]{background:rgba(255,255,255,.13);color:#fff}
 .lang button:focus-visible{outline-offset:-3px;border-radius:6px}
@@ -163,6 +171,36 @@ main:focus{outline:none}
 .checks svg{width:22px;height:22px;flex:none;margin-top:2px}
 .needs .fine{margin-top:16px}
 
+/* compat: Versionsleiste */
+.vscale{margin:0 0 28px}
+.vscale-panel{position:relative;overflow:hidden;background:radial-gradient(120% 140% at 50% 0%,#1d2533 0%,var(--ink) 70%);border-radius:var(--radius);padding:34px 18px 26px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.vscale-steps{position:relative;display:grid;grid-template-columns:repeat(5,1fr);list-style:none;margin:0;padding:0;z-index:2}
+.vscale-steps::before{content:"";position:absolute;left:10%;right:10%;top:21px;height:2px;background:rgba(255,255,255,.14)}
+.vscale-steps li{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;color:var(--on-dark-muted);opacity:0;transform:translateY(8px);transition:opacity .5s ease,transform .5s ease}
+.vscale-steps b{font:700 clamp(14px,2.4vw,20px)/1.1 var(--cond);letter-spacing:.02em;color:var(--on-dark);white-space:nowrap}
+.vscale-steps small{font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+.vs-dot{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#232b38;border:2px solid rgba(255,255,255,.16);transform:scale(.6);transition:transform .45s cubic-bezier(.3,1.6,.5,1),background .4s,border-color .4s,box-shadow .4s}
+.vs-dot svg{width:20px;height:20px}
+.vscale-steps .bad b{color:var(--on-dark-muted)}
+.vscale-steps .bad .vs-dot{color:#ff7a6b}
+.vscale-steps .good .vs-dot{color:#0E121A}
+.vscale-steps .good small{color:#5fe0a0}
+.vscale-band{position:absolute;left:calc(20% + 6px);width:calc(40% - 12px);top:18px;bottom:14px;border-radius:12px;background:linear-gradient(180deg,rgba(63,209,139,.22),rgba(63,209,139,.06));box-shadow:0 0 0 1px rgba(95,224,160,.35),0 0 38px rgba(63,209,139,.18);transform:scaleX(0);transform-origin:left;transition:transform .8s cubic-bezier(.2,.8,.2,1) .9s;z-index:1}
+.vscale-sweep{position:absolute;top:0;bottom:0;width:90px;left:-120px;background:linear-gradient(90deg,transparent,rgba(233,161,91,.22),transparent);z-index:1;pointer-events:none}
+.vscale.in .vscale-steps li{opacity:1;transform:none}
+.vscale.in .vs-dot{transform:none}
+.vscale.in .good .vs-dot{background:#3fd18b;border-color:#5fe0a0;box-shadow:0 0 0 6px rgba(63,209,139,.16),0 0 24px rgba(63,209,139,.45)}
+.vscale.in .bad .vs-dot{border-color:rgba(255,122,107,.45)}
+.vscale.in .vscale-band{transform:scaleX(1)}
+.vscale.in .vscale-sweep{animation:vsweep 1.6s ease-in-out .1s 1 both}
+.vscale-steps li:nth-child(2){transition-delay:.15s}.vscale-steps li:nth-child(3){transition-delay:.3s}.vscale-steps li:nth-child(4){transition-delay:.45s}.vscale-steps li:nth-child(5){transition-delay:.6s}
+.vscale-steps li:nth-child(2) .vs-dot{transition-delay:.25s}.vscale-steps li:nth-child(3) .vs-dot{transition-delay:.4s}.vscale-steps li:nth-child(4) .vs-dot{transition-delay:.55s}.vscale-steps li:nth-child(5) .vs-dot{transition-delay:.7s}
+.vscale.in .good .vs-dot{animation:vpulse 2.6s ease-in-out 1.8s infinite}
+@keyframes vsweep{from{left:-120px}to{left:calc(100% + 30px)}}
+@keyframes vpulse{0%,100%{box-shadow:0 0 0 6px rgba(63,209,139,.16),0 0 24px rgba(63,209,139,.45)}50%{box-shadow:0 0 0 10px rgba(63,209,139,.08),0 0 34px rgba(63,209,139,.6)}}
+.vscale figcaption{margin-top:14px;color:var(--muted);text-align:center}
+@media (max-width:560px){.vscale-panel{padding:26px 6px 20px}.vs-dot{width:34px;height:34px}.vs-dot svg{width:16px;height:16px}.vscale-steps::before{top:16px}.vscale-band{top:12px}.vscale-steps small{font-size:10px}.vscale-steps b{font-size:13px}}
+@media (prefers-reduced-motion:reduce){.vscale *{transition:none!important;animation:none!important}}
 /* compat */
 .compat{display:grid;grid-template-columns:1fr 1fr;gap:24px}
 .compat > div{border:1px solid var(--line);border-radius:var(--radius);padding:30px 32px;background:var(--card)}
@@ -285,9 +323,15 @@ main:focus{outline:none}
       <a href="termin/" data-href-en="termin/?lang=en" data-i18n="nav_book">Termin buchen</a>
     </nav>
     <div class="hdr-right">
-      <div class="lang" role="group" aria-label="Sprache / Language">
-        <button type="button" data-lang="de" lang="de" aria-pressed="true" aria-label="DE, Deutsch">DE</button>
-        <button type="button" data-lang="en" lang="en" aria-pressed="false" aria-label="EN, English">EN</button>
+      <div class="lang">
+        <select id="langSelect" aria-label="Sprache / Language">
+          <option value="de" lang="de">DE · Deutsch</option>
+          <option value="en" lang="en">EN · English</option>
+          <option value="pl" lang="pl">PL · Polski</option>
+          <option value="ru" lang="ru">RU · Русский</option>
+          <option value="hr" lang="hr">BKS · Bosanski/Hrvatski/Srpski</option>
+          <option value="sq" lang="sq">SQ · Shqip</option>
+        </select>
       </div>
       <a class="btn btn-primary" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span class="hdr-wa-txt">WhatsApp</span><span class="sr-only" data-i18n="newtab"> (öffnet WhatsApp in neuem Tab)</span></a>
     </div>
@@ -299,7 +343,7 @@ main:focus{outline:none}
 <section class="hero dark">
   <div class="wrap hero-grid">
     <div>
-      <p class="eyebrow" data-i18n="hero_eyebrow">BMW mit iDrive 7</p>
+      <p class="eyebrow" data-i18n="hero_eyebrow">BMW mit iDrive 7 und 8</p>
       <h1 data-i18n="hero_h1">Google Maps im Tacho und im <span class="nw">Head-up-Display.</span></h1>
       <p class="lead" data-i18n="hero_lead">Wir installieren einen App-Store auf dein iDrive. Damit siehst du die Karte von Google Maps, Apple Maps oder Waze direkt hinter dem Lenkrad. Reine Software, ohne Umbau.</p>
       <div class="hero-cta">
@@ -432,19 +476,33 @@ main:focus{outline:none}
     <div class="sec-head">
       <h2 data-i18n="compat_h2">Passt das zu meinem BMW?</h2>
     </div>
+    <figure class="vscale" id="vscale">
+      <div class="vscale-panel">
+        <div class="vscale-band" aria-hidden="true"></div>
+        <div class="vscale-sweep" aria-hidden="true"></div>
+        <ol class="vscale-steps">
+          <li class="bad"><span class="vs-dot"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></span><b>iDrive 6</b><small data-i18n="vs_no">passt nicht</small></li>
+          <li class="good"><span class="vs-dot"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><b>iDrive 7</b><small data-i18n="vs_yes">passt</small></li>
+          <li class="good"><span class="vs-dot"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><b>iDrive 8</b><small data-i18n="vs_yes">passt</small></li>
+          <li class="bad"><span class="vs-dot"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></span><b>iDrive 8.5</b><small data-i18n="vs_no">passt nicht</small></li>
+          <li class="bad"><span class="vs-dot"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></span><b>iDrive 9+</b><small data-i18n="vs_no">passt nicht</small></li>
+        </ol>
+      </div>
+      <figcaption data-i18n="vs_cap">Funktioniert mit iDrive 7 und iDrive 8. Ab iDrive 8.5 geht es leider nicht mehr.</figcaption>
+    </figure>
     <div class="compat">
       <div>
         <h3><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span data-i18n="yes_h">Passt</span></h3>
         <ul>
-          <li data-i18n="yes1">BMW mit iDrive 7</li>
-          <li data-i18n="yes2">meist Baujahr 2019 bis 2022</li>
+          <li data-i18n="yes1">BMW mit iDrive 7 oder iDrive 8</li>
+          <li data-i18n="yes2">iDrive 7 meist Baujahr 2019 bis 2022, iDrive 8 z. B. in i4 und iX</li>
         </ul>
       </div>
       <div class="no">
         <h3><svg aria-hidden="true" focusable="false"><use href="#i-x"/></svg><span data-i18n="no_h">Passt nicht</span></h3>
         <ul>
           <li data-i18n="no1">iDrive 6 und älter, z. B. F10 oder F30</li>
-          <li data-i18n="no2">iDrive 8 und neuer</li>
+          <li data-i18n="no2">iDrive 8.5, iDrive 9 und neuer</li>
         </ul>
       </div>
     </div>
@@ -506,23 +564,30 @@ main:focus{outline:none}
   <a class="btn btn-primary" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span data-i18n="cta_check">Per WhatsApp prüfen lassen</span><span class="sr-only" data-i18n="newtab"> (öffnet WhatsApp in neuem Tab)</span></a>
 </div>
 
+<script src="lang/pl.js"></script>
+<script src="lang/ru.js"></script>
+<script src="lang/hr.js"></script>
+<script src="lang/sq.js"></script>
 <script>
 (function(){
+  // Weitere Sprachen kommen aus lang/<code>.js (window.LANDING_I18N[code] = { dict, meta, wa })
+  var EXTRA = window.LANDING_I18N || {};
+  var LANG_NAMES = { de: "Sprache: Deutsch", en: "Language: English", pl: "Język: polski", ru: "Язык: русский", hr: "Jezik: BKS", sq: "Gjuha: shqip" };
   var WA = "4962197506705";
   var WA_TEXT = {
     de: "Hallo, ich möchte prüfen lassen, ob es bei meinem BMW geht.",
     en: "Hi, I'd like to check if it works on my BMW."
   };
   var META = {
-    de: { title: "VectraTech | Google Maps im BMW-Tacho für iDrive 7",
-          desc: "Google Maps, Apple Maps oder Waze im Tacho und im Head-up-Display deines BMW mit iDrive 7. Reine Software, ohne Umbau. Einmalig ab 45 €, remote weltweit oder vor Ort in Mannheim." },
-    en: { title: "VectraTech | Google Maps in your BMW cluster for iDrive 7",
-          desc: "Google Maps, Apple Maps or Waze in the gauge cluster and head-up display of your BMW with iDrive 7. Software only, no retrofit. One-time from €45, remote worldwide." }
+    de: { title: "VectraTech | Google Maps im BMW-Tacho für iDrive 7 und 8",
+          desc: "Google Maps, Apple Maps oder Waze im Tacho und im Head-up-Display deines BMW mit iDrive 7 oder 8. Reine Software, ohne Umbau. Einmalig ab 45 €, remote weltweit oder vor Ort in Mannheim." },
+    en: { title: "VectraTech | Google Maps in your BMW cluster for iDrive 7 and 8",
+          desc: "Google Maps, Apple Maps or Waze in the gauge cluster and head-up display of your BMW with iDrive 7 or 8. Software only, no retrofit. One-time from €45, remote worldwide." }
   };
   var EN = {
     logo_sub: "BMW Coding",
     nav_service: "Service", nav_how: "How it works", nav_price: "Price", nav_faq: "FAQ", nav_book: "Book online",
-    hero_eyebrow: "BMW with iDrive 7",
+    hero_eyebrow: "BMW with iDrive 7 and 8",
     hero_h1: "Google Maps in your gauge cluster and <span class=\"nw\">head-up display.</span>",
     hero_lead: "We install an app store on your iDrive. It puts the map from Google Maps, Apple Maps or Waze right behind your steering wheel. Software only, no retrofit.",
     cta_check: "Check my BMW on WhatsApp",
@@ -553,7 +618,7 @@ main:focus{outline:none}
     s4: "We install, you watch", s4d: "After 30 to 40 minutes the map is in your cluster.",
     onsite: "<strong>Live near Mannheim, Germany?</strong> You can also have it done on-site.",
     cta_appt: "Request a time",
-    cta_book: "Book online (German)",
+    cta_book: "Book online",
     price_h2: "Clear prices. No subscription.",
     price_label: "Installation and setup",
     price_from: "from", price_once: "one-time", plan_book: "Book appointment",
@@ -573,8 +638,9 @@ main:focus{outline:none}
     need4: "30 to 40 minutes of time",
     needs_note: "Not sure which cable to get? Just ask us on WhatsApp.",
     compat_h2: "Will it work on my BMW?",
-    yes_h: "Works", yes1: "BMWs with iDrive 7", yes2: "usually built 2019 to 2022",
-    no_h: "Doesn't work", no1: "iDrive 6 and older, e.g. F10 or F30", no2: "iDrive 8 and newer",
+    yes_h: "Works", yes1: "BMWs with iDrive 7 or iDrive 8", yes2: "iDrive 7 usually built 2019 to 2022, iDrive 8 e.g. in the i4 and iX",
+    vs_yes: "works", vs_no: "doesn't work", vs_cap: "Works with iDrive 7 and iDrive 8. From iDrive 8.5 onwards it unfortunately no longer works.",
+    no_h: "Doesn't work", no1: "iDrive 6 and older, e.g. F10 or F30", no2: "iDrive 8.5, iDrive 9 and newer",
     unsure: "Not sure? Send us a photo of your gauge cluster and we'll tell you if it works.",
     cta_photo: "Send a photo",
     faq_h2: "Frequently asked questions",
@@ -600,49 +666,52 @@ main:focus{outline:none}
   altNodes.forEach(function(el){ DE_ALT[el.getAttribute("data-i18n-alt")] = el.getAttribute("alt"); });
 
   var announce = false;
+  var supported = function(l){ return l === "de" || l === "en" || !!EXTRA[l]; };
   function setLang(lang){
-    var dict = lang === "en" ? EN : DE;
+    if (!supported(lang)) lang = "de";
+    var x = EXTRA[lang];
+    var dict = lang === "de" ? DE : lang === "en" ? EN : x.dict;
     nodes.forEach(function(el){
       var k = el.getAttribute("data-i18n");
-      if (dict[k] != null) el.innerHTML = dict[k];
+      var v = dict[k] != null ? dict[k] : (lang === "de" ? null : EN[k]);
+      if (v != null) el.innerHTML = v;
     });
     altNodes.forEach(function(el){
       var k = el.getAttribute("data-i18n-alt");
-      var v = lang === "en" ? EN[k] : DE_ALT[k];
+      var v = lang === "de" ? DE_ALT[k] : (dict[k] != null ? dict[k] : EN[k]);
       if (v != null) el.setAttribute("alt", v);
     });
     document.querySelectorAll("[data-href-en]").forEach(function(a){
       if (!a.hasAttribute("data-href-de")) a.setAttribute("data-href-de", a.getAttribute("href"));
-      a.setAttribute("href", lang === "en" ? a.getAttribute("data-href-en") : a.getAttribute("data-href-de"));
+      a.setAttribute("href", lang === "de" ? a.getAttribute("data-href-de") : a.getAttribute("data-href-en").replace("lang=en", "lang=" + lang));
     });
     document.documentElement.lang = lang;
-    document.title = META[lang].title;
+    var meta = x ? x.meta : META[lang];
+    document.title = meta.title;
     var md = document.querySelector('meta[name="description"]');
-    if (md) md.setAttribute("content", META[lang].desc);
-    var href = "https://wa.me/" + WA + "?text=" + encodeURIComponent(WA_TEXT[lang]);
+    if (md) md.setAttribute("content", meta.desc);
+    var href = "https://wa.me/" + WA + "?text=" + encodeURIComponent(x ? x.wa : WA_TEXT[lang]);
     document.querySelectorAll("[data-wa]").forEach(function(a){ a.href = href; });
-    document.querySelectorAll(".lang button").forEach(function(b){
-      b.setAttribute("aria-pressed", b.getAttribute("data-lang") === lang ? "true" : "false");
-    });
+    var sel = document.getElementById("langSelect");
+    if (sel) sel.value = lang;
     if (announce) {
       var st = document.getElementById("lang-status");
-      if (st) st.textContent = lang === "en" ? "Language: English" : "Sprache: Deutsch";
+      if (st) st.textContent = LANG_NAMES[lang] || lang;
     }
     try {
       var u = new URL(window.location.href);
-      if (lang === "en") u.searchParams.set("lang", "en"); else u.searchParams.delete("lang");
+      if (lang !== "de") u.searchParams.set("lang", lang); else u.searchParams.delete("lang");
       history.replaceState(null, "", u.toString());
     } catch (e) {}
   }
 
-  document.querySelectorAll(".lang button").forEach(function(b){
-    b.addEventListener("click", function(){ setLang(b.getAttribute("data-lang")); });
-  });
+  var langSel = document.getElementById("langSelect");
+  if (langSel) langSel.addEventListener("change", function(){ setLang(langSel.value); });
 
   var start = "de";
   try {
     var p = new URLSearchParams(window.location.search).get("lang");
-    if (p === "en" || p === "de") start = p;
+    if (p && supported(p)) start = p;
     else {
       // German if the phone/browser language is German OR the device is set to a German-speaking time zone
       // (works without sending any data to third parties, unlike an IP lookup)
@@ -651,11 +720,22 @@ main:focus{outline:none}
       var tz = "";
       try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
       if (["Europe/Berlin", "Europe/Busingen", "Europe/Vienna"].indexOf(tz) !== -1) isDe = true;
-      start = isDe ? "de" : "en";
+      // sonst die erste Browsersprache, die wir anbieten (bs/sr/sh/cnr → BKS), sonst Englisch
+      var map = { bs: "hr", sr: "hr", sh: "hr", cnr: "hr" };
+      var first = langs.map(function(l){ l = String(l).toLowerCase().split("-")[0]; return map[l] || l; }).filter(supported)[0];
+      start = isDe ? "de" : (first || "en");
     }
   } catch (e) {}
   setLang(start);
   announce = true;
+
+  var vs = document.getElementById("vscale");
+  if (vs) {
+    if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      var vio = new IntersectionObserver(function(e){ if (e[0].isIntersecting) { vs.classList.add("in"); vio.disconnect(); } }, { threshold: 0.35 });
+      vio.observe(vs);
+    } else vs.classList.add("in");
+  }
 
   var bar = document.getElementById("mbar");
   var hero = document.querySelector(".hero");
