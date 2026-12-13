@@ -94,6 +94,8 @@ window.LANDING_I18N.pl = {
     "no2": "iDrive 8.5, iDrive 9 i nowsze",
     "unsure": "Nie masz pewności? Wyślij nam zdjęcie zestawu wskaźników, a powiemy Ci, czy to zadziała.",
     "cta_photo": "Wyślij zdjęcie",
+    "faq_more_h": "Nie ma tu Twojego pytania?",
+    "faq_more_btn": "Zapytaj nas na WhatsAppie",
     "faq_h2": "Najczęściej zadawane pytania",
     "q1": "Czy w aucie coś jest przerabiane?",
     "a1": "Nie. To wyłącznie oprogramowanie, w aucie nic nie jest doposażane ani przerabiane.",

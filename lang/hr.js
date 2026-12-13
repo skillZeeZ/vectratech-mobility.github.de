@@ -94,6 +94,8 @@ window.LANDING_I18N.hr = {
     "no2": "iDrive 8.5, iDrive 9 i noviji",
     "unsure": "Nisi siguran/na? Pošalji nam fotografiju instrument ploče i reći ćemo ti hoće li raditi.",
     "cta_photo": "Pošalji fotografiju",
+    "faq_more_h": "Tvoje pitanje nije ovdje?",
+    "faq_more_btn": "Pitaj nas na WhatsAppu",
     "faq_h2": "Česta pitanja",
     "q1": "Mijenja li se nešto na autu?",
     "a1": "Ne. Radi se samo o softveru, ništa se ne ugrađuje u auto.",

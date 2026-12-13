@@ -1,6 +1,10 @@
 // Buchungsseite (hr) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.hr = {
+  "vipGreet": "Drago nam je što si tu, {name}! Ovaj termin je samo tvoj.",
+  "vipTicket": "Tvoj VIP termin",
+  "vipWelcome": "Dobro došao/la na brod, {name}!",
+  "vipPromise": "Cijeli sat posvećujemo samo tebi i tvom BMW-u.",
   "title": "Zakaži termin · VectraTech",
   "homeTitle": "Nazad na početnu stranicu",
   "manage": "Upravljaj rezervacijom",

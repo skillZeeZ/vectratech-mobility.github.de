@@ -1,6 +1,10 @@
 // Buchungsseite (pl) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.pl = {
+  "vipGreet": "Miło, że jesteś, {name}! Ten termin należy tylko do Ciebie.",
+  "vipTicket": "Twój termin VIP",
+  "vipWelcome": "Witamy na pokładzie, {name}!",
+  "vipPromise": "Poświęcimy całą godzinę tylko Tobie i Twojemu BMW.",
   "title": "Umów termin · VectraTech",
   "homeTitle": "Do strony głównej",
   "manage": "Zarządzaj rezerwacją",

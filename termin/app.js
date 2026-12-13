@@ -118,6 +118,7 @@ function setStep(n) {
     li.classList.toggle('active', s === n);
     li.classList.toggle('done', s < n);
   });
+  document.dispatchEvent(new CustomEvent('vt:step', { detail: { n } }));
 }
 
 function showPanel(id) {
@@ -247,6 +248,7 @@ function chooseSlot(slot, el) {
   setTimeout(() => {
     if (state.move) { renderSummary($('#moveSummary')); $('#moveError').textContent = ''; showPanel('panel-move'); return; }
     renderSummary();
+    document.dispatchEvent(new CustomEvent('vt:slot', { detail: { slot } }));
     setStep(3);
     showPanel('panel-form');
   }, reduceMotion ? 0 : 220);
@@ -412,6 +414,7 @@ function success(b, { moved = false } = {}) {
   setStep(4);
   document.querySelectorAll('.steps li').forEach((li) => li.classList.add('done'));
   showPanel('panel-done');
+  document.dispatchEvent(new CustomEvent('vt:done', { detail: { name: b.name, moved } }));
   if (!reduceMotion && !moved) setTimeout(confetti, 450);
 }
 

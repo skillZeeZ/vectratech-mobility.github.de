@@ -1,6 +1,10 @@
 // Buchungsseite (sq) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.sq = {
+  "vipGreet": "Kënaqësi që je këtu, {name}! Ky takim është vetëm për ty.",
+  "vipTicket": "Takimi yt VIP",
+  "vipWelcome": "Mirë se erdhe në bord, {name}!",
+  "vipPromise": "E gjithë ora është vetëm për ty dhe BMW-në tënde.",
   "title": "Rezervo një takim · VectraTech",
   "homeTitle": "Kthehu te faqja kryesore",
   "manage": "Menaxho rezervimin",

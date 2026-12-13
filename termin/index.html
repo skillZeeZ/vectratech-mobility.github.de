@@ -92,6 +92,7 @@
       <!-- Schritt 3: Formular -->
       <div class="panel" id="panel-form">
         <button class="back" type="button" id="backBtn" data-t="back">← Zurück</button>
+        <p class="vip-greet" id="vipGreet" aria-live="polite"></p>
         <div class="summary" id="summary"></div>
         <form id="form" novalidate>
           <fieldset class="services" id="services">
@@ -221,6 +222,7 @@
             <path fill="none" d="M15 27l7 7 15-15"/>
           </svg>
           <h2 id="doneTitle">Termin bestätigt!</h2>
+          <p class="done-vip" id="doneVip" hidden></p>
           <p id="doneText" class="muted"></p>
           <div class="code-box">
             <span class="muted" data-t="yourCode">Dein Buchungscode</span>
@@ -262,5 +264,6 @@
   <script src="i18n/hr.js"></script>
   <script src="i18n/sq.js"></script>
   <script src="app.js"></script>
+  <script src="space.js"></script>
 </body>
 </html>
