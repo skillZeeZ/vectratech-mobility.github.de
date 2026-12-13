@@ -129,7 +129,7 @@ function render() {
   list.replaceChildren();
   const term = $('#search').value.trim().toLowerCase();
   const rows = state.bookings.filter((b) =>
-    !term || [b.name, b.email, b.code, b.phone, b.note, b.admin_note, b.serviceLabel, b.vin].some((v) => v && String(v).toLowerCase().includes(term)));
+    !term || [b.name, b.email, b.code, b.phone, b.note, b.admin_note, b.serviceLabel, b.vin, b.street, b.zip, b.city, b.country].some((v) => v && String(v).toLowerCase().includes(term)));
 
   if (!rows.length) {
     list.append(el('div', { className: 'empty' }, el('div', { className: 'pulse-ring' }),
@@ -169,6 +169,9 @@ function renderRow(b, i) {
   if (!blocked) {
     who.append(el('a', { href: `mailto:${b.email}`, textContent: b.email }));
     if (b.phone) who.append(el('a', { href: `tel:${b.phone.replace(/[^\d+]/g, '')}`, textContent: b.phone }));
+    const addr = [b.street, [b.zip, b.city].filter(Boolean).join(' '), b.country].filter(Boolean).join(', ');
+    if (addr) who.append(el('div', { className: 'note', textContent: `🏠 ${addr}` }));
+    if (b.tz && b.tz !== 'Europe/Berlin') who.append(el('span', { className: 'pay-tag', textContent: `🕐 ${b.tz}` }));
   }
   if (b.note) who.append(el('div', { className: 'note', textContent: (blocked ? 'Grund: ' : '„') + b.note + (blocked ? '' : '“') }));
   who.append(el('div', { className: 'code', textContent: b.code }));

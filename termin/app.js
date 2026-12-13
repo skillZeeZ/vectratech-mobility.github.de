@@ -17,6 +17,35 @@ function t(key, vars = {}) {
 }
 const fmtLong = (d) => d.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const timeText = (h) => (lang === 'en' ? `${pad(h)}:00–${pad(h + 1)}:00` : `${pad(h)}:00 – ${pad(h + 1)}:00`);
+// Termine sind deutsche Zeit. Für Kunden in anderen Zeitzonen zeigen wir die Ortszeit zusätzlich an.
+const USER_TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } })();
+const BERLIN = 'Europe/Berlin';
+function berlinEpoch(ymd, hour) { // UTC-Zeitpunkt einer deutschen Uhrzeit (Sommer-/Winterzeit-sicher)
+  const [y, m, d] = ymd.split('-').map(Number);
+  const f = new Intl.DateTimeFormat('en-CA', { timeZone: BERLIN, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  let t = Date.UTC(y, m - 1, d, hour);
+  for (let i = 0; i < 2; i++) {
+    const p = Object.fromEntries(f.formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+    t = Date.UTC(y, m - 1, d, hour) - (Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - t);
+  }
+  return t;
+}
+const sameAsBerlin = (ms) => { const o = { day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+  return new Intl.DateTimeFormat('en', { ...o, timeZone: BERLIN }).format(ms) === new Intl.DateTimeFormat('en', o).format(ms); };
+function localHM(ymd, hour) { // "04:00" oder "Mo., 04:00" – leer, wenn gleiche Zeit wie Deutschland
+  if (!USER_TZ || USER_TZ === BERLIN) return '';
+  const ms = berlinEpoch(ymd, hour);
+  if (sameAsBerlin(ms)) return '';
+  const day = new Date(ms).toLocaleDateString('en-CA') !== ymd;
+  return new Date(ms).toLocaleTimeString(locale(), { ...(day ? { weekday: 'short' } : {}), hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+}
+function localFull(ymd, hour) {
+  if (!localHM(ymd, hour)) return '';
+  const ms = berlinEpoch(ymd, hour);
+  const d = new Date(ms).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
+  const tm = (x) => new Date(x).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  return t('localFull', { tz: USER_TZ, date: d, time: `${tm(ms)}–${tm(ms + 3600000)}` });
+}
 const svcLabel = (s) => (lang === 'en' ? s.labelEn || s.label : s.label);
 const svcById = (id) => (state.config?.services || []).find((s) => s.id === id);
 
@@ -39,6 +68,8 @@ function applyLang(next, { persist = true } = {}) {
   renderCalendar();
   renderServices();
   updateFormState();
+  const c = $('#country');
+  if (!c.value || c.value === window.I18N.de.countryDefault) c.value = t('countryDefault');
   if (state.selectedDate && document.querySelector('#panel-pick.active')) selectDate(state.selectedDate);
   if (state.selectedSlot && document.querySelector('#panel-form.active')) renderSummary();
 }
@@ -173,6 +204,9 @@ function renderSlots(data) {
   const slots = $('#slots');
   slots.replaceChildren();
   const free = data.slots.filter((s) => s.status === 'free').length;
+  const showTz = data.slots.some((s) => localHM(data.date, s.hour));
+  $('#tzHint').hidden = !showTz;
+  if (showTz) $('#tzHint').textContent = t('tzHint', { tz: USER_TZ });
   $('#slotsSub').textContent = data.closed ? t('closed') : free === 0 ? t('full') : t('slotsFree', { free, all: data.slots.length });
 
   data.slots.forEach((s, i) => {
@@ -187,6 +221,8 @@ function renderSlots(data) {
     const tag = document.createElement('i');
     tag.className = 'tag';
     b.append(tag, strong, small);
+    const loc = localHM(data.date, s.hour);
+    if (loc && s.status === 'free') b.append(Object.assign(document.createElement('small'), { className: 'local', textContent: t('local', { t: loc }) }));
     b.setAttribute('aria-label', `${timeText(s.hour)} – ${small.textContent}`);
 
     if (s.status === 'free') {
@@ -226,6 +262,8 @@ function renderSummary(box = $('#summary')) {
   const s = document.createElement('strong'); s.textContent = `${timeText(state.selectedSlot.hour)} ${t('oclock')}`.trim();
   const sub = document.createElement('span'); sub.className = 'muted'; sub.textContent = fmtLong(date);
   txt.append(s, sub);
+  const lf = localFull(state.selectedDate, state.selectedSlot.hour);
+  if (lf) txt.append(Object.assign(document.createElement('span'), { className: 'muted local-full', textContent: lf }));
   box.append(ico, txt);
 }
 
@@ -289,6 +327,10 @@ function validate() {
   if (name.value.trim().length < 2) { name.parentElement.classList.add('invalid'); ok = false; }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.value.trim())) { email.parentElement.classList.add('invalid'); ok = false; }
   if (!ok) return err('errNameMail');
+  const addr = [['street', 3], ['zip', 3], ['city', 2], ['country', 2]];
+  addr.forEach(([id]) => $('#' + id).parentElement.classList.remove('invalid'));
+  const bad = addr.filter(([id, min]) => $('#' + id).value.trim().length < min);
+  if (bad.length) { bad.forEach(([id]) => $('#' + id).parentElement.classList.add('invalid')); return err('errAddress'); }
   if (!$('#consent').checked) return err('errConsent');
   return true;
 }
@@ -312,6 +354,11 @@ async function submit(e) {
     name: $('#name').value,
     email: $('#email').value,
     phone: $('#phone').value,
+    street: $('#street').value,
+    zip: $('#zip').value,
+    city: $('#city').value,
+    country: $('#country').value,
+    tz: USER_TZ,
     note: $('#note').value,
     consent: $('#consent').checked,
     lang,
@@ -324,7 +371,7 @@ async function submit(e) {
     return;
   }
   btn.disabled = false; btn.classList.remove('loading');
-  if (ok) { $('#form').reset(); updateFormState(); return success(data); }
+  if (ok) { $('#form').reset(); $('#country').value = t('countryDefault'); updateFormState(); return success(data); }
   if (status === 409) { toast(t('errTaken'), true); goBack(); return; }
   $('#formError').textContent = data.error || t('errBooking');
 }
@@ -337,6 +384,7 @@ function success(b, { moved = false } = {}) {
     $('#doneText').textContent = t('movedText', { date: fmtLong(date), time: timeText(b.hour), service: svc ? svcLabel(svc) : b.serviceLabel });
   } else {
     $('#doneText').textContent = t('doneText', { name: b.name, date: fmtLong(date), time: timeText(b.hour), service: svc ? svcLabel(svc) : b.serviceLabel, price: `${b.price} €` })
+      + (localFull(b.date, b.hour) ? ` ${localFull(b.date, b.hour)}.` : '')
       + (b.paid ? t('donePaid') : b.payMethod === 'vorort' ? t('doneSite') : '')
       + (state.config.mailEnabled !== false ? t('doneMail') : '');
   }
