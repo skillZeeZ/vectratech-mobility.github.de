@@ -519,6 +519,94 @@ async function saveBlock() {
   load();
 }
 
+// ───────── Termin manuell anlegen (auch rückwirkend) ─────────
+let newLoc = 'remote', newReplaceBlocked = false;
+// Jetzt in deutscher Zeit als "YYYY-MM-DD HH" – der Server rechnet ebenfalls in Europe/Berlin
+const berlinNowKey = () => {
+  const o = {};
+  for (const p of new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(new Date())) o[p.type] = p.value;
+  return `${o.year}-${o.month}-${o.day} ${o.hour}`;
+};
+const newIsPast = () => `${$('#newDate').value} ${pad(Number($('#newHour').value))}` <= berlinNowKey();
+function fillSelect(sel, items, value) {
+  sel.replaceChildren(...items.map(([v, t]) => el('option', { value: v, textContent: t, selected: v === value })));
+}
+function newUpdate() {
+  const svc = (state.info.services || []).find((s) => s.id === $('#newService').value);
+  $('#newVin').nextElementSibling.textContent = svc && svc.needsVin ? 'FIN / VIN (für LiveCockpit, optional)' : 'FIN / VIN (optional)';
+  const hint = $('#newWhenHint');
+  const past = Boolean($('#newDate').value) && newIsPast();
+  const h = Number($('#newHour').value);
+  const day = $('#newDate').value ? fromYMD($('#newDate').value).getDay() : null;
+  const open = day === null ? null : (day === 0 || day === 6 ? h >= 10 && h < 22 : h >= 9 && h < 22);
+  const notes = [];
+  if (past) notes.push('🕘 Liegt in der Vergangenheit – wird nachgetragen, keine Mails.');
+  if (open === false) notes.push('Außerhalb der Öffnungszeiten (geht trotzdem).');
+  hint.textContent = notes.join(' '); hint.hidden = !notes.length;
+  const canMail = state.mailEnabled && !past && /\S+@\S+\.\S+/.test($('#newEmail').value.trim());
+  $('#newNotify').disabled = !canMail;
+  if (!canMail) $('#newNotify').checked = false;
+  $('#newNotifyText').textContent = !state.mailEnabled ? 'Kunden per Mail benachrichtigen (Mailversand ist nicht eingerichtet)'
+    : past ? 'Kunden per Mail benachrichtigen (nicht bei vergangenen Terminen)'
+    : !canMail ? 'Kunden per Mail benachrichtigen (erst E-Mail eintragen)'
+    : 'Kunden per Mail benachrichtigen (Bestätigung + Erinnerung 1 h vorher)';
+  newReplaceBlocked = false; $('#newSave .label').textContent = 'Termin anlegen';
+}
+function setNewLoc(loc) {
+  newLoc = loc;
+  document.querySelectorAll('#newDlg .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.loc === loc));
+}
+function openNew() {
+  const i = state.info;
+  fillSelect($('#newService'), (i.services || []).map((s) => [s.id, `${s.label} · ${s.price} €`]), (i.services || [])[0]?.id);
+  fillSelect($('#newHour'), Array.from({ length: 24 }, (_, h) => [String(h), `${pad(h)}:00 – ${pad((h + 1) % 24)}:00`]), '10');
+  fillSelect($('#newCountry'), [['', '–'], ...(i.countries || []).map((c) => [c.code, c.name])], '');
+  fillSelect($('#newLang'), (i.langs || [{ code: 'de', name: 'Deutsch' }]).map((l) => [l.code, l.name]), 'de');
+  ['#newName', '#newEmail', '#newPhone', '#newVin', '#newStreet', '#newZip', '#newCity', '#newNote', '#newAdminNote'].forEach((s) => { $(s).value = ''; });
+  $('#newDate').value = i.today; $('#newDate').removeAttribute('min');
+  $('#newStatus').value = 'offen'; $('#newPay').value = ''; $('#newNotify').checked = false;
+  document.querySelector('#newDlg .new-more').open = false;
+  setNewLoc('remote');
+  newUpdate();
+  $('#newDlg').showModal();
+  setTimeout(() => $('#newName').focus(), 50);
+}
+async function saveNew() {
+  const btn = $('#newSave'); if (btn.disabled) return;
+  if (!$('#newDate').value) return toast('Bitte ein Datum wählen.', true);
+  if ($('#newName').value.trim().length < 2) { $('#newName').focus(); return toast('Bitte einen Namen eingeben.', true); }
+  const pay = $('#newPay').value;
+  const body = {
+    service: $('#newService').value, date: $('#newDate').value, hour: Number($('#newHour').value), location: newLoc,
+    name: $('#newName').value, email: $('#newEmail').value, phone: $('#newPhone').value, vin: $('#newVin').value,
+    street: $('#newStreet').value, zip: $('#newZip').value, city: $('#newCity').value, country: $('#newCountry').value, lang: $('#newLang').value,
+    status: $('#newStatus').value, paid: Boolean(pay), payMethod: pay === 'vorort' || pay === 'online' ? pay : null,
+    note: $('#newNote').value, adminNote: $('#newAdminNote').value, notify: $('#newNotify').checked, replaceBlocked: newReplaceBlocked,
+  };
+  btn.disabled = true; btn.classList.add('loading');
+  const r = await api('/api/admin/bookings', { method: 'POST', body: JSON.stringify(body) });
+  btn.disabled = false; btn.classList.remove('loading');
+  if (!r.ok) {
+    if (r.status === 409 && r.data.blocked) { // blockierter Slot: zweiter Klick ersetzt die Blockierung
+      newReplaceBlocked = true; $('#newSave .label').textContent = 'Blockierung ersetzen und anlegen';
+      return toast('Dieser Slot ist blockiert – nochmal klicken, um die Blockierung zu ersetzen.', true);
+    }
+    return toast(r.data.error || 'Fehler', true);
+  }
+  $('#newDlg').close();
+  const w = r.data.warnings && r.data.warnings.length ? ` (Hinweis: ${r.data.warnings.join(', ')})` : '';
+  toast((r.data.mailed ? 'Termin angelegt ✓ – Kunde informiert' : body.notify ? 'Termin angelegt, aber Mail fehlgeschlagen' : 'Termin angelegt ✓') + w, body.notify && !r.data.mailed);
+  // In die passende Liste wechseln, damit der neue Termin sichtbar ist
+  const scope = body.date < state.info.today ? 'past' : 'upcoming';
+  if (scope !== state.scope) document.querySelector(`.tab[data-scope="${scope}"]`).click(); else load();
+}
+$('#newBtn').addEventListener('click', openNew);
+$('#newSave').addEventListener('click', saveNew);
+document.querySelectorAll('#newDlg .seg-btn').forEach((b) => b.addEventListener('click', () => setNewLoc(b.dataset.loc)));
+['#newDate', '#newHour', '#newService'].forEach((s) => $(s).addEventListener('change', newUpdate));
+$('#newEmail').addEventListener('input', newUpdate);
+$('#newVin').addEventListener('input', () => { $('#newVin').value = $('#newVin').value.toUpperCase(); });
+
 // ───────── Web-App ─────────
 const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 if (standalone) { document.documentElement.classList.add('standalone'); $('#remember').checked = true; }

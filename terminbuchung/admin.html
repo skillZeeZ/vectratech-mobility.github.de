@@ -65,6 +65,7 @@
         </div>
         <input class="search" id="search" type="search" placeholder="Suchen: Name, E-Mail, Code …">
         <div class="actions">
+          <button class="ghost" id="newBtn" type="button">＋ Termin anlegen</button>
           <button class="ghost" id="blockBtn" type="button">⛔ Zeiten blockieren</button>
           <button class="ghost" id="lcBtn" type="button">🚗 LiveCockpit-Link</button>
           <a class="ghost" href="#" id="csvBtn">⬇ CSV-Export</a>
@@ -100,6 +101,58 @@
     </div>
     <div class="field"><input id="blockReason" maxlength="200" placeholder=" "><label for="blockReason">Grund (optional, intern)</label></div>
     <button class="primary" type="button" id="blockSave"><span class="label">Ausgewählte blockieren</span></button>
+  </dialog>
+
+  <!-- Termin manuell anlegen -->
+  <dialog id="newDlg">
+    <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
+    <h2>Termin anlegen</h2>
+    <p class="muted">Für Termine per Telefon/WhatsApp oder zum Nachtragen – auch in der Vergangenheit. Ohne Online-Zahlung und ohne automatische LiveCockpit-Freischaltung.</p>
+    <div class="field select-field"><select id="newService"></select><label for="newService">Leistung</label></div>
+    <div class="field-row new-when">
+      <div class="field"><input id="newDate" type="date" placeholder=" " required><label for="newDate">Datum</label></div>
+      <div class="field select-field"><select id="newHour"></select><label for="newHour">Uhrzeit</label></div>
+    </div>
+    <p class="new-hint" id="newWhenHint" hidden></p>
+    <div class="seg" role="group" aria-label="Ort">
+      <button type="button" class="seg-btn active" data-loc="remote">💻 Remote</button>
+      <button type="button" class="seg-btn" data-loc="vorort">📍 Vor Ort</button>
+    </div>
+    <div class="field"><input id="newName" maxlength="80" autocomplete="off" placeholder=" " required><label for="newName">Name</label></div>
+    <div class="field-row new-two">
+      <div class="field"><input id="newEmail" type="email" maxlength="120" autocomplete="off" placeholder=" "><label for="newEmail">E-Mail (optional)</label></div>
+      <div class="field"><input id="newPhone" type="tel" maxlength="40" autocomplete="off" placeholder=" "><label for="newPhone">Telefon (optional)</label></div>
+    </div>
+    <div class="field" id="newVinWrap"><input id="newVin" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder=" "><label for="newVin">FIN / VIN (optional)</label></div>
+    <details class="new-more">
+      <summary>Adresse &amp; Sprache (optional)</summary>
+      <div class="field"><input id="newStreet" maxlength="120" autocomplete="off" placeholder=" "><label for="newStreet">Straße und Hausnummer</label></div>
+      <div class="field-row new-two">
+        <div class="field"><input id="newZip" maxlength="12" autocomplete="off" placeholder=" "><label for="newZip">PLZ</label></div>
+        <div class="field"><input id="newCity" maxlength="80" autocomplete="off" placeholder=" "><label for="newCity">Ort</label></div>
+      </div>
+      <div class="field-row new-two">
+        <div class="field select-field"><select id="newCountry"></select><label for="newCountry">Land</label></div>
+        <div class="field select-field"><select id="newLang"></select><label for="newLang">Sprache für Mails</label></div>
+      </div>
+    </details>
+    <div class="field-row new-two">
+      <div class="field select-field"><select id="newStatus">
+        <option value="offen">● Offen / bestätigt</option>
+        <option value="erledigt">✓ Erledigt</option>
+        <option value="nicht_erschienen">✕ Nicht erschienen</option>
+      </select><label for="newStatus">Status</label></div>
+      <div class="field select-field"><select id="newPay">
+        <option value="">unbezahlt</option>
+        <option value="vorort">bezahlt – Karte vor Ort</option>
+        <option value="online">bezahlt – online</option>
+        <option value="sonst">bezahlt – sonstiges (siehe Notiz)</option>
+      </select><label for="newPay">Zahlung</label></div>
+    </div>
+    <div class="field"><textarea id="newNote" rows="2" maxlength="500" placeholder=" "></textarea><label for="newNote">Anmerkung des Kunden (optional)</label></div>
+    <div class="field"><textarea id="newAdminNote" rows="2" maxlength="600" placeholder=" "></textarea><label for="newAdminNote">Interne Notiz (optional)</label></div>
+    <label class="consent"><input type="checkbox" id="newNotify"><span class="box" aria-hidden="true"></span><span id="newNotifyText">Kunden per Mail benachrichtigen (Bestätigung + Erinnerung 1 h vorher)</span></label>
+    <button class="primary" type="button" id="newSave"><span class="label">Termin anlegen</span></button>
   </dialog>
 
   <!-- Kalender-Feed -->

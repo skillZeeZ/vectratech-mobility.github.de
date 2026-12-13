@@ -174,3 +174,12 @@ input[type="date"] { color-scheme: dark; }
 .lc-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .lc-actions button { flex: 1 1 160px; }
 #pushBtn[data-state="on"] { color: var(--accent); }
+/* Termin manuell anlegen */
+#newDlg .field-row.new-two, #newDlg .field-row.new-when { grid-template-columns: 1fr 1fr; gap: 10px; }
+.new-hint { margin: -6px 0 14px; padding: 10px 12px; border-radius: 10px; font-size: 13px; background: rgba(233,161,91,.1); border: 1px solid rgba(233,161,91,.35); color: var(--text); }
+.new-hint[hidden] { display: none; }
+.new-more { margin: 0 0 16px; }
+.new-more summary { cursor: pointer; font-size: 14px; color: var(--muted); padding: 4px 2px 12px; }
+.new-more[open] summary { color: var(--text); }
+#newDlg .consent input:disabled + .box { opacity: .4; }
+@media (max-width: 520px) { #newDlg .field-row.new-two { grid-template-columns: 1fr; gap: 0; } }
