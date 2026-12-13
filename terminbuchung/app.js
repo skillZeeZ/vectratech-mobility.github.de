@@ -170,8 +170,36 @@ function renderCalendar() {
     if (ymd === toYMD(state.today)) btn.classList.add('today');
     if (ymd === state.selectedDate) btn.classList.add('selected');
     if (!disabled) btn.addEventListener('click', () => selectDate(ymd));
+    btn.dataset.ymd = ymd;
     days.append(btn);
   }
+  paintAvailability();
+}
+
+// Kalenderfarben: grün = viele frei, gelb = mehr als 2 gebucht, rot = ausgebucht/nicht mehr verfügbar
+state.avail = {};
+async function paintAvailability() {
+  const vm = state.viewMonth;
+  const key = toYMD(vm);
+  if (!state.avail[key]) {
+    const count = new Date(vm.getFullYear(), vm.getMonth() + 1, 0).getDate();
+    try {
+      const r = await api(`/api/availability?from=${key}&days=${count}`);
+      state.avail[key] = r.ok ? r.data.days || {} : {};
+    } catch { state.avail[key] = {}; }
+  }
+  if (toYMD(state.viewMonth) !== key) return; // inzwischen weitergeblättert
+  const map = state.avail[key];
+  document.querySelectorAll('#days .day[data-ymd]').forEach((btn) => {
+    const a = map[btn.dataset.ymd];
+    btn.classList.remove('av-many', 'av-few', 'av-none');
+    if (!a) return;
+    const date = fromYMD(btn.dataset.ymd);
+    const inRange = date >= state.today && date <= state.maxDate && isOpenDay(date);
+    if (!inRange) return;
+    if (a.free === 0) { btn.classList.add('av-none'); btn.disabled = true; }
+    else btn.classList.add(a.booked > 2 ? 'av-few' : 'av-many');
+  });
 }
 
 function changeMonth(delta) {

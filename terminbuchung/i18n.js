@@ -2,6 +2,9 @@
 // Texte der Buchungsseite (Deutsch/Englisch). {x} wird durch Werte ersetzt.
 window.I18N = {
   de: {
+    availMany: "viele frei",
+    availFew: "fast voll",
+    availNone: "ausgebucht",
     vipGreet: "Schön, dass du da bist, {name}! Dieser Termin gehört ganz dir.",
     vipTicket: "Dein VIP-Termin",
     vipWelcome: "Willkommen an Bord, {name}!",
@@ -70,6 +73,9 @@ window.I18N = {
     vinLabel: 'VIN', location: 'Ort',
   },
   en: {
+    availMany: "plenty free",
+    availFew: "filling up",
+    availNone: "fully booked",
     vipGreet: "Great to have you here, {name}! This appointment is all yours.",
     vipTicket: "Your VIP appointment",
     vipWelcome: "Welcome aboard, {name}!",

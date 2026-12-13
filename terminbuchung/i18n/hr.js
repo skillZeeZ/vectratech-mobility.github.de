@@ -1,6 +1,9 @@
 // Buchungsseite (hr) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.hr = {
+  "availMany": "puno slobodnih",
+  "availFew": "skoro popunjeno",
+  "availNone": "popunjeno",
   "vipGreet": "Drago nam je što si tu, {name}! Ovaj termin je samo tvoj.",
   "vipTicket": "Tvoj VIP termin",
   "vipWelcome": "Dobro došao/la na brod, {name}!",
