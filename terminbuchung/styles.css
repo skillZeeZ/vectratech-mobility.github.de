@@ -526,3 +526,17 @@ html.warping .card { animation: warpShake .9s ease-in-out; }
 .avd.many { background: rgba(52,211,153,.8); }
 .avd.few { background: rgba(251,191,36,.9); }
 .avd.none { background: rgba(251,113,133,.85); }
+
+/* Barrierefreiheit: Kopfzeile passt auch auf sehr schmale Handys (kein seitliches Scrollen) */
+.top { gap: 10px; }
+.brand, .top-actions { min-width: 0; }
+.top-actions .ghost { white-space: normal; line-height: 1.15; text-align: center; }
+@media (max-width: 420px) {
+  .lang-switch select { max-width: 6.4em; padding: 8px 10px; }
+  .top-actions { gap: 8px; }
+  .top-actions .ghost { max-width: 8.5em; padding: 7px 10px; font-size: 12.5px; }
+}
+@media (max-width: 360px) {
+  #brandName { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+.slot[aria-disabled="true"] { cursor: not-allowed; }
