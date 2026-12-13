@@ -72,8 +72,21 @@
     <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
     <h2>Zeiten blockieren</h2>
     <p class="muted">z. B. Urlaub, Termine außer Haus. Blockierte Slots sind für Kunden nicht buchbar.</p>
-    <div class="field"><input id="blockDate" type="date" placeholder=" "><label for="blockDate">Datum</label></div>
-    <div id="blockSlots" class="block-slots"></div>
+    <div class="seg" role="tablist">
+      <button type="button" class="seg-btn active" data-mode="slots">Einzelne Slots</button>
+      <button type="button" class="seg-btn" data-mode="days">Ganze Tage</button>
+    </div>
+    <div id="blockSlotsMode">
+      <div class="field"><input id="blockDate" type="date" placeholder=" "><label for="blockDate">Datum</label></div>
+      <div id="blockSlots" class="block-slots"></div>
+    </div>
+    <div id="blockDaysMode" hidden>
+      <div class="field-row">
+        <div class="field"><input id="blockFrom" type="date" placeholder=" "><label for="blockFrom">Von</label></div>
+        <div class="field"><input id="blockTo" type="date" placeholder=" "><label for="blockTo">Bis (optional)</label></div>
+      </div>
+      <p class="muted small-text">Alle freien Zeiten an diesen Tagen werden blockiert. Bestehende Buchungen bleiben unberührt.</p>
+    </div>
     <div class="field"><input id="blockReason" maxlength="200" placeholder=" "><label for="blockReason">Grund (optional, intern)</label></div>
     <button class="primary" type="button" id="blockSave"><span class="label">Ausgewählte blockieren</span></button>
   </dialog>
@@ -115,11 +128,12 @@
   <!-- Nachricht an Kunden -->
   <dialog id="msgDlg">
     <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
-    <h2>Nachricht an Kunden</h2>
+    <h2>Nachrichten</h2>
     <p class="muted" id="msgTo"></p>
+    <div class="thread" id="msgThread" aria-live="polite"></div>
     <div class="field"><input id="msgSubject" maxlength="200" placeholder=" "><label for="msgSubject">Betreff</label></div>
     <div class="field"><textarea id="msgText" rows="12" maxlength="5000" placeholder=" "></textarea><label for="msgText">Nachricht</label></div>
-    <p class="muted small-text">Absender ist die Buchungsadresse, Antworten des Kunden kommen bei dir an. Die Mail wird in der internen Notiz vermerkt.</p>
+    <p class="muted small-text" id="msgHint">Absender ist die Buchungsadresse. Die Mail erscheint im Verlauf und in der internen Notiz.</p>
     <button class="primary" type="button" id="msgSend"><span class="label">Mail senden</span></button>
   </dialog>
 

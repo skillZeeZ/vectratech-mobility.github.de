@@ -116,3 +116,25 @@ input[type="date"] { color-scheme: dark; }
 .row.completed .time, .row.completed .who strong, .row.completed .service-tag { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: var(--ok); }
 .row.completed .who strong::after { content: '  ✓ abgeschlossen'; font-size: 12px; font-weight: 600; color: var(--ok); display: inline-block; text-decoration: none; margin-left: 8px; }
 .row.completed:hover { opacity: .9; }
+
+/* Blockieren: Umschalter Slots / ganze Tage */
+.seg { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(255,255,255,.05); margin: 0 0 16px; }
+.seg-btn { flex: 1; padding: 9px 10px; border-radius: 9px; border: 0; background: none; color: var(--muted); font-weight: 600; font-size: 14px; transition: all .2s; }
+.seg-btn.active { background: rgba(233,161,91,.18); color: var(--text); box-shadow: inset 0 0 0 1px rgba(233,161,91,.5); }
+#blockDaysMode .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* Mailverlauf als Chat */
+.thread { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 12px; margin: 0 0 16px;
+  border-radius: 14px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.06); }
+.thread:empty { display: none; }
+.bubble { max-width: 85%; padding: 10px 12px; border-radius: 14px; font-size: 14px; line-height: 1.45; }
+.bubble.out { align-self: flex-end; background: rgba(233,161,91,.14); border: 1px solid rgba(233,161,91,.3); border-bottom-right-radius: 4px; }
+.bubble.in { align-self: flex-start; background: rgba(147,197,253,.12); border: 1px solid rgba(147,197,253,.3); border-bottom-left-radius: 4px; }
+.bubble-meta { font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+.bubble-subj { font-weight: 700; font-size: 13px; margin-bottom: 4px; }
+.bubble-body { white-space: pre-wrap; word-break: break-word; }
+.bubble.long .bubble-body { max-height: 7.5em; overflow: hidden; -webkit-mask: linear-gradient(#000 60%, transparent); mask: linear-gradient(#000 60%, transparent); cursor: pointer; }
+.bubble.long.open .bubble-body { max-height: none; -webkit-mask: none; mask: none; }
+.del.msg.unread { position: relative; border-color: var(--bad); }
+.del.msg.unread::after { content: attr(data-n); position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
+  background: var(--bad); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
