@@ -7,6 +7,8 @@ window.LANDING_I18N.pl = {
   },
   "wa": "Cześć, chcę sprawdzić, czy to zadziała w moim BMW.",
   "dict": {
+    "only_id7": "Tylko iDrive 7",
+    "yes3": "CarPlay Fullscreen View (LiveCockpit) jest dostępny tylko dla iDrive 7",
     "nav_apps": "Aplikacje",
     "apps_all": "Zobacz wszystkie aktualne aplikacje →",
     "ax_eyebrow": "MGU Store · aktualizowane codziennie",
@@ -114,7 +116,7 @@ window.LANDING_I18N.pl = {
     "q4": "Czy potrzebuję wiedzy technicznej?",
     "a4": "Nie. Podłączasz kabel i uruchamiasz program do zdalnego dostępu. Resztą zajmujemy się my, a Ty możesz przez cały czas wszystko obserwować.",
     "q5": "Czy jest jakiś abonament?",
-    "a5": "Nie. Płacisz jednorazowo: 89 € (Standard View), 119 € (Fullscreen View) lub 45 € (odblokowanie Fullscreen, wymaga zainstalowanego MGU-Store). Płatność następuje z góry przy rezerwacji; przy terminach na miejscu możesz też zapłacić kartą podczas wizyty.",
+    "a5": "Nie. Płacisz jednorazowo: 89 € (Standard View), 119 € (Fullscreen View, tylko iDrive 7) lub 45 € (odblokowanie Fullscreen, tylko iDrive 7, wymaga zainstalowanego MGU-Store). Płatność następuje z góry przy rezerwacji; przy terminach na miejscu możesz też zapłacić kartą podczas wizyty.",
     "q6": "Czy to Wy stworzyliście MGU Store?",
     "a6": "Nie. MGU Store to darmowy projekt open source. My zajmujemy się instalacją i konfiguracją, więc Ty nie musisz.",
     "final_h2": "Sprawdź, czy to zadziała w Twoim BMW.",

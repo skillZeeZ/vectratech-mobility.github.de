@@ -7,6 +7,8 @@ window.LANDING_I18N.hr = {
   },
   "wa": "Pozdrav, molim vas da provjerite hoće li to raditi na mom BMW-u.",
   "dict": {
+    "only_id7": "Samo iDrive 7",
+    "yes3": "CarPlay Fullscreen View (LiveCockpit) postoji samo za iDrive 7",
     "nav_apps": "Aplikacije",
     "apps_all": "Pogledaj sve aktualne aplikacije →",
     "ax_eyebrow": "MGU Store · ažurira se svaki dan",
@@ -114,7 +116,7 @@ window.LANDING_I18N.hr = {
     "q4": "Treba li mi tehničko znanje?",
     "a4": "Ne. Priključiš kabel i pokreneš program za daljinski pristup. Ostalo radimo mi, a ti možeš sve vrijeme gledati.",
     "q5": "Postoji li pretplata?",
-    "a5": "Ne. Plaćaš jednom: 89 € (Standard View), 119 € (Fullscreen View) ili 45 € (otključavanje Fullscreen, potrebno je da MGU-Store već bude instaliran). Plaća se unaprijed pri zakazivanju; za termine na licu mjesta možeš platiti i karticom na terminu.",
+    "a5": "Ne. Plaćaš jednom: 89 € (Standard View), 119 € (Fullscreen View, samo iDrive 7) ili 45 € (otključavanje Fullscreen, samo iDrive 7, potrebno je da MGU-Store već bude instaliran). Plaća se unaprijed pri zakazivanju; za termine na licu mjesta možeš platiti i karticom na terminu.",
     "q6": "Jeste li vi razvili MGU Store?",
     "a6": "Ne. MGU Store je besplatno open-source rješenje. Mi se brinemo o instalaciji i podešavanju, da ti ne moraš.",
     "final_h2": "Provjeri hoće li raditi na tvom BMW-u.",

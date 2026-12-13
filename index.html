@@ -156,6 +156,9 @@ main:focus{outline:none}
 .plans > .plan-top{order:2}.plans > .plan:last-child{order:3}
 .plan{position:relative;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:var(--radius);padding:30px 28px 28px}
 .plan h3{font-size:20px;line-height:1.25;margin:10px 0 18px;min-height:2.5em}
+.plan-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.plan-only{margin:-7px 0;font:600 12px/1 var(--sans);letter-spacing:.02em;padding:6px 9px;border-radius:999px;background:rgba(233,161,91,.16);color:var(--accent-text);white-space:nowrap}
+.plan-top .plan-only{background:rgba(233,161,91,.2);color:var(--accent)}
 .plan-tag{font:600 12px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--accent-text)}
 .plan-price{font:700 64px/.9 var(--cond);color:var(--ink);display:flex;align-items:baseline;gap:10px}
 .plan-price small{font:500 15px/1.3 var(--sans);color:var(--muted)}
@@ -748,7 +751,7 @@ html.anim .ax-dash:not(.on) .ax-bezel{opacity:0;transform:rotateX(24deg) transla
     </div>
     <div class="plans">
       <article class="plan plan-top">
-        <p class="plan-tag" data-i18n="plan2_tag">Komplettpaket</p>
+        <div class="plan-head"><p class="plan-tag" data-i18n="plan2_tag">Komplettpaket</p><span class="plan-only" data-i18n="only_id7">Nur iDrive 7</span></div>
         <h3 data-i18n="svc2">MGU-Store inkl. CarPlay Fullscreen View</h3>
         <p class="plan-price">119 €<small data-i18n="price_once">einmalig</small></p>
         <p class="plan-desc" data-i18n="plan2_desc">Alles aus der Standard-Installation, dazu CarPlay über den kompletten Bildschirm. Bei der Buchung gibst du deine Fahrgestellnummer (VIN) an.</p>
@@ -762,7 +765,7 @@ html.anim .ax-dash:not(.on) .ax-bezel{opacity:0;transform:rotateX(24deg) transla
         <a class="btn btn-dark" href="terminbuchung/?leistung=mgu_standard" data-href-en="terminbuchung/?lang=en&amp;leistung=mgu_standard" data-i18n="plan_book">Termin buchen</a>
       </article>
       <article class="plan">
-        <p class="plan-tag" data-i18n="plan3_tag">Freischaltung</p>
+        <div class="plan-head"><p class="plan-tag" data-i18n="plan3_tag">Freischaltung</p><span class="plan-only" data-i18n="only_id7">Nur iDrive 7</span></div>
         <h3 data-i18n="svc3">Freischaltung CarPlay Fullscreen View</h3>
         <p class="plan-price">45 €<small data-i18n="price_once">einmalig</small></p>
         <p class="plan-desc" data-i18n="plan3_desc">CarPlay im Vollbild für dein Fahrzeug. Voraussetzung: Der MGU-Store ist bereits installiert. Bei der Buchung gibst du deine Fahrgestellnummer (VIN) an.</p>
@@ -821,6 +824,7 @@ html.anim .ax-dash:not(.on) .ax-bezel{opacity:0;transform:rotateX(24deg) transla
         <ul>
           <li data-i18n="yes1">BMW mit iDrive 7 oder iDrive 8</li>
           <li data-i18n="yes2">iDrive 7 meist Baujahr 2019 bis 2022, iDrive 8 z. B. in i4 und iX</li>
+          <li data-i18n="yes3">CarPlay Fullscreen View (LiveCockpit) gibt es nur für iDrive 7</li>
         </ul>
       </div>
       <div class="no">
@@ -855,7 +859,7 @@ html.anim .ax-dash:not(.on) .ax-bezel{opacity:0;transform:rotateX(24deg) transla
       <details><summary><span class="faq-q" data-i18n="q2">Was ist, wenn mein BMW nicht passt?</span><span class="faq-plus" aria-hidden="true"></span></summary><div class="faq-a"><p data-i18n="a2">Dann sagen wir dir das vorher, und du zahlst nichts.</p></div></details>
       <details><summary><span class="faq-q" data-i18n="q3">Laufen alle Apps bei jedem BMW?</span><span class="faq-plus" aria-hidden="true"></span></summary><div class="faq-a"><p data-i18n="a3">Nicht immer. Das hängt von deinem Auto und seiner Software ab. Wir sagen dir vorher, was bei dir geht.</p></div></details>
       <details><summary><span class="faq-q" data-i18n="q4">Brauche ich technisches Wissen?</span><span class="faq-plus" aria-hidden="true"></span></summary><div class="faq-a"><p data-i18n="a4">Nein. Du steckst das Kabel ein und startest ein Fernwartungsprogramm. Den Rest machen wir, und du kannst die ganze Zeit zuschauen.</p></div></details>
-      <details><summary><span class="faq-q" data-i18n="q5">Gibt es ein Abo?</span><span class="faq-plus" aria-hidden="true"></span></summary><div class="faq-a"><p data-i18n="a5">Nein. Du zahlst einmalig 89 € (Standard View), 119 € (Fullscreen View) oder 45 € (Fullscreen-Freischaltung, setzt einen installierten MGU-Store voraus). Bezahlt wird im Voraus bei der Buchung, bei einem Termin vor Ort auch mit Karte direkt beim Termin.</p></div></details>
+      <details><summary><span class="faq-q" data-i18n="q5">Gibt es ein Abo?</span><span class="faq-plus" aria-hidden="true"></span></summary><div class="faq-a"><p data-i18n="a5">Nein. Du zahlst einmalig 89 € (Standard View), 119 € (Fullscreen View, nur iDrive 7) oder 45 € (Fullscreen-Freischaltung, nur iDrive 7, setzt einen installierten MGU-Store voraus). Bezahlt wird im Voraus bei der Buchung, bei einem Termin vor Ort auch mit Karte direkt beim Termin.</p></div></details>
       <details><summary><span class="faq-q" data-i18n="q6">Habt ihr den MGU-Store entwickelt?</span><span class="faq-plus" aria-hidden="true"></span></summary><div class="faq-a"><p data-i18n="a6">Nein. Der MGU-Store ist ein kostenloses Open-Source-Projekt. Wir übernehmen die Installation und Einrichtung, damit du dich um nichts kümmern musst.</p></div></details>
     </div>
   </div>
@@ -981,7 +985,7 @@ html.anim .ax-dash:not(.on) .ax-bezel{opacity:0;transform:rotateX(24deg) transla
     need4: "30 to 40 minutes of time",
     needs_note: "Not sure which cable to get? Just ask us on WhatsApp.",
     compat_h2: "Will it work on my BMW?",
-    yes_h: "Works", yes1: "BMWs with iDrive 7 or iDrive 8", yes2: "iDrive 7 usually built 2019 to 2022, iDrive 8 e.g. in the i4 and iX",
+    yes_h: "Works", yes1: "BMWs with iDrive 7 or iDrive 8", yes2: "iDrive 7 usually built 2019 to 2022, iDrive 8 e.g. in the i4 and iX", yes3: "CarPlay Fullscreen View (LiveCockpit) is available for iDrive 7 only", only_id7: "iDrive 7 only",
     vs_yes: "works", vs_no: "doesn't work", vs_cap: "Works with iDrive 7 and iDrive 8. From iDrive 8.5 onwards it unfortunately no longer works.",
     no_h: "Doesn't work", no1: "iDrive 6 and older, e.g. F10 or F30", no2: "iDrive 8.5, iDrive 9 and newer",
     unsure: "Not sure? Send us a photo of your gauge cluster and we'll tell you if it works.",
@@ -992,7 +996,7 @@ html.anim .ax-dash:not(.on) .ax-bezel{opacity:0;transform:rotateX(24deg) transla
     q2: "What if my BMW isn't compatible?", a2: "Then we tell you beforehand, and you don't pay anything.",
     q3: "Do all apps work on every BMW?", a3: "Not always. It depends on your car and its software. We tell you beforehand what works on yours.",
     q4: "Do I need technical skills?", a4: "No. You plug in the cable and start a remote access program. We do the rest, and you can watch the whole time.",
-    q5: "Is there a subscription?", a5: "No. You pay once: €89 (Standard View), €119 (Fullscreen View) or €45 (Fullscreen unlock, requires MGU-Store to be installed). Payment is made in advance when booking; for on-site appointments you can also pay by card at the appointment.",
+    q5: "Is there a subscription?", a5: "No. You pay once: €89 (Standard View), €119 (Fullscreen View, iDrive 7 only) or €45 (Fullscreen unlock, iDrive 7 only, requires MGU-Store to be installed). Payment is made in advance when booking; for on-site appointments you can also pay by card at the appointment.",
     q6: "Did you develop the MGU Store?", a6: "No. The MGU Store is a free open-source project. We take care of the installation and setup, so you don't have to.",
     final_h2: "Check if it works on your BMW.",
     final_p: "A photo of your gauge cluster is all we need. The check is free and with no obligation.",
