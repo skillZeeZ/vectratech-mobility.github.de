@@ -128,6 +128,7 @@ window.I18N.es = {
   "doneMailText": "Te acabamos de enviar una confirmación con toda la información importante sobre tu cita. ¿No la ves? Revisa también la carpeta de spam.",
   "doneMailRemote": " También incluye el enlace para descargar AnyDesk: instálalo antes de la cita.",
   "maintTitle": "Reservas en mantenimiento por poco tiempo",
+  "waNewTab": "WhatsApp (se abre en una pestaña nueva)",
   "maintText": "Estamos haciendo algunos cambios. Vuelve a intentarlo en breve o escríbenos mientras tanto por WhatsApp.",
   "doneHint": "Con este código puedes cambiar la cita en «Gestionar reserva» hasta {h} horas antes.",
   "movedText": "Tu cita se ha cambiado al {date}, {time} (hora alemana). Servicio: {service}.",

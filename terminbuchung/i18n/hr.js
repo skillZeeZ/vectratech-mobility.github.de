@@ -128,6 +128,7 @@ window.I18N.hr = {
   "doneMailText": "Upravo smo ti poslali potvrdu sa svim važnim informacijama o terminu. Nema je? Provjeri i mapu za neželjenu poštu (spam).",
   "doneMailRemote": " U njoj je i link za preuzimanje AnyDeska – instaliraj ga prije termina.",
   "maintTitle": "Rezervacije su kratko na održavanju",
+  "waNewTab": "WhatsApp (otvara se u novoj kartici)",
   "maintText": "Upravo nešto mijenjamo. Pokušaj ponovno uskoro – ili nam u međuvremenu piši na WhatsApp.",
   "doneHint": "S ovim kodom možeš preko „Upravljaj rezervacijom“ premjestiti termin najkasnije {h} sati prije.",
   "movedText": "Tvoj termin je premješten na {date}, {time} (po njemačkom vremenu). Usluga: {service}.",
