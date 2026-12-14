@@ -126,8 +126,7 @@ function setStep(n) {
 // Wartung: Kalender/Formular ausblenden; Verwalten (Verschieben, Zahlungsstatus) zeigt die Karte wieder
 function setMaintenance(on) {
   $('#maintBox').hidden = !on;
-  $('.steps').hidden = on;
-  $('#card').hidden = on;
+  document.body.classList.toggle('maint', on);
 }
 // Barrierefreiheit: nach einem Panel-Wechsel den Fokus auf die Überschrift bzw. Zusammenfassung setzen,
 // damit Tastatur- und Screenreader-Nutzer nicht am Seitenanfang landen.
@@ -140,7 +139,6 @@ function focusPanel(panel) {
 }
 
 function showPanel(id) {
-  if (id !== 'panel-pick' && $('#card').hidden) { $('#card').hidden = false; $('.steps').hidden = false; }
   const current = document.querySelector('.panel.active');
   const next = document.getElementById(id);
   if (current === next) return;
@@ -648,7 +646,12 @@ async function init() {
   const { ok, data } = await api('/api/config');
   if (!ok) { toast(t('errOffline'), true); return; }
   state.config = data;
-  if (data.maintenance) setMaintenance(true);
+  // Wartung: komplette Terminseite gesperrt (nur Hinweis + Sprachwahl), nichts weiter initialisieren
+  if (data.maintenance) {
+    setMaintenance(true);
+    $('#langSelect').addEventListener('change', (e) => applyLang(e.target.value));
+    return;
+  }
   const pre = qs.get('leistung');
   if (pre && data.services.some((s) => s.id === pre)) state.preService = pre;
   state.today = fromYMD(data.today);
