@@ -1,6 +1,10 @@
 // Buchungsseite (it) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.it = {
+  "withdrawalShort": "Diritto di recesso",
+  "earlyStart": "Chiedo espressamente che iniziate il servizio prenotato prima della scadenza del periodo di recesso di 14 giorni, se l'appuntamento cade in questo periodo. Sono consapevole di perdere il diritto di recesso una volta che il servizio sia stato interamente eseguito. *",
+  "errEarlyStart": "Conferma la nota sull'inizio del servizio prima della scadenza del periodo di recesso.",
+  "withdrawalLink": "Informazioni sul diritto di recesso e modulo tipo",
   "prevMonth": "Mese precedente",
   "nextMonth": "Mese successivo",
   "close": "Chiudi",
@@ -79,8 +83,8 @@ window.I18N.it = {
   "localFull": "Da te ({tz}): {date}, {time}",
   "consent": "Ho letto l'<a href=\"../privacy.html#termin\" target=\"_blank\" rel=\"noopener\">informativa sulla privacy</a> e accetto che i miei dati vengano salvati per gestire l'appuntamento. *",
   "bindingTitle": "Prenotazione vincolante",
-  "bindingPrepay": "Con il clic prenoti in modo vincolante e vieni reindirizzato al pagamento (carta, Apple Pay, Google Pay). L'appuntamento è confermato solo dopo il pagamento riuscito; fino ad allora ti teniamo lo slot libero per {min} minuti. Puoi spostarlo da solo fino a {h} ore prima; la cancellazione non è prevista. Rimborso se l'installazione sulla tua auto non funziona per motivi tecnici; nessun rimborso per problemi di compatibilità di singole app di terze parti.",
-  "bindingOnSite": "Con il clic prenoti l'appuntamento in modo vincolante. Paghi con carta all'appuntamento. Puoi spostarlo da solo fino a {h} ore prima; la cancellazione non è prevista.",
+  "bindingPrepay": "Con il clic prenoti in modo vincolante e vieni reindirizzato al pagamento (carta, Apple Pay, Google Pay). L'appuntamento è confermato solo dopo il pagamento riuscito; fino ad allora ti teniamo lo slot libero per {min} minuti. Puoi spostarlo da solo fino a {h} ore prima; il tuo diritto di recesso previsto dalla legge resta invariato. Rimborso se l'installazione sulla tua auto non funziona per motivi tecnici; nessun rimborso per problemi di compatibilità di singole app di terze parti.",
+  "bindingOnSite": "Con il clic prenoti l'appuntamento in modo vincolante. Paghi con carta all'appuntamento. Puoi spostarlo da solo fino a {h} ore prima; il tuo diritto di recesso previsto dalla legge resta invariato.",
   "submitPay": "Prenota con obbligo di pagamento e paga",
   "submitSite": "Prenota con obbligo di pagamento",
   "payPendingTitle": "Pagamento non completato",

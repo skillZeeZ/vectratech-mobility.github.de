@@ -125,6 +125,7 @@ window.LANDING_I18N.hr = {
     "imprint": "Pravne informacije (Impressum)",
     "privacy": "Politika privatnosti",
     "a11y": "Pristupačnost",
+    "withdrawal": "Pravo na odustanak",
     "skip": "Preskoči na sadržaj",
     "newtab": " (otvara WhatsApp u novoj kartici)",
     "disclaimer": "Nezavisna usluga, nije povezana s BMW AG. BMW i iDrive su zaštitni znakovi BMW AG.",

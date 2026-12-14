@@ -125,6 +125,7 @@ window.LANDING_I18N.it = {
     "imprint": "Note legali (Impressum)",
     "privacy": "Informativa sulla privacy",
     "a11y": "Accessibilità",
+    "withdrawal": "Diritto di recesso",
     "skip": "Vai al contenuto",
     "newtab": " (apre WhatsApp in una nuova scheda)",
     "disclaimer": "Servizio indipendente, non affiliato a BMW AG. BMW e iDrive sono marchi di BMW AG.",

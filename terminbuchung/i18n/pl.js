@@ -1,6 +1,10 @@
 // Buchungsseite (pl) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.pl = {
+  "withdrawalShort": "Prawo odstąpienia od umowy",
+  "earlyStart": "Wyraźnie żądam, abyście rozpoczęli zarezerwowaną usługę przed upływem 14-dniowego terminu na odstąpienie od umowy, jeśli termin wizyty przypada w tym okresie. Wiem, że tracę prawo odstąpienia od umowy, gdy usługa zostanie w pełni wykonana. *",
+  "errEarlyStart": "Potwierdź informację o rozpoczęciu usługi przed upływem terminu na odstąpienie.",
+  "withdrawalLink": "Pouczenie o prawie odstąpienia i wzór formularza",
   "prevMonth": "Poprzedni miesiąc",
   "nextMonth": "Następny miesiąc",
   "close": "Zamknij",
@@ -79,8 +83,8 @@ window.I18N.pl = {
   "localFull": "U Ciebie ({tz}): {date}, {time}",
   "consent": "Zapoznałem(-am) się z <a href=\"../privacy.html#termin\" target=\"_blank\" rel=\"noopener\">informacją o ochronie danych</a> i zgadzam się na przechowywanie moich danych w celu obsługi rezerwacji. *",
   "bindingTitle": "Wiążąca rezerwacja",
-  "bindingPrepay": "Klikając, dokonujesz wiążącej rezerwacji i zostajesz przekierowany do płatności (karta, Apple Pay, Google Pay). Termin jest potwierdzony dopiero po udanej płatności; do tego czasu trzymamy go dla Ciebie przez {min} min. Możesz go samodzielnie przełożyć najpóźniej {h} godz. wcześniej; anulowanie nie jest przewidziane. Zwrot pieniędzy, jeśli instalacja w Twoim samochodzie nie zadziała z przyczyn technicznych; brak zwrotu w przypadku problemów z kompatybilnością poszczególnych aplikacji innych firm.",
-  "bindingOnSite": "Klikając, dokonujesz wiążącej rezerwacji terminu. Płacisz kartą podczas wizyty. Możesz go samodzielnie przełożyć najpóźniej {h} godz. wcześniej; anulowanie nie jest przewidziane.",
+  "bindingPrepay": "Klikając, dokonujesz wiążącej rezerwacji i zostajesz przekierowany do płatności (karta, Apple Pay, Google Pay). Termin jest potwierdzony dopiero po udanej płatności; do tego czasu trzymamy go dla Ciebie przez {min} min. Możesz go samodzielnie przełożyć najpóźniej {h} godz. wcześniej; Twoje ustawowe prawo odstąpienia od umowy pozostaje bez zmian. Zwrot pieniędzy, jeśli instalacja w Twoim samochodzie nie zadziała z przyczyn technicznych; brak zwrotu w przypadku problemów z kompatybilnością poszczególnych aplikacji innych firm.",
+  "bindingOnSite": "Klikając, dokonujesz wiążącej rezerwacji terminu. Płacisz kartą podczas wizyty. Możesz go samodzielnie przełożyć najpóźniej {h} godz. wcześniej; Twoje ustawowe prawo odstąpienia od umowy pozostaje bez zmian.",
   "submitPay": "Rezerwuję z obowiązkiem zapłaty i płacę",
   "submitSite": "Rezerwuję z obowiązkiem zapłaty",
   "payPendingTitle": "Płatność nie została zakończona",

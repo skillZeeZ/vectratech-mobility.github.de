@@ -65,6 +65,8 @@ function applyLang(next, { persist = true } = {}) {
   $('#homeLink').href = `../${q}`; $('#homeLink').title = t('homeTitle');
   $('#footHome').href = `../${q}`;
   $('#footPrivacy').href = lang === 'de' ? '../datenschutz.html' : '../privacy.html';
+  $('#footWithdrawal').href = lang === 'de' ? '../widerrufsbelehrung.html' : '../widerrufsbelehrung.html#en';
+  document.querySelectorAll('.binding-link').forEach((l) => { l.href = $('#footWithdrawal').href; });
   if (persist) {
     try { const u = new URL(location.href); if (lang !== 'de') u.searchParams.set('lang', lang); else u.searchParams.delete('lang'); history.replaceState(null, '', u); } catch { /* egal */ }
   }
@@ -430,6 +432,7 @@ function validate() {
   const bad = addr.filter(([id, min]) => $('#' + id).value.trim().length < min);
   if (bad.length) { bad.forEach(([id]) => $('#' + id).parentElement.classList.add('invalid')); return err('errAddress', null, bad.map(([id]) => $('#' + id))); }
   if (!$('#consent').checked) return err('errConsent', null, [$('#consent')]);
+  if (!$('#earlyStart').checked) return err('errEarlyStart', null, [$('#earlyStart')]);
   return true;
 }
 
