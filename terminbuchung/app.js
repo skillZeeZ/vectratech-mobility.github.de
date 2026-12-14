@@ -58,6 +58,7 @@ function applyLang(next, { persist = true } = {}) {
   document.title = t('title');
   document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); });
   document.querySelectorAll('[data-t-html]').forEach((el) => { el.innerHTML = t(el.dataset.tHtml); });
+  document.querySelectorAll('[data-t-aria]').forEach((el) => { el.setAttribute('aria-label', t(el.dataset.tAria)); });
   $('#langSelect').value = lang;
   $('#weekdays').replaceChildren(...t('weekdays').map((w) => Object.assign(document.createElement('span'), { textContent: w })));
   const q = langQuery();
@@ -117,6 +118,7 @@ function setStep(n) {
     const s = Number(li.dataset.step);
     li.classList.toggle('active', s === n);
     li.classList.toggle('done', s < n);
+    if (s === n) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
   });
   document.dispatchEvent(new CustomEvent('vt:step', { detail: { n } }));
 }
@@ -127,6 +129,16 @@ function setMaintenance(on) {
   $('.steps').hidden = on;
   $('#card').hidden = on;
 }
+// Barrierefreiheit: nach einem Panel-Wechsel den Fokus auf die Überschrift bzw. Zusammenfassung setzen,
+// damit Tastatur- und Screenreader-Nutzer nicht am Seitenanfang landen.
+function focusPanel(panel) {
+  const target = panel.querySelector('h2, h3, .summary');
+  if (!target) return;
+  target.setAttribute('tabindex', '-1');
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+}
+
 function showPanel(id) {
   if (id !== 'panel-pick' && $('#card').hidden) { $('#card').hidden = false; $('.steps').hidden = false; }
   const current = document.querySelector('.panel.active');
@@ -135,6 +147,7 @@ function showPanel(id) {
   if (!current || reduceMotion) {
     current?.classList.remove('active');
     next.classList.add('active');
+    if (current) focusPanel(next);
     return;
   }
   current.classList.remove('active');
@@ -142,6 +155,7 @@ function showPanel(id) {
   setTimeout(() => {
     current.classList.remove('leaving');
     next.classList.add('active');
+    focusPanel(next);
   }, 280);
 }
 
@@ -176,6 +190,7 @@ function renderCalendar() {
     btn.disabled = disabled;
     if (ymd === toYMD(state.today)) btn.classList.add('today');
     if (ymd === state.selectedDate) btn.classList.add('selected');
+    btn.setAttribute('aria-pressed', ymd === state.selectedDate ? 'true' : 'false');
     if (!disabled) btn.addEventListener('click', () => selectDate(ymd));
     btn.dataset.ymd = ymd;
     days.append(btn);
@@ -206,6 +221,7 @@ async function paintAvailability() {
     if (!inRange) return;
     if (a.free === 0) { btn.classList.add('av-none'); btn.disabled = true; }
     else btn.classList.add(a.booked > 2 ? 'av-few' : 'av-many');
+    btn.setAttribute('aria-label', `${fmtLong(date)} – ${t(a.free === 0 ? 'availNone' : a.booked > 2 ? 'availFew' : 'availMany')}`);
   });
 }
 
@@ -223,6 +239,8 @@ async function selectDate(ymd) {
 
   const date = fromYMD(ymd);
   $('#slotsTitle').textContent = date.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
+  $('#slotsTitle').setAttribute('tabindex', '-1');
+  $('#slotsTitle').focus({ preventScroll: true });
   $('#slotsSub').textContent = t('loadingSlots');
 
   const slots = $('#slots');
@@ -258,10 +276,10 @@ function renderSlots(data) {
     small.textContent = s.status === 'free' ? t('until', { t: `${pad(s.hour + 1)}:00` }) : s.status === 'booked' ? t('taken') : t('past');
     const tag = document.createElement('i');
     tag.className = 'tag';
-    b.append(tag, strong, small);
+    b.append(tag, strong, ' ', small);
+    if (s.status !== 'free') b.setAttribute('aria-disabled', 'true');
     const loc = localHM(data.date, s.hour);
     if (loc && s.status === 'free') b.append(Object.assign(document.createElement('small'), { className: 'local', textContent: t('local', { t: loc }) }));
-    b.setAttribute('aria-label', `${timeText(s.hour)} – ${small.textContent}`);
 
     if (s.status === 'free') {
       b.addEventListener('pointermove', (e) => {
@@ -364,27 +382,39 @@ function updateFormState() {
 function shake(el) { el.classList.remove('invalid'); void el.offsetWidth; el.classList.add('invalid'); }
 
 function validate() {
-  const err = (key, el) => { if (el) shake(el); $('#formError').textContent = t(key); return false; };
+  // Barrierefreiheit: fehlerhafte Felder per aria-invalid markieren und das erste davon fokussieren.
+  document.querySelectorAll('#form [aria-invalid]').forEach((el) => el.removeAttribute('aria-invalid'));
+  const focusFirst = (el) => {
+    const target = el && (el.matches('input, select, textarea') ? el : el.querySelector('input:not([type=hidden]), select, textarea'));
+    if (target) target.focus();
+  };
+  const err = (key, el, fields = []) => {
+    if (el) shake(el);
+    fields.forEach((f) => f.setAttribute('aria-invalid', 'true'));
+    $('#formError').textContent = t(key);
+    focusFirst(fields[0] || el);
+    return false;
+  };
   const svc = svcById(checked('service'));
   if (!svc) return err('errService', $('#services'));
   const vin = $('#vin').value.toUpperCase().replace(/[\s-]/g, '');
   $('#vinField').classList.remove('invalid');
-  if (svc.needsVin && !VIN_RE.test(vin)) { $('#vinField').classList.add('invalid'); return err('errVin'); }
+  if (svc.needsVin && !VIN_RE.test(vin)) { $('#vinField').classList.add('invalid'); return err('errVin', null, [$('#vin')]); }
   const loc = checked('location');
   if (!loc) return err('errLocation', $('#locations'));
   if (loc === 'vorort' && state.config.payEnabled && !checked('payMethod')) return err('errPay', $('#payMethods'));
-  if (loc === 'remote' && !$('#reqOk').checked) return err('errReq', $('#requirements'));
+  if (loc === 'remote' && !$('#reqOk').checked) return err('errReq', $('#requirements'), [$('#reqOk')]);
   const name = $('#name'), email = $('#email');
   [name, email].forEach((el) => el.parentElement.classList.remove('invalid'));
-  let ok = true;
-  if (name.value.trim().length < 2) { name.parentElement.classList.add('invalid'); ok = false; }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.value.trim())) { email.parentElement.classList.add('invalid'); ok = false; }
-  if (!ok) return err('errNameMail');
+  const badNM = [];
+  if (name.value.trim().length < 2) { name.parentElement.classList.add('invalid'); badNM.push(name); }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.value.trim())) { email.parentElement.classList.add('invalid'); badNM.push(email); }
+  if (badNM.length) return err('errNameMail', null, badNM);
   const addr = [['street', 3], ['zip', 3], ['city', 2], ['country', 2], ...(!$('#stateField').hidden ? [['state', 2]] : [])];
   addr.forEach(([id]) => $('#' + id).parentElement.classList.remove('invalid'));
   const bad = addr.filter(([id, min]) => $('#' + id).value.trim().length < min);
-  if (bad.length) { bad.forEach(([id]) => $('#' + id).parentElement.classList.add('invalid')); return err('errAddress'); }
-  if (!$('#consent').checked) return err('errConsent');
+  if (bad.length) { bad.forEach(([id]) => $('#' + id).parentElement.classList.add('invalid')); return err('errAddress', null, bad.map(([id]) => $('#' + id))); }
+  if (!$('#consent').checked) return err('errConsent', null, [$('#consent')]);
   return true;
 }
 

@@ -1,6 +1,10 @@
 // Buchungsseite (pl) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.pl = {
+  "prevMonth": "Poprzedni miesiąc",
+  "nextMonth": "Następny miesiąc",
+  "close": "Zamknij",
+  "progress": "Postęp",
   "availMany": "dużo wolnych",
   "availFew": "prawie pełne",
   "availNone": "brak terminów",

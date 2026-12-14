@@ -2,6 +2,7 @@
 // Texte der Buchungsseite (Deutsch/Englisch). {x} wird durch Werte ersetzt.
 window.I18N = {
   de: {
+    prevMonth: 'Vorheriger Monat', nextMonth: 'Nächster Monat', close: 'Schließen', progress: 'Fortschritt',
     availMany: "viele frei",
     availFew: "fast voll",
     availNone: "ausgebucht",
@@ -76,6 +77,7 @@ window.I18N = {
     vinLabel: 'VIN', location: 'Ort',
   },
   en: {
+    prevMonth: 'Previous month', nextMonth: 'Next month', close: 'Close', progress: 'Progress',
     availMany: "plenty free",
     availFew: "filling up",
     availNone: "fully booked",

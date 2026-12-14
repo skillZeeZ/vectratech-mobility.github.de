@@ -1,6 +1,10 @@
 // Buchungsseite (ru) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.ru = {
+  "prevMonth": "Предыдущий месяц",
+  "nextMonth": "Следующий месяц",
+  "close": "Закрыть",
+  "progress": "Ход записи",
   "availMany": "много свободных",
   "availFew": "почти занято",
   "availNone": "мест нет",

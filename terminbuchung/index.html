@@ -50,8 +50,8 @@
         <a class="ghost small" href="https://wa.me/4962197506705" target="_blank" rel="noopener">WhatsApp</a></div>
     </div>
 
-    <ol class="steps" aria-label="Fortschritt">
-      <li class="active" data-step="1"><span>1</span><b data-t="step1">Datum</b></li>
+    <ol class="steps" aria-label="Fortschritt" data-t-aria="progress">
+      <li class="active" data-step="1" aria-current="step"><span>1</span><b data-t="step1">Datum</b></li>
       <li data-step="2"><span>2</span><b data-t="step2">Uhrzeit</b></li>
       <li data-step="3"><span>3</span><b data-t="step3">Details</b></li>
       <li data-step="4"><span>4</span><b data-t="step4">Fertig</b></li>
@@ -68,9 +68,9 @@
         <div class="pick-grid">
           <div class="calendar">
             <div class="cal-head">
-              <button class="icon" id="prevMonth" type="button" aria-label="‹">‹</button>
+              <button class="icon" id="prevMonth" type="button" aria-label="Vorheriger Monat" data-t-aria="prevMonth"><span aria-hidden="true">‹</span></button>
               <h2 id="monthLabel">–</h2>
-              <button class="icon" id="nextMonth" type="button" aria-label="›">›</button>
+              <button class="icon" id="nextMonth" type="button" aria-label="Nächster Monat" data-t-aria="nextMonth"><span aria-hidden="true">›</span></button>
             </div>
             <div class="weekdays" id="weekdays"></div>
             <div class="days" id="days"></div>
@@ -84,7 +84,7 @@
           <div class="slots-wrap">
             <div class="slots-head">
               <h3 id="slotsTitle" data-t="pickDay">Wähle einen Tag</h3>
-              <p id="slotsSub" class="muted" data-t="slotsHint">Freie Zeiten erscheinen hier.</p>
+              <p id="slotsSub" class="muted" data-t="slotsHint" aria-live="polite">Freie Zeiten erscheinen hier.</p>
               <p id="tzHint" class="tz-hint" hidden></p>
             </div>
             <div class="slots" id="slots">
@@ -261,7 +261,7 @@
 
   <!-- Verwalten-Dialog -->
   <dialog id="manage">
-    <form method="dialog" class="dlg-close"><button class="icon" aria-label="×">×</button></form>
+    <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen" data-t-aria="close"><span aria-hidden="true">×</span></button></form>
     <h2 data-t="manage">Buchung verwalten</h2>
     <p class="muted" data-t="enterCode">Gib deinen 8-stelligen Buchungscode ein.</p>
     <div class="field">

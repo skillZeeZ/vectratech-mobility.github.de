@@ -1,6 +1,10 @@
 // Buchungsseite (hr) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.hr = {
+  "prevMonth": "Prethodni mjesec",
+  "nextMonth": "Sljedeći mjesec",
+  "close": "Zatvori",
+  "progress": "Napredak",
   "availMany": "puno slobodnih",
   "availFew": "skoro popunjeno",
   "availNone": "popunjeno",

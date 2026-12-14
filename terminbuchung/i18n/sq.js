@@ -1,6 +1,10 @@
 // Buchungsseite (sq) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.sq = {
+  "prevMonth": "Muaji i mëparshëm",
+  "nextMonth": "Muaji i ardhshëm",
+  "close": "Mbyll",
+  "progress": "Përparimi",
   "availMany": "shumë të lira",
   "availFew": "pothuajse plot",
   "availNone": "plot",
