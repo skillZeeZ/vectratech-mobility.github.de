@@ -316,7 +316,9 @@ h1 { font-size: clamp(2.2rem, 6vw, 4rem); line-height: 1.05; margin: 0 0 14px; l
   background: rgba(233,161,91,.1); border: 1px solid rgba(233,161,91,.45); }
 .maint-box strong { display: block; color: var(--accent-2); margin-bottom: 4px; }
 .maint-box span { display: block; font-size: 14px; color: var(--text); margin-bottom: 10px; }
-.maint-box[hidden], .steps[hidden], .card[hidden] { display: none; }
+.maint-box[hidden] { display: none; }
+/* Wartung: alles außer Kopf (ohne „Buchung verwalten“), Hero und Hinweis ausblenden */
+body.maint .shell > :not(.hero):not(#maintBox), body.maint #manageBtn, body.maint dialog { display: none !important; }
 .mail-icon { font-size: 1.6rem; line-height: 1; }
 .mail-box strong { display: block; color: var(--accent-2); margin-bottom: 4px; }
 .mail-box span { font-size: 14px; color: var(--text); }
