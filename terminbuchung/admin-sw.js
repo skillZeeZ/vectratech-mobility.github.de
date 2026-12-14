@@ -1,6 +1,6 @@
 // Service Worker der Admin-Web-App: hält die App-Oberfläche offline bereit.
 // Daten (API) werden nie zwischengespeichert – die kommen immer frisch vom Server.
-const CACHE = 'vt-admin-v5';
+const CACHE = 'vt-admin-v6';
 const SHELL = ['admin.html', 'admin.js', 'admin.css', 'styles.css', 'config.js', 'admin.webmanifest',
   'app-icons/icon-180.png', 'app-icons/icon-192.png', 'app-icons/icon-512.png'];
 
