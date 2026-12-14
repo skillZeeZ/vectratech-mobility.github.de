@@ -125,6 +125,7 @@ window.LANDING_I18N.sq = {
     "imprint": "Njoftim ligjor (Impressum)",
     "privacy": "Politika e privatësisë",
     "a11y": "Aksesueshmëria",
+    "withdrawal": "E drejta e tërheqjes",
     "skip": "Kalo te përmbajtja",
     "newtab": " (hap WhatsApp në një skedë të re)",
     "disclaimer": "Shërbim i pavarur, pa lidhje me BMW AG. BMW dhe iDrive janë marka tregtare të BMW AG.",

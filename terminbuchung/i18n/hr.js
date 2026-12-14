@@ -1,6 +1,10 @@
 // Buchungsseite (hr) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.hr = {
+  "withdrawalShort": "Pravo na odustanak",
+  "earlyStart": "Izričito tražim da s rezerviranom uslugom započnete prije isteka roka od 14 dana za odustanak, ako termin pada u taj rok. Poznato mi je da gubim pravo na odustanak čim usluga bude u potpunosti izvršena. *",
+  "errEarlyStart": "Potvrdi napomenu o početku usluge prije isteka roka za odustanak.",
+  "withdrawalLink": "Pouka o pravu na odustanak i obrazac za odustanak",
   "prevMonth": "Prethodni mjesec",
   "nextMonth": "Sljedeći mjesec",
   "close": "Zatvori",
@@ -79,8 +83,8 @@ window.I18N.hr = {
   "localFull": "Kod tebe ({tz}): {date}, {time}",
   "consent": "Pročitao/la sam <a href=\"../privacy.html#termin\" target=\"_blank\" rel=\"noopener\">informacije o zaštiti podataka</a> i slažem se da se moji podaci čuvaju radi realizacije termina. *",
   "bindingTitle": "Obavezujuća rezervacija",
-  "bindingPrepay": "Klikom obavezujuće zakazuješ termin i bit ćeš preusmjeren/a na plaćanje (kartica, Apple Pay, Google Pay). Termin je potvrđen tek nakon uspješnog plaćanja; do tada ti termin čuvamo {min} minuta. Termin možeš sam/a premjestiti najkasnije {h} sati prije; otkazivanje nije predviđeno. Novac vraćamo ako instalacija na tvom vozilu tehnički ne radi; nema povrata novca zbog problema s kompatibilnošću pojedinih aplikacija trećih strana.",
-  "bindingOnSite": "Klikom obavezujuće zakazuješ termin. Plaća se karticom na terminu. Termin možeš sam/a premjestiti najkasnije {h} sati prije; otkazivanje nije predviđeno.",
+  "bindingPrepay": "Klikom obavezujuće zakazuješ termin i bit ćeš preusmjeren/a na plaćanje (kartica, Apple Pay, Google Pay). Termin je potvrđen tek nakon uspješnog plaćanja; do tada ti termin čuvamo {min} minuta. Termin možeš sam/a premjestiti najkasnije {h} sati prije; tvoje zakonsko pravo na odustanak ostaje nepromijenjeno. Novac vraćamo ako instalacija na tvom vozilu tehnički ne radi; nema povrata novca zbog problema s kompatibilnošću pojedinih aplikacija trećih strana.",
+  "bindingOnSite": "Klikom obavezujuće zakazuješ termin. Plaća se karticom na terminu. Termin možeš sam/a premjestiti najkasnije {h} sati prije; tvoje zakonsko pravo na odustanak ostaje nepromijenjeno.",
   "submitPay": "Zakaži uz obavezu plaćanja i plati",
   "submitSite": "Zakaži uz obavezu plaćanja",
   "payPendingTitle": "Plaćanje nije završeno",

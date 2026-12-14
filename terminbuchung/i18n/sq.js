@@ -1,6 +1,10 @@
 // Buchungsseite (sq) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.sq = {
+  "withdrawalShort": "E drejta e tërheqjes",
+  "earlyStart": "Kërkoj shprehimisht që të filloni shërbimin e rezervuar para përfundimit të afatit 14-ditor të tërheqjes, nëse takimi bie brenda këtij afati. E di që e humbas të drejtën e tërheqjes sapo shërbimi të jetë kryer plotësisht. *",
+  "errEarlyStart": "Të lutem konfirmo njoftimin për fillimin para përfundimit të afatit të tërheqjes.",
+  "withdrawalLink": "Udhëzimi për të drejtën e tërheqjes dhe formulari model",
   "prevMonth": "Muaji i mëparshëm",
   "nextMonth": "Muaji i ardhshëm",
   "close": "Mbyll",
@@ -79,8 +83,8 @@ window.I18N.sq = {
   "localFull": "Ora jote ({tz}): {date}, {time}",
   "consent": "I kam lexuar <a href=\"../privacy.html#termin\" target=\"_blank\" rel=\"noopener\">njoftimin për privatësinë</a> dhe pajtohem që të dhënat e mia të ruhen për organizimin e takimit. *",
   "bindingTitle": "Rezervim detyrues",
-  "bindingPrepay": "Me klikim, rezervon në mënyrë detyruese dhe ridrejtohesh te pagesa (kartë, Apple Pay, Google Pay). Takimi konfirmohet vetëm pasi pagesa të jetë kryer me sukses; deri atëherë ta mbajmë orarin të rezervuar për {min} minuta. Mund ta zhvendosësh vetë deri {h} orë përpara; anulimi nuk ofrohet. Paratë kthehen nëse instalimi nuk funksionon teknikisht në makinën tënde; nuk ka rimbursim për probleme përputhshmërie të aplikacioneve të veçanta të palëve të treta.",
-  "bindingOnSite": "Me klikim, e rezervon takimin në mënyrë detyruese. Paguan me kartë në takim. Mund ta zhvendosësh vetë deri {h} orë përpara; anulimi nuk ofrohet.",
+  "bindingPrepay": "Me klikim, rezervon në mënyrë detyruese dhe ridrejtohesh te pagesa (kartë, Apple Pay, Google Pay). Takimi konfirmohet vetëm pasi pagesa të jetë kryer me sukses; deri atëherë ta mbajmë orarin të rezervuar për {min} minuta. Mund ta zhvendosësh vetë deri {h} orë përpara; e drejta jote ligjore e tërheqjes mbetet e paprekur. Paratë kthehen nëse instalimi nuk funksionon teknikisht në makinën tënde; nuk ka rimbursim për probleme përputhshmërie të aplikacioneve të veçanta të palëve të treta.",
+  "bindingOnSite": "Me klikim, e rezervon takimin në mënyrë detyruese. Paguan me kartë në takim. Mund ta zhvendosësh vetë deri {h} orë përpara; e drejta jote ligjore e tërheqjes mbetet e paprekur.",
   "submitPay": "Rezervo me detyrim pagese & paguaj",
   "submitSite": "Rezervo me detyrim pagese",
   "payPendingTitle": "Pagesa nuk u përfundua",

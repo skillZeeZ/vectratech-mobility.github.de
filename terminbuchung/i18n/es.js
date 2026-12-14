@@ -1,6 +1,10 @@
 // Buchungsseite (es) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.es = {
+  "withdrawalShort": "Derecho de desistimiento",
+  "earlyStart": "Solicito expresamente que empecéis el servicio reservado antes de que termine el plazo de desistimiento de 14 días, si la cita cae dentro de ese plazo. Sé que pierdo mi derecho de desistimiento una vez que el servicio se haya prestado por completo. *",
+  "errEarlyStart": "Confirma la nota sobre el inicio antes de que termine el plazo de desistimiento.",
+  "withdrawalLink": "Derecho de desistimiento y formulario de desistimiento",
   "prevMonth": "Mes anterior",
   "nextMonth": "Mes siguiente",
   "close": "Cerrar",
@@ -79,8 +83,8 @@ window.I18N.es = {
   "localFull": "Tu hora ({tz}): {date}, {time}",
   "consent": "He leído la <a href=\"../privacy.html#termin\" target=\"_blank\" rel=\"noopener\">información sobre protección de datos</a> y acepto que mis datos se guarden para gestionar la cita. *",
   "bindingTitle": "Reserva vinculante",
-  "bindingPrepay": "Al hacer clic, reservas de forma vinculante y te redirigimos al pago (tarjeta, Apple Pay, Google Pay). La cita solo queda confirmada cuando el pago se ha completado; hasta entonces te guardamos la franja durante {min} minutos. Puedes cambiarla tú mismo hasta {h} horas antes; no se contempla la cancelación. Te devolvemos el dinero si la instalación no funciona técnicamente en tu coche; no hay reembolso por problemas de compatibilidad de apps concretas de terceros.",
-  "bindingOnSite": "Al hacer clic, reservas la cita de forma vinculante. Pagas con tarjeta en la cita. Puedes cambiarla tú mismo hasta {h} horas antes; no se contempla la cancelación.",
+  "bindingPrepay": "Al hacer clic, reservas de forma vinculante y te redirigimos al pago (tarjeta, Apple Pay, Google Pay). La cita solo queda confirmada cuando el pago se ha completado; hasta entonces te guardamos la franja durante {min} minutos. Puedes cambiarla tú mismo hasta {h} horas antes; tu derecho legal de desistimiento no se ve afectado. Te devolvemos el dinero si la instalación no funciona técnicamente en tu coche; no hay reembolso por problemas de compatibilidad de apps concretas de terceros.",
+  "bindingOnSite": "Al hacer clic, reservas la cita de forma vinculante. Pagas con tarjeta en la cita. Puedes cambiarla tú mismo hasta {h} horas antes; tu derecho legal de desistimiento no se ve afectado.",
   "submitPay": "Reservar con obligación de pago y pagar",
   "submitSite": "Reservar con obligación de pago",
   "payPendingTitle": "Pago no completado",

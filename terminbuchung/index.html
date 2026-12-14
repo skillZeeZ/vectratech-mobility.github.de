@@ -198,9 +198,15 @@
             <span class="box" aria-hidden="true"></span>
             <span data-t-html="consent">Ich habe die <a href="../datenschutz.html#termin" target="_blank" rel="noopener">Datenschutzhinweise</a> gelesen und bin einverstanden, dass meine Angaben zur Terminabwicklung gespeichert werden. *</span>
           </label>
+          <label class="consent">
+            <input type="checkbox" id="earlyStart" required>
+            <span class="box" aria-hidden="true"></span>
+            <span data-t="earlyStart">Ich verlange ausdrücklich, dass ihr mit der gebuchten Leistung schon vor Ablauf der 14-tägigen Widerrufsfrist beginnt, falls der Termin in diese Frist fällt. Mir ist bekannt, dass ich mein Widerrufsrecht verliere, sobald ihr die Leistung vollständig erbracht habt. *</span>
+          </label>
           <div class="binding" id="bindingNote">
             <strong><span data-t="bindingTitle">Verbindliche Buchung</span><span id="bindingPrice"></span></strong>
             <span id="bindingText"></span>
+            <a class="binding-link" href="../widerrufsbelehrung.html" target="_blank" rel="noopener" data-t="withdrawalLink">Widerrufsbelehrung und Muster-Widerrufsformular</a>
           </div>
           <p class="error" id="formError" role="alert"></p>
           <button class="primary" type="submit" id="submitBtn">
@@ -262,7 +268,7 @@
 
   <footer class="foot">
     <span>© <span id="year"></span> VectraTech</span>
-    <nav><a href="../" id="footHome" data-t="home">Startseite</a><a href="../impressum.html" data-t="imprint">Impressum</a><a href="../datenschutz.html" id="footPrivacy" data-t="privacy">Datenschutz</a></nav>
+    <nav><a href="../" id="footHome" data-t="home">Startseite</a><a href="../impressum.html" data-t="imprint">Impressum</a><a href="../datenschutz.html" id="footPrivacy" data-t="privacy">Datenschutz</a><a href="../widerrufsbelehrung.html" id="footWithdrawal" data-t="withdrawalShort">Widerrufsbelehrung</a></nav>
   </footer>
 
   <!-- Verwalten-Dialog -->

@@ -2,6 +2,10 @@
 // Texte der Buchungsseite (Deutsch/Englisch). {x} wird durch Werte ersetzt.
 window.I18N = {
   de: {
+    withdrawalShort: 'Widerrufsbelehrung',
+    earlyStart: 'Ich verlange ausdrücklich, dass ihr mit der gebuchten Leistung schon vor Ablauf der 14-tägigen Widerrufsfrist beginnt, falls der Termin in diese Frist fällt. Mir ist bekannt, dass ich mein Widerrufsrecht verliere, sobald ihr die Leistung vollständig erbracht habt. *',
+    errEarlyStart: 'Bitte bestätige den Hinweis zum Beginn vor Ablauf der Widerrufsfrist.',
+    withdrawalLink: 'Widerrufsbelehrung und Muster-Widerrufsformular',
     prevMonth: 'Vorheriger Monat', nextMonth: 'Nächster Monat', close: 'Schließen', progress: 'Fortschritt',
     availMany: "viele frei",
     availFew: "fast voll",
@@ -36,8 +40,8 @@ window.I18N = {
     tzHint: 'Alle Zeiten in deutscher Zeit. Deine Ortszeit ({tz}) steht jeweils darunter.', local: '{t} bei dir', localFull: 'Bei dir ({tz}): {date}, {time}',
     consent: 'Ich habe die <a href="../datenschutz.html#termin" target="_blank" rel="noopener">Datenschutzhinweise</a> gelesen und bin einverstanden, dass meine Angaben zur Terminabwicklung gespeichert werden. *',
     bindingTitle: 'Verbindliche Buchung',
-    bindingPrepay: 'Mit dem Klick buchst du verbindlich und wirst zur Zahlung (Karte, Apple Pay, Google Pay) weitergeleitet. Der Termin ist erst nach erfolgreicher Zahlung bestätigt; bis dahin halten wir den Slot {min} Minuten für dich frei. Du kannst ihn bis {h} Stunden vorher selbst verschieben; eine Stornierung ist nicht vorgesehen. Geld zurück, falls die Installation an deinem Fahrzeug technisch nicht funktioniert; keine Erstattung bei Kompatibilitätsproblemen einzelner Apps von Drittanbietern.',
-    bindingOnSite: 'Mit dem Klick buchst du den Termin verbindlich. Bezahlt wird beim Termin mit Karte. Du kannst ihn bis {h} Stunden vorher selbst verschieben; eine Stornierung ist nicht vorgesehen.',
+    bindingPrepay: 'Mit dem Klick buchst du verbindlich und wirst zur Zahlung (Karte, Apple Pay, Google Pay) weitergeleitet. Der Termin ist erst nach erfolgreicher Zahlung bestätigt; bis dahin halten wir den Slot {min} Minuten für dich frei. Du kannst ihn bis {h} Stunden vorher selbst verschieben; dein gesetzliches Widerrufsrecht bleibt davon unberührt. Geld zurück, falls die Installation an deinem Fahrzeug technisch nicht funktioniert; keine Erstattung bei Kompatibilitätsproblemen einzelner Apps von Drittanbietern.',
+    bindingOnSite: 'Mit dem Klick buchst du den Termin verbindlich. Bezahlt wird beim Termin mit Karte. Du kannst ihn bis {h} Stunden vorher selbst verschieben; dein gesetzliches Widerrufsrecht bleibt davon unberührt.',
     submitPay: 'Zahlungspflichtig buchen & bezahlen', submitSite: 'Zahlungspflichtig buchen',
     payPendingTitle: 'Zahlung nicht abgeschlossen', payNow: 'Zahlung erneut versuchen', payRecheck: 'Ich habe bezahlt – Status prüfen',
     payPendingText: 'Die Zahlung ist noch nicht bei uns eingegangen – sie wurde abgebrochen, ist nicht durchgegangen oder wird noch verarbeitet. Dein Termin am {date}, {time} Uhr ist noch bis {until} Uhr für dich reserviert, aber nicht bestätigt. Falls du nicht bezahlt hast, versuche es erneut (gern mit einer anderen Karte oder Apple Pay / Google Pay). Falls doch, tippe auf „Ich habe bezahlt“. Ohne Zahlung wird der Slot um {until} Uhr wieder freigegeben.',
@@ -79,6 +83,10 @@ window.I18N = {
     vinLabel: 'VIN', location: 'Ort',
   },
   en: {
+    withdrawalShort: 'Right of withdrawal',
+    earlyStart: 'I expressly request that you start the booked service before the 14-day withdrawal period ends if the appointment falls within it. I understand that I lose my right of withdrawal once you have fully performed the service. *',
+    errEarlyStart: 'Please confirm the note about starting before the withdrawal period ends.',
+    withdrawalLink: 'Right of withdrawal and model withdrawal form',
     prevMonth: 'Previous month', nextMonth: 'Next month', close: 'Close', progress: 'Progress',
     availMany: "plenty free",
     availFew: "filling up",
@@ -114,8 +122,8 @@ window.I18N = {
     tzHint: 'All times are German time. Your local time ({tz}) is shown below each slot.', local: '{t} your time', localFull: 'Your time ({tz}): {date}, {time}',
     consent: 'I have read the <a href="../privacy.html#termin" target="_blank" rel="noopener">privacy notice</a> and agree that my details are stored to handle the appointment. *',
     bindingTitle: 'Binding booking',
-    bindingPrepay: 'By clicking, you book bindingly and are redirected to payment (card, Apple Pay, Google Pay). The appointment is only confirmed once payment has succeeded; until then we hold the slot for you for {min} minutes. You can reschedule it yourself up to {h} hours in advance; cancellation is not offered. Money back if the installation does not work on your car; no refund for compatibility issues of individual third-party apps.',
-    bindingOnSite: 'By clicking, you book the appointment bindingly. You pay by card at the appointment. You can reschedule it yourself up to {h} hours in advance; cancellation is not offered.',
+    bindingPrepay: 'By clicking, you book bindingly and are redirected to payment (card, Apple Pay, Google Pay). The appointment is only confirmed once payment has succeeded; until then we hold the slot for you for {min} minutes. You can reschedule it yourself up to {h} hours in advance; your statutory right of withdrawal is not affected. Money back if the installation does not work on your car; no refund for compatibility issues of individual third-party apps.',
+    bindingOnSite: 'By clicking, you book the appointment bindingly. You pay by card at the appointment. You can reschedule it yourself up to {h} hours in advance; your statutory right of withdrawal is not affected.',
     submitPay: 'Book with obligation to pay & pay', submitSite: 'Book with obligation to pay',
     payPendingTitle: 'Payment not completed', payNow: 'Try payment again', payRecheck: 'I have paid – check status',
     payPendingText: 'The payment has not reached us yet – it was cancelled, did not go through or is still being processed. Your appointment on {date} at {time} (German time) is still reserved for you until {until} but not confirmed. If you have not paid, please try again (another card or Apple Pay / Google Pay works too). If you have, tap “I have paid”. Without payment the slot will be released at {until}.',
