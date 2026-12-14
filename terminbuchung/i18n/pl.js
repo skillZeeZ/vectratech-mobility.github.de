@@ -128,7 +128,7 @@ window.I18N.pl = {
   "doneMailText": "Właśnie wysłaliśmy Ci potwierdzenie ze wszystkimi ważnymi informacjami o terminie. Nic nie ma? Sprawdź też folder spam.",
   "doneMailRemote": " Znajdziesz tam również link do pobrania AnyDesk – zainstaluj go przed terminem.",
   "maintTitle": "Rezerwacja chwilowo w konserwacji",
-  "maintText": "Właśnie wprowadzamy zmiany. Spróbuj ponownie za chwilę – albo napisz do nas na WhatsAppie. Istniejące rezerwacje nadal sprawdzisz w „Zarządzaj rezerwacją”.",
+  "maintText": "Właśnie wprowadzamy zmiany. Spróbuj ponownie za chwilę – albo napisz do nas na WhatsAppie.",
   "doneHint": "Z tym kodem możesz przełożyć termin w „Zarządzaj rezerwacją” najpóźniej {h} godz. wcześniej.",
   "movedText": "Twój termin został przełożony na {date}, {time} (czasu niemieckiego). Usługa: {service}.",
   "codeFormat": "Kod składa się z 8 znaków (0–9, A–F).",
