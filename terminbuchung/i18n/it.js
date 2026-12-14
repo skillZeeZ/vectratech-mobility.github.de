@@ -123,6 +123,8 @@ window.I18N.it = {
   "doneMailTitle": "Controlla subito la tua casella e-mail!",
   "doneMailText": "Ti abbiamo appena inviato una conferma con tutte le informazioni importanti sul tuo appuntamento. Non la trovi? Controlla anche la cartella spam.",
   "doneMailRemote": " Contiene anche il link per scaricare AnyDesk: installalo prima dell'appuntamento.",
+  "maintTitle": "Prenotazioni momentaneamente in manutenzione",
+  "maintText": "Stiamo apportando alcune modifiche. Riprova tra poco, oppure scrivici nel frattempo su WhatsApp. Puoi comunque vedere le prenotazioni esistenti da «Gestisci prenotazione».",
   "doneHint": "Con questo codice puoi spostare l'appuntamento da «Gestisci prenotazione» fino a {h} ore prima.",
   "movedText": "Il tuo appuntamento è stato spostato al {date}, {time} (ora tedesca). Servizio: {service}.",
   "codeFormat": "Il codice è composto da 8 caratteri (0–9, A–F).",

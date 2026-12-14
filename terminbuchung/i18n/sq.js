@@ -123,6 +123,8 @@ window.I18N.sq = {
   "doneMailTitle": "Të lutem, kontrollo tani email-in tënd!",
   "doneMailText": "Sapo të dërguam një konfirmim me të gjitha informacionet e rëndësishme për takimin. Nuk e gjen? Shiko edhe te dosja spam.",
   "doneMailRemote": " Aty gjen edhe linkun për të shkarkuar AnyDesk – instaloje para takimit.",
+  "maintTitle": "Rezervimi është përkohësisht në mirëmbajtje",
+  "maintText": "Po bëjmë disa ndryshime. Provo sërish së shpejti – ose na shkruaj ndërkohë në WhatsApp. Rezervimet ekzistuese mund t’i shohësh te „Menaxho rezervimin“.",
   "doneHint": "Me këtë kod mund ta zhvendosësh takimin te „Menaxho rezervimin“ deri {h} orë përpara.",
   "movedText": "Takimi yt u zhvendos më {date}, në orën {time} (ora e Gjermanisë). Shërbimi: {service}.",
   "codeFormat": "Kodi ka 8 karaktere (0–9, A–F).",
