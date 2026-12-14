@@ -1,6 +1,6 @@
 {
-  "name": "VectraTech Termine",
-  "short_name": "Termine",
+  "name": "VectraTech Admin",
+  "short_name": "VectraTech Admin",
   "description": "Terminplanung und Kundennachrichten für VectraTech Mobility",
   "id": "/terminbuchung/admin.html",
   "start_url": "./admin.html",
