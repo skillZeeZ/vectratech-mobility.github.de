@@ -364,6 +364,22 @@ function renderServices() {
 function prepayChosen() {
   return state.config?.payEnabled && (checked('location') === 'remote' || (checked('location') === 'vorort' && checked('payMethod') === 'online'));
 }
+// Welcher Zahlungsdienst kassiert? (gleiche Regel wie im Worker: EU → Stripe, USA/Kanada/Australien → SumUp)
+function payProviderFor(country, price) {
+  const r = state.config?.payRouting;
+  if (!r) return '';
+  const cheaper = !r.nonEu.includes(String(country || 'DE').toUpperCase()) && price >= r.stripeMin;
+  if (r.stripe && (cheaper || !r.sumup)) return 'stripe';
+  return r.sumup ? 'sumup' : '';
+}
+const BRAND = { stripe: 'stripe', sumup: 'SumUp' };
+function setBrand(el, provider) {
+  el.hidden = !BRAND[provider];
+  el.className = 'pay-brand' + (provider ? ' pay-brand--' + provider : '');
+  el.textContent = BRAND[provider] || '';
+  el.setAttribute('role', 'img');
+  el.setAttribute('aria-label', provider ? t('payWith', { p: provider === 'stripe' ? 'Stripe' : 'SumUp' }) : '');
+}
 function updateFormState() {
   const svc = svcById(checked('service'));
   $('#vinField').hidden = !svc?.needsVin;
@@ -375,6 +391,7 @@ function updateFormState() {
   $('#bindingText').textContent = t(prepay ? 'bindingPrepay' : 'bindingOnSite',
     { min: state.config.paymentHoldMinutes || 30, h: state.config.rescheduleCutoffHours });
   $('#submitLabel').textContent = t(prepay ? 'submitPay' : 'submitSite');
+  setBrand($('#submitBrand'), prepay && loc ? payProviderFor($('#country').value, svc?.price || 0) : '');
 }
 
 function shake(el) { el.classList.remove('invalid'); void el.offsetWidth; el.classList.add('invalid'); }
@@ -402,10 +419,10 @@ function validate() {
   if (!loc) return err('errLocation', $('#locations'));
   if (loc === 'vorort' && state.config.payEnabled && !checked('payMethod')) return err('errPay', $('#payMethods'));
   if (loc === 'remote' && !$('#reqOk').checked) return err('errReq', $('#requirements'), [$('#reqOk')]);
-  const name = $('#name'), email = $('#email');
-  [name, email].forEach((el) => el.parentElement.classList.remove('invalid'));
+  const first = $('#firstName'), last = $('#lastName'), email = $('#email');
+  [first, last, email].forEach((el) => el.parentElement.classList.remove('invalid'));
   const badNM = [];
-  if (name.value.trim().length < 2) { name.parentElement.classList.add('invalid'); badNM.push(name); }
+  for (const el of [first, last]) if (!/\p{L}/u.test(el.value)) { el.parentElement.classList.add('invalid'); badNM.push(el); }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.value.trim())) { email.parentElement.classList.add('invalid'); badNM.push(email); }
   if (badNM.length) return err('errNameMail', null, badNM);
   const addr = [['street', 3], ['zip', 3], ['city', 2], ['country', 2], ...(!$('#stateField').hidden ? [['state', 2]] : [])];
@@ -432,7 +449,9 @@ async function submit(e) {
     location: loc,
     payMethod: loc === 'vorort' ? checked('payMethod') || 'vorort' : 'online',
     requirements: loc === 'remote' ? $('#reqOk').checked : undefined,
-    name: $('#name').value,
+    firstName: $('#firstName').value.trim(),
+    lastName: $('#lastName').value.trim(),
+    name: `${$('#firstName').value.trim()} ${$('#lastName').value.trim()}`.trim(),
     email: $('#email').value,
     phone: $('#phone').value,
     street: $('#street').value,
@@ -448,7 +467,7 @@ async function submit(e) {
   const { ok, status, data } = await api('/api/bookings', { method: 'POST', body: JSON.stringify(payload) });
 
   if (ok && data.pending && data.payUrl) { // Erst bezahlen, dann ist der Termin bestätigt
-    btn.querySelector('.label').textContent = t('payRedirect');
+    $('#submitLabel').textContent = t('payRedirect'); $('#submitBrand').hidden = true;
     try { sessionStorage.setItem('vt-pending', data.code); } catch { /* egal */ }
     location.href = data.payUrl;
     return;
@@ -495,6 +514,7 @@ function showPending(b) {
   $('#payPendingText').textContent = t('payPendingText', { date: fmtLong(fromYMD(b.date)), time: `${pad(b.hour)}:00`, price: `${svc?.price ?? b.price} €`, until });
   $('#payPendingLink').href = b.payUrl || '#';
   $('#payPendingLink').hidden = !b.payUrl;
+  setBrand($('#payPendingBrand'), b.payUrl ? b.payProvider : '');
   setStep(3);
   showPanel('panel-pay');
 }
@@ -541,7 +561,11 @@ async function lookup() {
 
   if (data.payUrl && (data.pending || data.payMethod !== 'vorort')) {
     const pay = Object.assign(document.createElement('a'), { className: 'primary pay-btn', href: data.payUrl });
-    pay.append(Object.assign(document.createElement('span'), { className: 'label', textContent: t('payOnlineNow') }));
+    const lbl = Object.assign(document.createElement('span'), { className: 'label' });
+    const brand = document.createElement('span');
+    lbl.append(t('payOnlineNow'), brand);
+    setBrand(brand, data.payProvider);
+    pay.append(lbl);
     out.append(pay);
   }
   if (data.pending) return;
@@ -665,7 +689,7 @@ async function init() {
   $('#nextMonth').addEventListener('click', () => changeMonth(1));
   $('#form').addEventListener('submit', submit);
   $('#form').addEventListener('change', updateFormState);
-  $('#country').addEventListener('change', updateStateField);
+  $('#country').addEventListener('change', () => { updateStateField(); updateFormState(); });
   $('#vin').addEventListener('input', () => { $('#vin').value = $('#vin').value.toUpperCase(); });
   $('#backBtn').addEventListener('click', goBack);
   $('#againBtn').addEventListener('click', restart);
