@@ -456,6 +456,13 @@ dialog p { margin: 0 0 18px; }
 .requirements.invalid { border-color: var(--bad); animation: shake .45s; }
 @media (max-width: 520px) { .top { gap: 10px; } .top-actions .ghost { padding: 8px 12px; font-size: 13px; } }
 .field-row { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; }
+.field-row.half { grid-template-columns: 1fr 1fr; }
+@media (max-width: 360px) { .field-row.half { grid-template-columns: 1fr; } }
+/* Zahlungsdienst im Bezahlknopf */
+.pay-brand { display: inline-block; margin-left: .55em; padding: 1px 8px 2px; border-radius: 6px; background: #fff; font-weight: 800; font-size: .92em; line-height: 1.35; vertical-align: baseline; letter-spacing: -.02em; }
+.pay-brand[hidden] { display: none; }
+.pay-brand--stripe { color: #635bff; font-family: "Helvetica Neue", Arial, sans-serif; }
+.pay-brand--sumup { color: #000; font-family: "Helvetica Neue", Arial, sans-serif; letter-spacing: -.01em; }
 .group-label { font-size: 13px; color: var(--muted); margin: 6px 0 10px; }
 .slot small.local { display: block; font-size: 11px; color: var(--accent-2); opacity: .9; }
 .tz-hint { font-size: 12px; color: var(--accent-2); margin-top: 6px; }

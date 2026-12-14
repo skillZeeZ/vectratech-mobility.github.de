@@ -148,9 +148,15 @@
             </label>
           </div>
 
-          <div class="field">
-            <input id="name" name="name" required minlength="2" maxlength="80" autocomplete="name" placeholder=" ">
-            <label for="name" data-t="name">Name *</label>
+          <div class="field-row half">
+            <div class="field">
+              <input id="firstName" name="firstName" required maxlength="40" autocomplete="given-name" placeholder=" ">
+              <label for="firstName" data-t="firstName">Vorname *</label>
+            </div>
+            <div class="field">
+              <input id="lastName" name="lastName" required maxlength="40" autocomplete="family-name" placeholder=" ">
+              <label for="lastName" data-t="lastName">Nachname *</label>
+            </div>
           </div>
           <div class="field">
             <input id="email" name="email" type="email" required maxlength="120" autocomplete="email" placeholder=" ">
@@ -198,7 +204,7 @@
           </div>
           <p class="error" id="formError" role="alert"></p>
           <button class="primary" type="submit" id="submitBtn">
-            <span class="label" id="submitLabel">Zahlungspflichtig buchen</span>
+            <span class="label"><span id="submitLabel">Zahlungspflichtig buchen</span><span class="pay-brand" id="submitBrand" hidden></span></span>
             <span class="spinner" aria-hidden="true"></span>
           </button>
         </form>
@@ -209,7 +215,7 @@
         <div class="success">
           <h2 data-t="payPendingTitle">Zahlung ausstehend</h2>
           <p id="payPendingText" class="muted"></p>
-          <a class="primary pay-btn" id="payPendingLink" href="#"><span class="label" data-t="payNow">Jetzt bezahlen</span></a>
+          <a class="primary pay-btn" id="payPendingLink" href="#"><span class="label"><span data-t="payNow">Jetzt bezahlen</span><span class="pay-brand" id="payPendingBrand" hidden></span></span></a>
           <button class="ghost" type="button" id="payRecheck" data-t="payRecheck">Ich habe bezahlt – Status prüfen</button>
         </div>
       </div>
