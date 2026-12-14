@@ -44,6 +44,12 @@
       <p class="sub" data-t="sub">Wähle einen Tag, schnapp dir einen freien 60-Minuten-Slot und fertig.</p>
     </section>
 
+    <div class="maint-box" id="maintBox" role="status" hidden>
+      <span class="mail-icon" aria-hidden="true">🛠️</span>
+      <div><strong data-t="maintTitle">Terminbuchung kurz in Wartung</strong><span data-t="maintText"></span>
+        <a class="ghost small" href="https://wa.me/4962197506705" target="_blank" rel="noopener">WhatsApp</a></div>
+    </div>
+
     <ol class="steps" aria-label="Fortschritt" data-t-aria="progress">
       <li class="active" data-step="1" aria-current="step"><span>1</span><b data-t="step1">Datum</b></li>
       <li data-step="2"><span>2</span><b data-t="step2">Uhrzeit</b></li>
@@ -231,6 +237,10 @@
           <h2 id="doneTitle">Termin bestätigt!</h2>
           <p class="done-vip" id="doneVip" hidden></p>
           <p id="doneText" class="muted"></p>
+          <div class="mail-box" id="doneMailBox" role="status" hidden>
+            <span class="mail-icon" aria-hidden="true">📧</span>
+            <div><strong id="doneMailTitle"></strong><span id="doneMailText"></span></div>
+          </div>
           <div class="code-box">
             <span class="muted" data-t="yourCode">Dein Buchungscode</span>
             <strong id="doneCode">–</strong>

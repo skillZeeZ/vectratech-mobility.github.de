@@ -123,6 +123,12 @@ function setStep(n) {
   document.dispatchEvent(new CustomEvent('vt:step', { detail: { n } }));
 }
 
+// Wartung: Kalender/Formular ausblenden; Verwalten (Verschieben, Zahlungsstatus) zeigt die Karte wieder
+function setMaintenance(on) {
+  $('#maintBox').hidden = !on;
+  $('.steps').hidden = on;
+  $('#card').hidden = on;
+}
 // Barrierefreiheit: nach einem Panel-Wechsel den Fokus auf die Überschrift bzw. Zusammenfassung setzen,
 // damit Tastatur- und Screenreader-Nutzer nicht am Seitenanfang landen.
 function focusPanel(panel) {
@@ -134,6 +140,7 @@ function focusPanel(panel) {
 }
 
 function showPanel(id) {
+  if (id !== 'panel-pick' && $('#card').hidden) { $('#card').hidden = false; $('.steps').hidden = false; }
   const current = document.querySelector('.panel.active');
   const next = document.getElementById(id);
   if (current === next) return;
@@ -463,8 +470,14 @@ function success(b, { moved = false } = {}) {
   } else {
     $('#doneText').textContent = t('doneText', { name: b.name, date: fmtLong(date), time: timeText(b.hour), service: svc ? svcLabel(svc) : b.serviceLabel, price: `${b.price} €` })
       + (localFull(b.date, b.hour) ? ` ${localFull(b.date, b.hour)}.` : '')
-      + (b.paid ? t('donePaid') : b.payMethod === 'vorort' ? t('doneSite') : '')
-      + (state.config.mailEnabled !== false ? t('doneMail') : '');
+      + (b.paid ? t('donePaid') : b.payMethod === 'vorort' ? t('doneSite') : '');
+  }
+  // Deutlicher Hinweis, ins Postfach zu schauen (Remote: dort steht auch der AnyDesk-Download)
+  const mailOn = state.config.mailEnabled !== false;
+  $('#doneMailBox').hidden = !mailOn;
+  if (mailOn) {
+    $('#doneMailTitle').textContent = t('doneMailTitle');
+    $('#doneMailText').textContent = t('doneMailText') + (b.location === 'vorort' ? '' : t('doneMailRemote'));
   }
   $('#doneHint').textContent = t('doneHint', { h: state.config.rescheduleCutoffHours });
   $('#doneCode').textContent = b.code;
@@ -635,6 +648,7 @@ async function init() {
   const { ok, data } = await api('/api/config');
   if (!ok) { toast(t('errOffline'), true); return; }
   state.config = data;
+  if (data.maintenance) setMaintenance(true);
   const pre = qs.get('leistung');
   if (pre && data.services.some((s) => s.id === pre)) state.preService = pre;
   state.today = fromYMD(data.today);
