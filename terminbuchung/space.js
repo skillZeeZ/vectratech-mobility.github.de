@@ -85,7 +85,7 @@
   });
 
   // ───────── Persönliche Begrüßung + VIP-Ticket ─────────
-  const nameIn = $('#name'), greet = $('#vipGreet');
+  const nameIn = $('#firstName'), greet = $('#vipGreet');
   function updateTicket() {
     const box = $('#summary');
     if (!box || !box.firstChild) return;

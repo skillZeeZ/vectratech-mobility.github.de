@@ -377,6 +377,7 @@ function setBrand(el, provider) {
   el.hidden = !BRAND[provider];
   el.className = 'pay-brand' + (provider ? ' pay-brand--' + provider : '');
   el.textContent = BRAND[provider] || '';
+  el.setAttribute('role', 'img');
   el.setAttribute('aria-label', provider ? t('payWith', { p: provider === 'stripe' ? 'Stripe' : 'SumUp' }) : '');
 }
 function updateFormState() {
@@ -466,7 +467,7 @@ async function submit(e) {
   const { ok, status, data } = await api('/api/bookings', { method: 'POST', body: JSON.stringify(payload) });
 
   if (ok && data.pending && data.payUrl) { // Erst bezahlen, dann ist der Termin bestätigt
-    btn.querySelector('.label').textContent = t('payRedirect');
+    $('#submitLabel').textContent = t('payRedirect'); $('#submitBrand').hidden = true;
     try { sessionStorage.setItem('vt-pending', data.code); } catch { /* egal */ }
     location.href = data.payUrl;
     return;
