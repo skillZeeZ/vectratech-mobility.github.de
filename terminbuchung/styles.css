@@ -307,6 +307,14 @@ h1 { font-size: clamp(2.2rem, 6vw, 4rem); line-height: 1.05; margin: 0 0 14px; l
 }
 .code-box strong { font-family: ui-monospace, Consolas, monospace; font-size: 1.4rem; letter-spacing: .18em; color: var(--accent-2); }
 .small-text { font-size: 13px; }
+.mail-box {
+  display: flex; gap: 12px; align-items: flex-start; text-align: left; margin: 18px 0 4px; padding: 14px 16px; border-radius: 16px;
+  background: rgba(233,161,91,.1); border: 1px solid rgba(233,161,91,.45); animation: rise .7s .65s var(--ease) both;
+}
+.mail-box[hidden] { display: none; }
+.mail-icon { font-size: 1.6rem; line-height: 1; }
+.mail-box strong { display: block; color: var(--accent-2); margin-bottom: 4px; }
+.mail-box span { font-size: 14px; color: var(--text); }
 
 /* ───────── Dialog ───────── */
 dialog {
