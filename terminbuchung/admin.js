@@ -118,7 +118,7 @@ function renderStats() {
   const week = new Date(fromYMD(today)); week.setDate(week.getDate() + 7);
   const weekYmd = toYMD(week);
   const now = new Date();
-  const next = real.find((b) => { const d = fromYMD(b.date); d.setHours(b.hour + 1); return d > now; });
+  const next = real.find((b) => { const d = fromYMD(b.date); d.setHours(b.hour + 1); return d > now && b.status !== 'erledigt' && b.status !== 'nicht_erschienen'; });
   countUp($('#stToday'), real.filter((b) => b.date === today).length);
   // Bereits bearbeitete Termine (abgeschlossen / nicht erschienen) zählen bei den nächsten 7 Tagen nicht mehr mit
   const done = (b) => b.status === 'erledigt' || b.status === 'nicht_erschienen';
@@ -223,7 +223,7 @@ function renderRow(b, i) {
     sel.dataset.s = b.status;
     sel.addEventListener('change', async () => {
       const r = await api(`/api/admin/bookings/${b.code}`, { method: 'PATCH', body: JSON.stringify({ status: sel.value }) });
-      if (r.ok) { b.status = sel.value; sel.dataset.s = sel.value; row.classList.toggle('completed', sel.value === 'erledigt'); toast('Status aktualisiert ✓'); if (state.scope === 'upcoming') renderStats(); }
+      if (r.ok) { b.status = sel.value; sel.dataset.s = sel.value; row.classList.toggle('completed', sel.value === 'erledigt'); toast('Status aktualisiert ✓'); if (state.scope === 'upcoming') renderStats(); liveSetStatus(b.code, sel.value); }
       else { sel.value = b.status; toast(r.data.error || 'Fehler', true); }
     });
     statusWrap.append(sel);
@@ -333,6 +333,7 @@ async function saveDone() {
   toast(r.data.mailed ? 'Abgeschlossen ✓ – Bestätigung gesendet' : $('#doneNotify').checked ? 'Abgeschlossen, aber Mail fehlgeschlagen' : 'Auftrag abgeschlossen ✓', !r.data.mailed && $('#doneNotify').checked);
   if (state.scope === 'upcoming') renderStats();
   render();
+  liveSetStatus(doneBooking.code, doneBooking.status);
 }
 $('#doneSave').addEventListener('click', saveDone);
 
@@ -756,7 +757,8 @@ function renderLive() {
   const box = $('#live');
   if (!box || $('#dashView').hidden) return;
   const now = berlinNow();
-  const real = liveUpcoming.filter((b) => b.status !== 'blockiert' && b.status !== 'reserviert' && b.date === now.ymd);
+  // Nur offene Termine – abgeschlossene / nicht erschienene verschwinden sofort, dann rückt der nächste nach
+  const real = liveUpcoming.filter((b) => b.status === 'offen' && b.date === now.ymd);
   const cur = real.find((b) => b.hour === now.h);
   const next = !cur && real.filter((b) => b.hour > now.h).sort((a, c) => a.hour - c.hour)[0];
   const minsTo = next ? (next.hour - now.h) * 60 - now.min : Infinity;
@@ -797,6 +799,13 @@ function renderLive() {
   if (!cur) { const v = el('button', { className: 'ghost small', type: 'button', textContent: '⇄ Verschieben' }); v.addEventListener('click', () => openMove(b)); acts.append(v); }
   body.append(acts);
   box.replaceChildren(head, body);
+}
+// Statuswechsel sofort in die Live-Anzeige übernehmen (nicht erst beim nächsten 15-s-Takt)
+function liveSetStatus(code, status) {
+  const lb = liveUpcoming.find((x) => x.code === code);
+  if (lb) lb.status = status;
+  liveKey = '';
+  renderLive();
 }
 const liveRefresh = async () => { try { await liveFetch(); } catch { /* offline */ } liveKey = ''; renderLive(); };
 // nach jedem Laden der Liste (anstehend) mitziehen
