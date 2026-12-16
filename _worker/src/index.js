@@ -1,0 +1,1450 @@
+// VectraTech Terminbuchung – Cloudflare Worker + D1 (Backend für die GitHub-Pages-Seite)
+// Port von ../server.js. Unterschiede: Zeitzone per Intl (Worker laufen in UTC), Admin-Login per
+// signiertem Bearer-Token (Cookies gehen zwischen github.io und workers.dev nicht), Rate-Limits in D1.
+import { LANGS, LOCALES, LANG_NAMES_DE, normLang, m } from './mail-i18n.js';
+const mailText = m; // in handle() gibt es eine lokale Variable m
+// Mails per Resend (SMTP-Fallback), Zahlung per SumUp Hosted Checkout (im Voraus; vor Ort mit Karte).
+import { WorkerMailer } from 'worker-mailer';
+
+const CONFIG = {
+  businessName: 'VectraTech',
+  // Öffnungszeiten pro Wochentag (0 = Sonntag … 6 = Samstag): [ersteStunde, Ende)
+  openingHours: { 0: [10, 22], 1: [9, 22], 2: [9, 22], 3: [9, 22], 4: [9, 22], 5: [9, 22], 6: [10, 22] },
+  bookingHorizonDays: 60,
+  minLeadMinutes: 3 * 60, // frühester buchbarer Termin: 3 Stunden ab jetzt
+  timezone: 'Europe/Berlin',
+  // Buchbare Leistungen (id -> Text + Preis in €). Die ids werden gespeichert, also nicht nachträglich umbenennen.
+  services: {
+    mgu_standard: { label: 'Installation MGU-Store inkl. CarPlay Standard View', price: 89 },
+    mgu_fullscreen: { label: 'Installation MGU-Store inkl. CarPlay Fullscreen View (nur iDrive 7)', price: 119, needsVin: true },
+    fullscreen_only: { label: 'Freischaltung CarPlay Fullscreen View (nur iDrive 7)', price: 45, needsVin: true,
+      note: 'Voraussetzung: MGU-Store ist bereits installiert', noteEn: 'Requires MGU-Store to be installed already' },
+  },
+  rescheduleCutoffHours: 24, // Kunden können bis so viele Stunden vor dem Termin selbst verschieben
+  // Mit aktivierter Online-Zahlung wird ein Slot erst nach erfolgter Zahlung gebucht. Bis dahin ist er
+  // so lange reserviert; danach wird die Reservierung verworfen (SumUp-Checkout läuft zur selben Zeit ab).
+  paymentHoldMinutes: 30,
+};
+const SERVICE_EN = {
+  mgu_standard: 'MGU-Store installation incl. CarPlay Standard View',
+  mgu_fullscreen: 'MGU-Store installation incl. CarPlay Fullscreen View (iDrive 7 only)',
+  fullscreen_only: 'CarPlay Fullscreen View unlock (iDrive 7 only)',
+};
+const serviceLabel = (id, lang) => (!CONFIG.services[id] ? '' : lang ? m(normLang(lang), `svc_${id}`) : CONFIG.services[id].label);
+const servicePrice = (id) => CONFIG.services[id]?.price || 0;
+const euro = (n) => `${n} €`;
+const SESSION_MS = 12 * 3_600_000;
+const STATUSES = ['reserviert', 'offen', 'erledigt', 'nicht_erschienen', 'blockiert'];
+const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/; // 17 Zeichen, ohne I, O, Q
+// Lieferbare Länder für die Rechnungsadresse: EU + USA, Kanada, Australien, Bosnien und Herzegowina (ISO-Codes)
+const COUNTRIES = ['DE', 'AT', 'BE', 'BG', 'CY', 'CZ', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'HU', 'IE', 'IT', 'LT', 'LU', 'LV',
+  'MT', 'NL', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK', 'US', 'CA', 'AU', 'BA'];
+const STATE_REQUIRED = ['US', 'CA', 'AU'];
+const ZIP_RE = { DE: /^\d{5}$/, AT: /^\d{4}$/, US: /^\d{5}(-\d{4})?$/, AU: /^\d{4}$/, CA: /^[A-Z]\d[A-Z] ?\d[A-Z]\d$/i };
+const countryName = (code) => { try { return new Intl.DisplayNames(['de'], { type: 'region' }).of(code) || code; } catch { return code; } };
+// Kurze API-Meldungen: Deutsch für 'de', sonst Englisch. Mailtexte kommen aus mail-i18n.js.
+const tr = (lang, de, en) => (!lang || lang === 'de' ? de : en);
+
+// ───────────────────────── Zeit (immer deutsche Zeit) ─────────────────────────
+const pad = (n) => String(n).padStart(2, '0');
+const berlinFmt = new Intl.DateTimeFormat('en-CA', {
+  timeZone: CONFIG.timezone, year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+});
+function berlinParts(ms) {
+  const o = {};
+  for (const p of berlinFmt.formatToParts(new Date(ms))) o[p.type] = p.value;
+  return { y: +o.year, m: +o.month, d: +o.day, h: +o.hour, min: +o.minute, s: +o.second };
+}
+const todayYMD = () => { const p = berlinParts(Date.now()); return `${p.y}-${pad(p.m)}-${pad(p.d)}`; };
+
+// Epoch-ms für eine deutsche Uhrzeit (berücksichtigt Sommer-/Winterzeit)
+function berlinEpoch(ymd, hour) {
+  const [y, m, d] = ymd.split('-').map(Number);
+  let t = Date.UTC(y, m - 1, d, hour);
+  for (let i = 0; i < 2; i++) {
+    const p = berlinParts(t);
+    const offset = Date.UTC(p.y, p.m - 1, p.d, p.h, p.min, p.s) - t;
+    t = Date.UTC(y, m - 1, d, hour) - offset;
+  }
+  return t;
+}
+
+function parseYMD(str) {
+  if (typeof str !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(str)) return null;
+  const [y, m, d] = str.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d));
+  if (t.getUTCFullYear() !== y || t.getUTCMonth() !== m - 1 || t.getUTCDate() !== d) return null;
+  return t; // Mitternacht UTC dieses Kalendertags – nur für Kalender-Arithmetik
+}
+const ymdOf = (t) => `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`;
+const addDays = (ymd, n) => { const t = parseYMD(ymd); t.setUTCDate(t.getUTCDate() + n); return ymdOf(t); };
+const fmtDE = (ymd) => { const [y, m, d] = ymd.split('-'); return `${d}.${m}.${y}`; };
+
+function dayInfo(dateStr, { ignoreHorizon = false } = {}) {
+  const date = parseYMD(dateStr);
+  if (!date) return { error: 'Ungültiges Datum.' };
+  const today = todayYMD();
+  if (dateStr < today) return { error: 'Datum liegt in der Vergangenheit.' };
+  if (!ignoreHorizon && dateStr > addDays(today, CONFIG.bookingHorizonDays))
+    return { error: 'Datum liegt außerhalb des Buchungszeitraums.' };
+  return { hours: CONFIG.openingHours[date.getUTCDay()] };
+}
+
+async function slotsFor(env, dateStr, opts) {
+  const info = dayInfo(dateStr, opts);
+  if (info.error) return info;
+  if (!info.hours) return { date: dateStr, closed: true, slots: [] };
+  await purgeExpiredHolds(env, opts?.ctx);
+  const { results } = await env.DB.prepare('SELECT hour FROM bookings WHERE date = ?').bind(dateStr).all();
+  const taken = new Set(results.map((r) => r.hour));
+  const cutoff = Date.now() + CONFIG.minLeadMinutes * 60_000;
+  const slots = [];
+  for (let h = info.hours[0]; h < info.hours[1]; h++) {
+    const status = taken.has(h) ? 'booked' : berlinEpoch(dateStr, h) < cutoff ? 'past' : 'free';
+    slots.push({ hour: h, label: `${pad(h)}:00 – ${pad(h + 1)}:00`, status });
+  }
+  return { date: dateStr, closed: false, slots };
+}
+
+// ───────────────────────── Krypto (Web Crypto) ─────────────────────────
+const enc = new TextEncoder();
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+const randomCode = () => hex(crypto.getRandomValues(new Uint8Array(4))).toUpperCase();
+async function hmacHex(key, msg) {
+  const k = await crypto.subtle.importKey('raw', enc.encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return hex(await crypto.subtle.sign('HMAC', k, enc.encode(msg)));
+}
+async function safeEqual(a, b) {
+  const [ha, hb] = await Promise.all([String(a), String(b)].map((s) => crypto.subtle.digest('SHA-256', enc.encode(s))));
+  const x = new Uint8Array(ha), y = new Uint8Array(hb);
+  let diff = 0;
+  for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
+  return diff === 0;
+}
+// Admin-Token: "<ablauf>.<hmac>" – zustandslos, wird mit Passwortwechsel automatisch ungültig
+async function makeToken(env, remember = false) {
+  const exp = Date.now() + (remember ? 30 * 24 * 3_600_000 : SESSION_MS); // „Angemeldet bleiben“: 30 Tage
+  return `${exp}.${await hmacHex(env.ADMIN_PASSWORD, `admin-session:${exp}`)}`;
+}
+async function isAdmin(req, env) {
+  const m = (req.headers.get('Authorization') || '').match(/^Bearer (\d+)\.([a-f0-9]{64})$/);
+  if (!m || Number(m[1]) < Date.now()) return false;
+  return safeEqual(m[2], await hmacHex(env.ADMIN_PASSWORD, `admin-session:${m[1]}`));
+}
+const feedToken = async (env) => (await hmacHex(env.ADMIN_PASSWORD, 'vectratech-calendar-feed')).slice(0, 32);
+
+// ───────────────────────── Rate-Limiting (D1) ─────────────────────────
+async function limited(env, key, max, windowMs) {
+  const now = Date.now();
+  const [, count] = await env.DB.batch([
+    env.DB.prepare('DELETE FROM hits WHERE ts < ?').bind(now - 3_600_000),
+    env.DB.prepare('SELECT COUNT(*) AS n FROM hits WHERE key = ? AND ts >= ?').bind(key, now - windowMs),
+    env.DB.prepare('INSERT INTO hits (key, ts) VALUES (?, ?)').bind(key, now),
+  ]);
+  return count.results[0].n + 1 > max;
+}
+
+// ───────────────────────── ICS ─────────────────────────
+const icsEscape = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1');
+const icsStamp = (ymd, h) => `${ymd.replace(/-/g, '')}T${pad(h)}0000`;
+const VTIMEZONE = [
+  'BEGIN:VTIMEZONE', 'TZID:Europe/Berlin',
+  'BEGIN:DAYLIGHT', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0200', 'TZNAME:CEST',
+  'DTSTART:19700329T020000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'END:DAYLIGHT',
+  'BEGIN:STANDARD', 'TZOFFSETFROM:+0200', 'TZOFFSETTO:+0100', 'TZNAME:CET',
+  'DTSTART:19701025T030000', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'END:STANDARD',
+  'END:VTIMEZONE',
+];
+function buildIcs(rows, { forOwner }) {
+  const now = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//VectraTech//Terminbuchung//DE', 'CALSCALE:GREGORIAN',
+    `X-WR-CALNAME:${CONFIG.businessName} Termine`, ...VTIMEZONE];
+  for (const b of rows) {
+    const summary = forOwner ? (b.status === 'blockiert' ? 'Blockiert' : `Termin: ${b.name}`) : `Termin bei ${CONFIG.businessName}`;
+    const desc = forOwner
+      ? [b.service && `Leistung: ${serviceLabel(b.service)}`, `Code: ${b.code}`, b.email && `E-Mail: ${b.email}`, b.phone && `Telefon: ${b.phone}`, addressText(b) && `Adresse: ${addressText(b)}`, b.note && `Anmerkung: ${b.note}`]
+          .filter(Boolean).join('\n')
+      : [b.service && serviceLabel(b.service), `Buchungscode: ${b.code}`].filter(Boolean).join('\n');
+    lines.push('BEGIN:VEVENT', `UID:${b.code}@vectratech-termine`, `DTSTAMP:${now}`,
+      `DTSTART;TZID=Europe/Berlin:${icsStamp(b.date, b.hour)}`, `DTEND;TZID=Europe/Berlin:${icsStamp(b.date, b.hour + 1)}`,
+      `SUMMARY:${icsEscape(summary)}`, `DESCRIPTION:${icsEscape(desc)}`, 'END:VEVENT');
+  }
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n');
+}
+
+// ───────────────────────── E-Mail ─────────────────────────
+// Weg 1 (aktiv): Resend-HTTP-API – Secret RESEND_API_KEY, Absender MAIL_FROM (Domain bei Resend verifiziert).
+// Weg 2: SMTP (worker-mailer) – nur mit SMTP_ENABLED = "1". IONOS-SMTP ist aus Cloudflare Workers derzeit
+//        nicht erreichbar ("proxy request failed"), deshalb standardmäßig aus.
+const useResend = (env) => Boolean(env.RESEND_API_KEY && env.MAIL_FROM);
+const useSmtp = (env) => env.SMTP_ENABLED === '1' && Boolean(env.SMTP_USER && env.SMTP_PASS);
+// MAIL_LOG=1 (nur lokal): Mails nicht senden, sondern ins Log schreiben
+const mailEnabled = (env) => env.MAIL_LOG === '1' || useResend(env) || useSmtp(env);
+const ownerEmail = (env) => env.OWNER_EMAIL || env.SMTP_USER;
+
+// ── Mailverlauf ──
+// Antwortadresse pro Buchung (z. B. 36b06cbe@antwort.vectratech.de), sobald REPLY_DOMAIN gesetzt ist
+const replyAddress = (env, code) => (env.REPLY_DOMAIN && code ? code.toLowerCase() + '@' + env.REPLY_DOMAIN : '');
+async function logMessage(env, r) {
+  try {
+    await env.DB.prepare('INSERT INTO messages (booking_code, direction, from_addr, to_addr, subject, body, created_at, read_at, resend_id, attachments) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(r.code || null, r.direction, r.from || null, r.to || null, r.subject || null, r.body || null, r.at || new Date().toISOString(), r.readAt || null, r.resendId || null, r.attachments?.length ? JSON.stringify(r.attachments) : null).run();
+  } catch (e) { console.error('Verlauf speichern fehlgeschlagen:', e?.message || e); }
+}
+const logOut = (env, m) => (m.code ? logMessage(env, { code: m.code, direction: 'out', from: env.MAIL_FROM, to: m.to, subject: m.subject, body: m.text }) : null);
+
+async function sendMails(env, mails) {
+  const list = mails.filter((m) => m && m.to);
+  if (!mailEnabled(env) || !list.length) return;
+  if (env.MAIL_LOG === '1') { for (const m of list) { console.log('MAIL ' + JSON.stringify(m)); await logOut(env, m); } return; }
+  if (useResend(env)) {
+    for (const m of list) {
+      try {
+        const r = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ from: `${CONFIG.businessName} <${env.MAIL_FROM}>`, to: [m.to], subject: m.subject, text: m.text,
+            ...(m.replyTo ? { reply_to: m.replyTo } : {}) }),
+        });
+        if (!r.ok) console.error('Mailversand fehlgeschlagen:', r.status, await r.text());
+        else await logOut(env, m);
+      } catch (e) {
+        console.error('Mailversand fehlgeschlagen:', e?.message || e);
+      }
+    }
+    return;
+  }
+  let mailer;
+  try {
+    mailer = await WorkerMailer.connect({
+      host: env.SMTP_HOST || 'smtp.ionos.de',
+      port: Number(env.SMTP_PORT) || 465,
+      secure: (Number(env.SMTP_PORT) || 465) === 465,
+      credentials: { username: env.SMTP_USER, password: env.SMTP_PASS },
+      authType: ['plain', 'login'],
+      responseTimeoutMs: 15_000,
+    });
+    for (const m of list) {
+      await mailer.send({
+        from: { name: CONFIG.businessName, email: env.SMTP_USER },
+        to: { email: m.to },
+        ...(m.replyTo ? { reply: { email: m.replyTo } } : {}),
+        subject: m.subject,
+        text: m.text,
+      });
+    }
+  } catch (e) {
+    console.error('Mailversand fehlgeschlagen:', e?.message || e);
+  } finally {
+    try { await mailer?.close(); } catch { /* egal */ }
+  }
+}
+
+const whenText = (b, lang) => `${fmtDE(b.date)}, ${pad(b.hour)}:00–${pad(b.hour + 1)}:00 ${m(normLang(lang), 'timeSuffix')}`;
+// Ortszeit des Kunden (falls andere Zeitzone als Deutschland), z. B. "Mo., 21.12., 04:00–05:00 (America/New_York)"
+const validTz = (tz) => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } };
+function localTimeText(b, L) {
+  if (!b.tz || b.tz === CONFIG.timezone || !validTz(b.tz)) return '';
+  const start = berlinEpoch(b.date, b.hour);
+  const fmt = (ms, withDate) => new Intl.DateTimeFormat(LOCALES[L] || 'de-DE', { timeZone: b.tz,
+    ...(withDate ? { weekday: 'short', day: '2-digit', month: '2-digit' } : {}), hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms));
+  const same = (z) => new Intl.DateTimeFormat('en', { timeZone: z, day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(start));
+  if (same(b.tz) === same(CONFIG.timezone)) return ''; // gleiche Uhrzeit wie in Deutschland
+  return `${fmt(start, true)}–${fmt(start + 3_600_000, false)} (${b.tz})`;
+}
+const langParam = (b) => (b.lang && b.lang !== 'de' && LANGS.includes(b.lang) ? `&lang=${b.lang}` : '');
+const manageUrl = (env, b) => (env.PUBLIC_URL ? `${env.PUBLIC_URL}?code=${b.code}${langParam(b)}` : '');
+const bindingText = (lang) => m(lang, 'binding', { h: CONFIG.rescheduleCutoffHours });
+const requirementsText = (lang) => m(lang, 'requirements');
+
+// Wartung (wrangler.toml MAINTENANCE = "1"): keine neuen Buchungen, Verwalten/Verschieben/Bezahlen offener Reservierungen geht weiter
+const maintenanceOn = (env) => env.MAINTENANCE === "1";
+// Direkter Windows-Download, steht in jeder Bestätigung für Remote-Termine
+const ANYDESK_URL = 'https://anydesk.com/de/downloads/thank-you?dv=win_exe';
+function customerDetails(env, b, origin, L = normLang(b.lang)) {
+  const paid = b.payment_status === 'bezahlt';
+  const lines = [
+    `${m(L, 'lblAppointment')}: ${whenText(b, L)}`,
+    ...(localTimeText(b, L) ? [`${m(L, 'lblLocalTime')}: ${localTimeText(b, L)}`] : []),
+    `${m(L, 'lblService')}: ${serviceLabel(b.service, L)}${CONFIG.services[b.service]?.note ? ` (${m(L, 'noteMguStore')})` : ''}`,
+    `${m(L, 'lblLocation')}: ${locationText(b, L)}`,
+    ...(b.location === 'vorort' ? meetingLines(L) : []),
+    ...(b.vin ? [`${m(L, 'lblVin')}: ${b.vin}`] : []),
+    `${m(L, 'lblPrice')}: ${euro(servicePrice(b.service))}${paid ? m(L, 'paidSuffix') : b.payment_status === 'angezahlt' ? m(L, 'depositPaidSuffix', { paid: euro(amountDue(b)), rest: euro(restDue(b)) }) : isDeposit(b) ? m(L, 'depositDueSuffix', { paid: euro(amountDue(b)), rest: euro(restDue(b)) }) : b.pay_method === 'vorort' ? m(L, 'payOnSiteSuffix') : ''}`,
+    ...(isDeposit(b) ? [m(L, 'depositNote')] : []),
+    `${m(L, 'lblCode')}: ${b.code}`,
+    '',
+  ];
+  if (!isSettled(b) && payEnabled(env) && b.pay_method !== 'vorort') lines.push(`${m(L, 'lblPayOnline')}: ${origin}/api/bookings/${b.code}/pay`, '');
+  if (manageUrl(env, b)) lines.push(`${m(L, 'lblReschedule')}: ${manageUrl(env, b)}`, '');
+  lines.push(`${m(L, 'lblCalendar')}: ${origin}/api/bookings/${b.code}.ics`, '', ...(b.location === 'vorort' ? [] : [requirementsText(L), '', `${m(L, 'lblAnyDesk')}: ${ANYDESK_URL}`, '']), bindingText(L));
+  return lines.join('\n');
+}
+function ownerDetails(b) {
+  return [`Termin: ${whenText(b)}`, `Leistung: ${serviceLabel(b.service)} (${euro(servicePrice(b.service))})`,
+    `Ort: ${locationText(b)}`, `Bezahlt: ${b.payment_status === 'bezahlt' ? `ja (${providerName(b.checkout_id)})` : b.payment_status === 'angezahlt' ? `Anzahlung ${euro(amountDue(b))} (${providerName(b.checkout_id)}), Rest ${euro(restDue(b))} mit Karte vor Ort` : isDeposit(b) ? `nein – Anzahlung ${euro(amountDue(b))} offen` : b.pay_method === 'vorort' ? 'nein – zahlt vor Ort mit Karte' : 'nein'}`, ...(b.vin ? [`VIN: ${b.vin}`] : []), `Name: ${b.name}`,
+    `E-Mail: ${b.email}`, `Telefon: ${b.phone || '–'}`, `Adresse: ${addressText(b) || '–'}`, ...(localTimeText(b) ? [`Ortszeit Kunde: ${localTimeText(b)}`] : []), `Anmerkung: ${b.note || '–'}`, `Sprache: ${LANG_NAMES_DE[b.lang] || 'Deutsch'}`,
+    `Code: ${b.code}`].join('\n');
+}
+const addressText = (b) => [b.street, [b.zip, b.city, b.state].filter(Boolean).join(' '), b.country].filter(Boolean).join(', ');
+const locationText = (b, L) => (b.location === 'vorort' ? m(normLang(L), 'locOnSite') : b.location === 'remote' ? m(normLang(L), 'locRemote') : '–');
+const greet = (b, L) => m(L, 'hello', { name: b.name });
+const bye = (L) => `${m(L, 'bye')}\n${CONFIG.businessName}`;
+// Kundenmails kommen zweisprachig: zuerst in der bei der Buchung gewählten Sprache, darunter auf Deutsch
+// (bei deutschen Buchungen darunter auf Englisch)
+function bilingual(b, subject, body) {
+  const a = normLang(b.lang), z = a === 'de' ? 'en' : 'de';
+  return { subject: `${subject(a)} / ${subject(z)} – ${CONFIG.businessName}`, text: `${body(a)}\n\n\n──────────  ${m(z, 'version')}  ──────────\n\n${body(z)}` };
+}
+// Einzelne Mail mit Rückmeldung, ob sie rausging (für Nachrichten aus dem Admin-Bereich)
+async function sendOne(env, m) {
+  if (env.MAIL_LOG === '1') { console.log('MAIL ' + JSON.stringify(m)); await logOut(env, m); return { ok: true }; }
+  if (!useResend(env)) { await sendMails(env, [m]); return { ok: mailEnabled(env) }; }
+  try {
+    const r = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: `${CONFIG.businessName} <${env.MAIL_FROM}>`, to: [m.to], subject: m.subject, text: m.text,
+        ...(m.replyTo ? { reply_to: m.replyTo } : {}), ...(m.attachments?.length ? { attachments: m.attachments } : {}) }),
+    });
+    if (!r.ok) { console.error('Mailversand fehlgeschlagen:', r.status, await r.text()); return { ok: false }; }
+    await logOut(env, m);
+    return { ok: true };
+  } catch (e) { console.error('Mailversand fehlgeschlagen:', e?.message || e); return { ok: false }; }
+}
+const customerMail = (env, b, m) => ({ to: b.email, replyTo: replyAddress(env, b.code) || env.MAIL_FROM || ownerEmail(env), code: b.code, ...m });
+
+// ── Web-Push an die Admin-App (RFC 8291 aes128gcm + VAPID, nur Web Crypto) ──
+const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = (s) => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((String(s).length + 3) % 4)), (c) => c.charCodeAt(0));
+const cat = (...parts) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; };
+async function hkdf(salt, ikm, info, len) {
+  const key = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, key, len * 8));
+}
+async function encryptPush(sub, payload) {
+  const uaPub = unb64u(sub.p256dh), authSecret = unb64u(sub.auth);
+  const ua = await crypto.subtle.importKey('raw', uaPub, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const eph = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const asPub = new Uint8Array(await crypto.subtle.exportKey('raw', eph.publicKey));
+  const secret = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: ua }, eph.privateKey, 256));
+  const te = new TextEncoder();
+  const ikm = await hkdf(authSecret, secret, cat(te.encode('WebPush: info\0'), uaPub, asPub), 32);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const cek = await hkdf(salt, ikm, te.encode('Content-Encoding: aes128gcm\0'), 16);
+  const nonce = await hkdf(salt, ikm, te.encode('Content-Encoding: nonce\0'), 12);
+  const key = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, key, cat(te.encode(payload), new Uint8Array([2]))));
+  const header = new Uint8Array(21); header.set(salt, 0); new DataView(header.buffer).setUint32(16, 4096); header[20] = 65;
+  return cat(header, asPub, ct);
+}
+async function vapidAuth(env, endpoint) {
+  const jwk = JSON.parse(env.VAPID_PRIVATE_JWK);
+  const key = await crypto.subtle.importKey('jwk', { ...jwk, ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const te = new TextEncoder();
+  const head = b64u(te.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
+  const body = b64u(te.encode(JSON.stringify({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'mailto:' + (env.MAIL_FROM || 'terminbuchung@vectratech.de') })));
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, te.encode(head + '.' + body));
+  return 'vapid t=' + head + '.' + body + '.' + b64u(sig) + ', k=' + env.VAPID_PUBLIC_KEY;
+}
+const pushEnabled = (env) => Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_JWK);
+// Benachrichtigung an alle angemeldeten Admin-Geräte; abgelaufene Anmeldungen werden entfernt
+async function pushOwner(env, msg) {
+  if (!pushEnabled(env)) return;
+  let subs;
+  try { subs = (await env.DB.prepare('SELECT endpoint, p256dh, auth FROM push_subs').all()).results; } catch { return; }
+  const payload = JSON.stringify({ title: msg.title, body: String(msg.body || '').slice(0, 300), url: msg.url || 'admin.html', tag: msg.tag || undefined });
+  // Ergebnis je Gerät speichern (Fehlersuche: SELECT label, last_status, last_error, last_at FROM push_subs)
+  const record = (endpoint, status, error) => env.DB.prepare('UPDATE push_subs SET last_status = ?, last_error = ?, last_at = ? WHERE endpoint = ?')
+    .bind(status, error ? String(error).slice(0, 300) : null, new Date().toISOString(), endpoint).run().catch(() => {});
+  await Promise.all(subs.map(async (s) => {
+    try {
+      const r = await fetch(s.endpoint, { method: 'POST', body: await encryptPush(s, payload), headers: {
+        Authorization: await vapidAuth(env, s.endpoint), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: 'high' } });
+      if (r.status === 404 || r.status === 410) await env.DB.prepare('DELETE FROM push_subs WHERE endpoint = ?').bind(s.endpoint).run();
+      else if (!r.ok) {
+        const err = (await r.text()).slice(0, 200);
+        console.error('Push fehlgeschlagen:', r.status, err);
+        await record(s.endpoint, r.status, err || 'HTTP ' + r.status);
+      } else await record(s.endpoint, r.status, null);
+    } catch (e) {
+      console.error('Push fehlgeschlagen:', e?.message || e);
+      await record(s.endpoint, 0, e?.message || e);
+    }
+  }));
+}
+const pushWhen = (b) => (b ? whenText(b) + ' · ' + serviceLabel(b.service) : '');
+
+function notifyBooked(env, b, origin) {
+  return sendMails(env, [
+    customerMail(env, b, bilingual(b, (L) => m(L, 'subjBooked'),
+      (L) => `${greet(b, L)}\n\n${m(L, 'introBooked')}\n\n${customerDetails(env, b, origin, L)}\n\n${bye(L)}`)),
+    { to: ownerEmail(env), replyTo: b.email, subject: `Neue Buchung: ${whenText(b)} – ${serviceLabel(b.service)}`,
+      text: `Neue Online-Buchung\n\n${ownerDetails(b)}` },
+  ]).finally(() => pushOwner(env, { title: '📅 Neue Buchung: ' + b.name, body: pushWhen(b), tag: 'b-' + b.code }));
+}
+function notifyRescheduled(env, oldB, b, origin) {
+  return sendMails(env, [
+    customerMail(env, b, bilingual(b, (L) => m(L, 'subjRescheduled'),
+      (L) => `${greet(b, L)}\n\n${m(L, 'introRescheduled', { old: whenText(oldB, L) })}\n\n${customerDetails(env, b, origin, L)}\n\n${bye(L)}`)),
+    { to: ownerEmail(env), replyTo: b.email, subject: `Verschoben: ${whenText(oldB)} → ${whenText(b)}`,
+      text: `Kunde hat den Termin verschoben.\n\nVorher: ${whenText(oldB)}\n\n${ownerDetails(b)}` },
+  ]).finally(() => pushOwner(env, { title: '⇄ Verschoben: ' + b.name, body: whenText(oldB) + ' → ' + whenText(b), tag: 'b-' + b.code }));
+}
+// Auftrag abgeschlossen: Bestätigung der vereinbarten und erbrachten Leistung an den Kunden
+function notifyCompleted(env, b) {
+  const paid = b.payment_status === 'bezahlt';
+  const details = (L) => [
+    `${m(L, 'lblAppointment')}: ${whenText(b, L)}`,
+    `${m(L, 'lblService')}: ${serviceLabel(b.service, L)}`,
+    `${m(L, 'lblLocation')}: ${locationText(b, L)}`,
+    ...(b.vin ? [`${m(L, 'lblVin')}: ${b.vin}`] : []),
+    `${m(L, 'lblPrice')}: ${euro(servicePrice(b.service))}${paid ? m(L, 'paidSuffix') : ` – ${m(L, 'unpaidSuffix')}`}`,
+    `${m(L, 'lblCode')}: ${b.code}`,
+  ].join('\n');
+  return sendOne(env, customerMail(env, b, bilingual(b, (L) => m(L, 'subjDone'),
+    (L) => `${greet(b, L)}\n\n${m(L, 'introDone')}\n\n${details(L)}\n\n${m(L, 'outroDone')}\n\n${bye(L)}`)));
+}
+// Vom Admin verschoben: nur der Kunde bekommt eine Mail
+function notifyMovedByAdmin(env, oldB, b, origin, reason = '') {
+  // Die Begründung steht im Abschnitt in der Sprache der Buchung (sie ist ja nur in einer Sprache geschrieben)
+  const why = (L) => (reason && L === normLang(b.lang) ? `${m(L, 'lblMessage')}:\n${reason}\n\n` : '');
+  return sendOne(env, customerMail(env, b, bilingual(b, (L) => m(L, 'subjRescheduled'),
+    (L) => `${greet(b, L)}\n\n${why(L)}${m(L, 'introRescheduled', { old: whenText(oldB, L) })}\n\n${customerDetails(env, b, origin, L)}\n\n${bye(L)}`)));
+}
+// ── LiveCockpit-Freischaltung (gleiche Rechnung wie tools/gate/gate.js im livecockpit-Repo) ──
+const LC_REPO = 'skillZeeZ/livecockpit';
+const lcEligible = (b) => Boolean(b && b.vin && CONFIG.services[b.service]?.needsVin && VIN_RE.test(b.vin));
+async function lcCode(vin) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('livecockpit-vin-v1:' + String(vin).trim().toUpperCase()));
+  return hex(d).slice(0, 12).toUpperCase();
+}
+const lcFormat = (c) => c.slice(0, 4) + '-' + c.slice(4, 8) + '-' + c.slice(8, 12);
+async function lcCatalogUrl(env, code) {
+  const pep = String(env.CATALOG_PEPPER || '').trim();
+  if (!/^[0-9a-f]{64}$/i.test(pep)) return null;
+  const key = await crypto.subtle.importKey('raw', Uint8Array.from(pep.match(/../g).map((h) => parseInt(h, 16))), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode('livecockpit-catalog-v1:' + code)));
+  const ALPHA = 'abcdefghijkmnpqrstuvwxyz23456789';
+  let bits = 0, acc = 0, out = '';
+  for (const byte of mac.subarray(0, 8)) {
+    acc = (acc << 8) | byte; bits += 8;
+    while (bits >= 5 && out.length < 12) { bits -= 5; out += ALPHA[(acc >> bits) & 31]; }
+    acc &= (1 << bits) - 1;
+  }
+  const [owner, repo] = LC_REPO.split('/');
+  return 'https://' + owner.toLowerCase() + '.github.io/' + repo + '/c/' + out + '.json';
+}
+async function lcInfo(env, b) {
+  if (!lcEligible(b)) return {};
+  const code = await lcCode(b.vin);
+  return { lcCode: lcFormat(code), lcUrl: await lcCatalogUrl(env, code), lcApproved: b.lc_approved_at || null, lcReady: Boolean(env.GH_GATE_TOKEN) };
+}
+function lcDispatch(env, code, label) {
+  return fetch((env.GH_API_BASE || 'https://api.github.com') + '/repos/' + LC_REPO + '/actions/workflows/vehicle-gate.yml/dispatches', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + env.GH_GATE_TOKEN, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'vectratech-termine', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ref: 'main', inputs: { action: 'freigeben', code: lcFormat(code), label: String(label).slice(0, 40) } }),
+  });
+}
+// Fahrzeug freigeben: startet den GitHub-Ablauf "Fahrzeug freigeben / sperren" (Bezeichnung ohne Namen/VIN, die Liste ist öffentlich)
+async function lcApprove(env, b, reason) {
+  if (!lcEligible(b) || b.lc_approved_at) return { ok: Boolean(b?.lc_approved_at), skipped: true };
+  if (!env.GH_GATE_TOKEN) return { ok: false, error: 'GitHub-Token (GH_GATE_TOKEN) ist nicht eingerichtet.' };
+  const code = await lcCode(b.vin);
+  const r = await lcDispatch(env, code, 'Buchung ' + b.code);
+  const fresh = (await byCode(env, b.code)) || b;
+  if (!r.ok) {
+    const msg = 'GitHub ' + r.status + ': ' + (await r.text()).slice(0, 160);
+    console.error('LiveCockpit-Freischaltung fehlgeschlagen:', msg);
+    const note = await addAdminLog(env, fresh, '⚠ LiveCockpit-Freischaltung FEHLGESCHLAGEN (' + r.status + ')');
+    return { ok: false, error: msg, note };
+  }
+  const at = new Date().toISOString();
+  await env.DB.prepare('UPDATE bookings SET lc_approved_at = ? WHERE code = ?').bind(at, b.code).run();
+  const note = await addAdminLog(env, fresh, '🔓 LiveCockpit freigeschaltet (' + lcFormat(code) + ', ' + reason + ') – Link aktiv in ca. 2–3 Min.');
+  return { ok: true, at, note };
+}
+
+async function addAdminLog(env, b, text) {
+  const stamp = new Date().toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const note = [b.admin_note, `${stamp} ${text}`].filter(Boolean).join('\n').slice(-1000);
+  await env.DB.prepare('UPDATE bookings SET admin_note = ? WHERE code = ?').bind(note, b.code).run();
+  return note;
+}
+// Svix-Signatur von Resend-Webhooks prüfen (HMAC-SHA256 über "id.timestamp.body", Secret = Base64 nach "whsec_")
+async function verifySvix(secret, headers, raw) {
+  const id = headers.get('svix-id'), ts = headers.get('svix-timestamp'), sig = headers.get('svix-signature');
+  if (!id || !ts || !sig || !secret) return false;
+  if (Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false;
+  const keyBytes = Uint8Array.from(atob(secret.replace(/^whsec_/, '')), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey('raw', keyBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(id + '.' + ts + '.' + raw)));
+  const expected = btoa(String.fromCharCode(...mac));
+  for (const part of sig.split(' ')) {
+    const [v, s] = part.split(',');
+    if (v === 'v1' && s && (await safeEqual(s, expected))) return true;
+  }
+  return false;
+}
+const htmlToText = (h) => String(h || '').replace(/<(br|\/p|\/div|\/li|\/tr)\b[^>]*>/gi, '\n').replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi, '')
+  .replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\n{3,}/g, '\n\n');
+// Zitierten Verlauf ("Am … schrieb", "On … wrote", "> …") abschneiden, damit im Chat nur die neue Antwort steht
+function stripQuoted(t) {
+  const lines = String(t || '').replace(/\r\n/g, '\n').split('\n');
+  const cut = lines.findIndex((l) => /^\s*(>|On .{4,200}wrote:?\s*$|Am .{4,200}schrieb.{0,80}:?\s*$|-{2,}\s*(Original|Ursprüngliche)|_{6,}|(Von|From|De|Od|Від|От|Nga):\s.+@)/i.test(l));
+  const out = (cut > 0 ? lines.slice(0, cut) : lines).join('\n').trim();
+  return out || String(t || '').trim();
+}
+const addrOf = (a) => { const m = String(a || '').match(/<([^>]+)>/); return (m ? m[1] : String(a || '')).trim().toLowerCase(); };
+
+async function receivedAttachments(env, emailId) {
+  const r = await fetch((env.RESEND_API_BASE || 'https://api.resend.com') + '/emails/receiving/' + encodeURIComponent(emailId) + '/attachments?limit=100',
+    { headers: { Authorization: 'Bearer ' + (env.RESEND_RECEIVE_KEY || env.RESEND_API_KEY) } });
+  if (!r.ok) throw new Error('Anhänge: ' + r.status + ' ' + (await r.text()).slice(0, 160));
+  return (await r.json()).data || [];
+}
+
+async function handleInbound(env, d) {
+  if (!d?.email_id) return;
+  const dup = await env.DB.prepare('SELECT 1 FROM messages WHERE resend_id = ?').bind(d.email_id).first();
+  if (dup) return;
+  const r = await fetch((env.RESEND_API_BASE || 'https://api.resend.com') + '/emails/receiving/' + encodeURIComponent(d.email_id), { headers: { Authorization: 'Bearer ' + (env.RESEND_RECEIVE_KEY || env.RESEND_API_KEY) } }); // eigener Schlüssel mit Lesezugriff
+  if (!r.ok) throw new Error('Empfangene Mail nicht abrufbar: ' + r.status + ' ' + (await r.text()).slice(0, 200));
+  const e = await r.json();
+  const text = stripQuoted(e.text || htmlToText(e.html)).slice(0, 8000);
+  const recipients = [...(d.to || []), ...(d.received_for || []), ...(e.to || [])].map(addrOf);
+  let b = null;
+  for (const a of recipients) {
+    const mm = a.match(/^([a-f0-9]{8})@/);
+    if (mm) { b = await byCode(env, mm[1].toUpperCase()); if (b) break; }
+  }
+  const from = addrOf(e.from || d.from);
+  const atts = (e.attachments || d.attachments || []).slice(0, 20).map((a) => ({ id: a.id, filename: a.filename || 'Anhang', content_type: a.content_type || 'application/octet-stream', size: a.size || null }));
+  await logMessage(env, { code: b?.code || null, direction: 'in', from, to: recipients[0], subject: e.subject || d.subject, body: text, at: e.created_at || d.created_at, resendId: d.email_id, attachments: atts });
+  let fwd = [];
+  if (atts.length) {
+    try { fwd = (await receivedAttachments(env, d.email_id)).filter((a) => a.download_url && (a.size || 0) < 15e6).map((a) => ({ filename: a.filename || 'Anhang', path: a.download_url })); }
+    catch (err) { console.error('Anhänge nicht abrufbar:', err?.message || err); }
+  }
+  // Kopie an dich, damit keine Antwort untergeht
+  await pushOwner(env, { title: '💬 ' + (b?.name || from), body: (text || (atts.length ? '📎 ' + atts.map((a) => a.filename).join(', ') : e.subject || d.subject || '')).slice(0, 200), tag: 'm-' + (b?.code || from) });
+  if (ownerEmail(env)) {
+    await sendOne(env, { to: ownerEmail(env), replyTo: from, attachments: fwd, subject: '💬 Antwort von ' + (b?.name || from) + ': ' + (e.subject || d.subject || ''),
+      text: text + '\n\n— — —\n' + (b ? 'Buchung ' + b.code + ' · ' + whenText(b) + ' · ' + serviceLabel(b.service) + '\n' : 'Keiner Buchung zugeordnet (Absender ' + from + ')\n')
+        + 'Antworten am besten im Admin-Bereich (✉), dann bleibt der Verlauf vollständig:\n' + (env.PUBLIC_URL || '') + 'admin.html' });
+  }
+}
+
+function notifyCancelled(env, b) {
+  if (b.status === 'blockiert' || b.status === 'reserviert') return Promise.resolve();
+  return sendMails(env, [customerMail(env, b, bilingual(b, (L) => m(L, 'subjCancelled'),
+    (L) => `${greet(b, L)}\n\n${m(L, 'introCancelled', { when: whenText(b, L) })}\n\n${CONFIG.businessName}`))]);
+}
+// Erinnerung 1 h vorher – nur in der Sprache der Buchung, mit Vorbereitung (Remote: AnyDesk/ENET, vor Ort: pünktlich kommen)
+const WHATSAPP_URL = 'https://wa.me/4962197506705';
+// Vor Ort: mobiler Dienst ohne feste Betriebsstätte – Treffpunkt ist exakt der im Google-Pin markierte Parkplatz
+const MEETING_URL = 'https://maps.app.goo.gl/MENd5qs3oVnoUtJdA';
+const meetingLines = (L) => [`${m(L, 'lblMeetingPoint')}: ${m(L, 'meetingExact')}`, MEETING_URL, m(L, 'mobileNote')];
+function reminderText(b, L) {
+  const tz = b.tz && validTz(b.tz) ? b.tz : CONFIG.timezone;
+  const start = berlinEpoch(b.date, b.hour);
+  const loc = LOCALES[L] || 'de-DE';
+  const hm = (ms) => new Intl.DateTimeFormat(loc, { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms));
+  const day = new Intl.DateTimeFormat(loc, { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(start));
+  const first = String(b.name || '').trim().split(/\s+/)[0] || b.name;
+  const vars = { name: first, service: serviceLabel(b.service, L) || b.service || '', when: `${day}, ${hm(start)}–${hm(start + 3_600_000)}`,
+    yt: tz !== CONFIG.timezone ? m(L, 'remYourTime') : '', start: hm(start), wa: WHATSAPP_URL, loc: locationText(b, L),
+    url: `https://anydesk.com/${L === 'de' ? 'de' : 'en'}/downloads` };
+  const parts = [m(L, 'remHello', vars), '', m(L, 'remIntro', vars) + ' ' + m(L, 'remPhoto', vars), ''];
+  if (b.location === 'vorort') parts.push(m(L, 'remOnSite', vars), '', ...meetingLines(L), '');
+  else parts.push(m(L, 'remPrep', vars), '', `1. ${m(L, 'remStep1', vars)}`, `2. ${m(L, 'remStep2', vars)}`, `3. ${m(L, 'remStep3', vars)}`, '');
+  parts.push(m(L, 'remQuestions', vars), '', m(L, 'remRegards', vars), 'VectraTech Mobility', `${m(L, 'lblCode')}: ${b.code}`);
+  return parts.join('\n');
+}
+function notifyReminder(env, b) {
+  const L = normLang(b.lang);
+  return sendMails(env, [customerMail(env, b, { subject: `${m(L, 'subjReminder')} – ${CONFIG.businessName}`, text: reminderText(b, L) })]);
+}
+// Cron (alle 5 Min.): Erinnerung 1 h vorher an bestätigte Termine, abgelaufene Reservierungen freigeben
+async function runScheduled(env, ctx) {
+  if (!apiOrigin) apiOrigin = env.API_ORIGIN || 'https://vectratech-termine.vectratech.workers.dev';
+  await purgeExpiredHolds(env, ctx);
+  if (!mailEnabled(env)) return;
+  const today = todayYMD();
+  const { results } = await env.DB.prepare(
+    "SELECT * FROM bookings WHERE status = 'offen' AND reminder_sent IS NULL AND email <> '' AND date IN (?, ?)"
+  ).bind(today, addDays(today, 1)).all();
+  const now = Date.now();
+  for (const b of results) {
+    const start = berlinEpoch(b.date, b.hour);
+    if (start - now > 60 * 60_000 || start <= now) continue;
+    // Kurzfristig gebuchte Termine (weniger als 90 Min. vorher) bekommen keine zusätzliche Erinnerung
+    const late = start - Date.parse(b.created_at) < 90 * 60_000;
+    const res = await env.DB.prepare('UPDATE bookings SET reminder_sent = ? WHERE code = ? AND reminder_sent IS NULL')
+      .bind(late ? 'übersprungen' : new Date().toISOString(), b.code).run();
+    if (res.meta?.changes && !late) await notifyReminder(env, b, apiOrigin);
+  }
+}
+function notifyPaid(env, b) {
+  // Push und Mail gemeinsam abwarten – sonst beendet Cloudflare den Worker, bevor die Push-Nachricht raus ist
+  return Promise.all([
+    pushOwner(env, { title: '💶 Zahlung eingegangen: ' + b.name, body: euro(servicePrice(b.service)) + ' · ' + pushWhen(b), tag: 'p-' + b.code }).catch(() => {}),
+    sendMails(env, [{ to: ownerEmail(env), subject: `Zahlung eingegangen: ${b.name} (${euro(servicePrice(b.service))})`,
+      text: `Online-Zahlung per ${providerName(b.checkout_id)} eingegangen.\n\n${ownerDetails(b)}` }]),
+  ]);
+}
+function notifyOrphanPayment(env, c) {
+  return sendMails(env, [{ to: ownerEmail(env), subject: `ACHTUNG: Zahlung ohne Buchung (${c.amount} €)`,
+    text: `Bei ${c.provider} ist eine Zahlung eingegangen, zu der keine Buchung (mehr) existiert – vermutlich wurde die Reservierung vorher verworfen.\nBitte im ${c.provider}-Dashboard prüfen und ggf. erstatten.\n\nCheckout: ${c.id}\nReferenz: ${c.ref}\nBetrag: ${c.amount} ${c.currency}` }]);
+}
+
+// ───────────────────────── Zahlung: Anbieter wählen (günstigster) ─────────────────────────
+// SumUp online: 2,5 %. Stripe: EWR-Karten 1,5 % + 0,25 € (Premium 1,9 % + 0,25 €), Nicht-EWR ca. 3,25 % + 0,25 €.
+// → Stripe nur für EU-Adressen und ab 42 € (darunter wäre Stripe bei Premiumkarten teurer), sonst SumUp.
+// Bei Stripe nur Karten (inkl. Apple/Google Pay) – PayPal/Klarna kosten mehr.
+const sumupEnabled = (env) => Boolean(env.SUMUP_API_KEY);
+const stripeEnabled = (env) => Boolean(env.STRIPE_SECRET_KEY);
+const payEnabled = (env) => sumupEnabled(env) || stripeEnabled(env);
+// Günstigster Anbieter je Land (Stand 12/2026, Kartenland ≈ Rechnungsland):
+//   Stripe: EWR-Karten 1,5 % + 0,25 € (Premium 1,9 % + 0,25 €), UK 2,5 % + 0,25 €, Rest der Welt 3,25 % + 0,25 €
+//   SumUp online: pauschal 2,5 %
+// → Stripe nur für EWR-Länder (EU + Island, Liechtenstein, Norwegen) ab STRIPE_MIN_EUR, sonst überall SumUp.
+const EEA = ['AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'HU', 'IE', 'IT', 'LT', 'LU', 'LV',
+  'MT', 'NL', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK', 'IS', 'LI', 'NO'];
+const NON_EU = COUNTRIES.filter((c) => !EEA.includes(c)); // für die Seite (payRouting.nonEu): alle wählbaren Nicht-EWR-Länder
+const STRIPE_MIN_EUR = 42;
+// Vor Ort: 30 € Anzahlung online, Rest mit Karte beim Termin (pay_method 'anzahlung', danach payment_status 'angezahlt').
+// Die Anzahlung wird angerechnet und verfällt bei Nichterscheinen ohne Verschiebung.
+const DEPOSIT_EUR = 30;
+const isDeposit = (b) => b.pay_method === 'anzahlung';
+const amountDue = (b) => (isDeposit(b) ? Math.min(DEPOSIT_EUR, servicePrice(b.service)) : servicePrice(b.service));
+const restDue = (b) => Math.max(0, servicePrice(b.service) - amountDue(b));
+const isSettled = (b) => b.payment_status === 'bezahlt' || b.payment_status === 'angezahlt';
+function payProvider(env, b) {
+  // b.country ist der deutsche Ländername (z. B. „Vereinigte Staaten“), ältere/Admin-Daten evtl. der Code
+  const c = String(b.country || 'DE').trim();
+  const inEea = EEA.some((x) => x === c.toUpperCase() || countryName(x) === c);
+  const stripeCheaper = inEea && amountDue(b) >= STRIPE_MIN_EUR;
+  if (stripeEnabled(env) && (stripeCheaper || !sumupEnabled(env))) return 'stripe';
+  return sumupEnabled(env) ? 'sumup' : '';
+}
+// Hinweis Kleinunternehmerregelung (§ 19 UStG) auf der Stripe-Bezahlseite
+const KU_NOTE = {
+  de: 'Gemäß § 19 UStG wird keine Umsatzsteuer berechnet (Kleinunternehmerregelung).',
+  en: 'No VAT is charged under the German small business scheme (§ 19 UStG).',
+  pl: 'Zgodnie z § 19 niemieckiej ustawy o VAT (UStG) nie naliczamy podatku VAT (zwolnienie dla małych przedsiębiorców).',
+  ru: 'НДС не начисляется согласно § 19 UStG (особый режим для малого бизнеса в Германии).',
+  hr: 'PDV se ne obračunava prema § 19 UStG (njemački režim za male poduzetnike).',
+  sq: 'Nuk llogaritet TVSH sipas § 19 UStG (regjimi gjerman për bizneset e vogla).',
+  it: 'IVA non applicata ai sensi del § 19 UStG (regime tedesco per piccole imprese).',
+  es: 'No se aplica IVA conforme al § 19 UStG (régimen alemán de pequeñas empresas).',
+};
+// Stripe-Checkout-Sessions beginnen mit cs_, alles andere ist ein SumUp-Checkout
+const isStripeId = (id) => /^cs_(live|test)_[A-Za-z0-9]+$/.test(String(id || ''));
+const providerName = (id) => (isStripeId(id) ? 'Stripe' : 'SumUp');
+
+// ───────────────────────── Zahlung (Stripe Checkout) ─────────────────────────
+// Benötigt: Secret STRIPE_SECRET_KEY. Webhook (checkout.session.completed) → /api/stripe/webhook;
+// wir vertrauen dem Inhalt nicht, sondern fragen die Session bei Stripe nach.
+const stripe = (env, path, params) => fetch(`https://api.stripe.com/v1${path}`, {
+  method: params ? 'POST' : 'GET',
+  headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, ...(params ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) },
+  ...(params ? { body: new URLSearchParams(params).toString() } : {}),
+});
+const STRIPE_LOCALES = { de: 'de', en: 'en', pl: 'pl', ru: 'ru', hr: 'hr', it: 'it', es: 'es' };
+async function stripeCheckout(env, b, back, origin) {
+  const params = {
+    mode: 'payment',
+    'allowed_payment_method_types[0]': 'card', // nur Karte inkl. Apple/Google Pay (günstigste Gebühren)
+    'line_items[0][quantity]': '1',
+    'line_items[0][price_data][currency]': 'eur',
+    'line_items[0][price_data][unit_amount]': String(Math.round(amountDue(b) * 100)),
+    'line_items[0][price_data][product_data][name]': `${isDeposit(b) ? m(normLang(b.lang), 'depositWord') + ': ' : ''}${serviceLabel(b.service, normLang(b.lang))} – ${fmtDE(b.date)}`,
+    'line_items[0][price_data][product_data][description]': `${CONFIG.businessName}, Code ${b.code}`,
+    client_reference_id: b.code,
+    'metadata[code]': b.code,
+    'payment_intent_data[description]': `${CONFIG.businessName}: ${serviceLabel(b.service)} (${fmtDE(b.date)}, Code ${b.code})`,
+    'payment_intent_data[metadata][code]': b.code,
+    success_url: `${back}&zahlung=zurueck`,
+    cancel_url: `${back}&zahlung=zurueck`,
+    locale: STRIPE_LOCALES[normLang(b.lang)] || 'auto',
+    // Kleinunternehmer: keine USt (kein automatic_tax/tax_rates), Hinweis auf der Bezahlseite
+    'custom_text[submit][message]': KU_NOTE[normLang(b.lang)] || KU_NOTE.de,
+    // Stripe verlangt mind. 30 Min. Laufzeit; nach Ablauf der Reservierung wird die Session aktiv beendet (purgeExpiredHolds)
+    expires_at: String(Math.floor(Date.now() / 1000) + 31 * 60),
+  };
+  if (b.email) params.customer_email = b.email;
+  const r = await stripe(env, '/checkout/sessions', params);
+  const s = await r.json().catch(() => ({}));
+  if (!r.ok || !s.url) {
+    console.error('Stripe-Checkout fehlgeschlagen:', r.status, JSON.stringify(s?.error || s).slice(0, 400));
+    // Grund in der Admin-Notiz festhalten (ohne Schlüssel), damit Fehler ohne Log-Zugriff sichtbar sind
+    await addAdminLog(env, b, `⚠ Stripe-Checkout fehlgeschlagen (${r.status}): ${String(s?.error?.code || s?.error?.type || '')} ${String(s?.error?.message || '').slice(0, 200)}`).catch(() => {});
+    return null;
+  }
+  return { id: s.id, url: s.url };
+}
+async function stripeSession(env, id) {
+  const r = await stripe(env, `/checkout/sessions/${encodeURIComponent(id)}`);
+  if (!r.ok) return null;
+  const s = await r.json();
+  return { id: s.id, paid: s.payment_status === 'paid', status: s.status, code: String(s.client_reference_id || s.metadata?.code || '').toUpperCase(),
+    amount: Number(s.amount_total || 0) / 100, currency: String(s.currency || '').toUpperCase() };
+}
+// Offene Session beenden, damit nach Freigabe des Slots niemand mehr zahlen kann
+const stripeExpire = (env, id) => stripe(env, `/checkout/sessions/${encodeURIComponent(id)}/expire`, {}).catch(() => null);
+
+// ───────────────────────── Zahlung (SumUp Hosted Checkout) ─────────────────────────
+// Benötigt: Secret SUMUP_API_KEY und SUMUP_MERCHANT_CODE. Ein Checkout gilt nur 30 Minuten, deshalb
+// verlinken wir /api/bookings/<code>/pay – das erzeugt bei jedem Klick einen frischen Checkout.
+const sumup = (env, path, init = {}) => fetch(`https://api.sumup.com/v0.1${path}`, {
+  ...init, headers: { Authorization: `Bearer ${env.SUMUP_API_KEY}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
+});
+// Händlercode: aus SUMUP_MERCHANT_CODE oder automatisch über den API-Schlüssel (GET /me)
+let cachedMerchantCode = '';
+async function merchantCode(env) {
+  if (env.SUMUP_MERCHANT_CODE) return env.SUMUP_MERCHANT_CODE;
+  if (cachedMerchantCode) return cachedMerchantCode;
+  const r = await sumup(env, '/me');
+  const me = await r.json().catch(() => ({}));
+  cachedMerchantCode = me?.merchant_profile?.merchant_code || '';
+  if (!cachedMerchantCode) console.error('SumUp-Händlercode nicht ermittelbar:', r.status);
+  return cachedMerchantCode;
+}
+const later = (ctx, promise) => (ctx ? ctx.waitUntil(promise) : promise);
+// Fragt den Checkout bei SumUp ab. Bei erfolgter Zahlung: als bezahlt markieren und – falls die Buchung bis
+// dahin nur reserviert war – jetzt bestätigen und die Bestätigungsmails verschicken (genau einmal).
+// Einheitliche Sicht auf einen Checkout beider Anbieter: { id, paid, code, amount, currency, provider, ref }
+async function fetchPayment(env, checkoutId) {
+  if (isStripeId(checkoutId)) {
+    if (!stripeEnabled(env)) return null;
+    const s = await stripeSession(env, checkoutId);
+    return s && { ...s, provider: 'Stripe', ref: s.code };
+  }
+  if (!sumupEnabled(env)) return null;
+  const r = await sumup(env, `/checkouts/${encodeURIComponent(checkoutId)}`);
+  if (!r.ok) return null;
+  const c = await r.json();
+  return { id: c.id, paid: c.status === 'PAID', code: String(c.checkout_reference || '').slice(0, 8).toUpperCase(),
+    amount: Number(c.amount), currency: c.currency, provider: 'SumUp', ref: c.checkout_reference };
+}
+async function markPaidIfPaid(env, ctx, checkoutId, origin) {
+  const c = await fetchPayment(env, checkoutId);
+  if (!c) return null;
+  const code = c.code;
+  if (!c.paid || !/^[A-F0-9]{8}$/.test(code)) return null;
+  const b = await byCode(env, code);
+  if (!b) { later(ctx, notifyOrphanPayment(env, c)); return null; }
+  if (isSettled(b)) return b;
+  if (c.currency !== 'EUR' || Number(c.amount) < amountDue(b)) return null; // Betrag passt nicht – nicht als bezahlt werten
+  const ps = isDeposit(b) && restDue(b) > 0 ? 'angezahlt' : 'bezahlt';
+  const res = await env.DB.prepare(
+    "UPDATE bookings SET payment_status = ?, paid_at = ?, checkout_id = ?, status = CASE WHEN status = 'reserviert' THEN 'offen' ELSE status END " +
+    "WHERE code = ? AND (payment_status IS NULL OR payment_status NOT IN ('bezahlt', 'angezahlt'))"
+  ).bind(ps, new Date().toISOString(), c.id, code).run();
+  const nb = { ...b, payment_status: ps, status: b.status === 'reserviert' ? 'offen' : b.status };
+  if (res.meta?.changes) { // nur der erste Aufruf (Webhook oder Rücksprung) verschickt Mails
+    later(ctx, b.status === 'reserviert' ? notifyBooked(env, nb, origin || apiOrigin) : notifyPaid(env, nb));
+    if (ps === 'bezahlt' && lcEligible(nb)) later(ctx, lcApprove(env, nb, 'online bezahlt'));
+  }
+  return nb;
+}
+const holdExpired = (b) => b.status === 'reserviert' && Date.now() - Date.parse(b.created_at) > CONFIG.paymentHoldMinutes * 60_000;
+// Abgelaufene, unbezahlte Reservierungen freigeben (vorher sicherheitshalber bei SumUp nachfragen)
+async function purgeExpiredHolds(env, ctx) {
+  const limit = new Date(Date.now() - CONFIG.paymentHoldMinutes * 60_000).toISOString();
+  const { results } = await env.DB.prepare("SELECT code, checkout_id FROM bookings WHERE status = 'reserviert' AND created_at < ?").bind(limit).all();
+  for (const row of results) {
+    if (row.checkout_id && payEnabled(env)) {
+      if (isStripeId(row.checkout_id) && stripeEnabled(env)) await stripeExpire(env, row.checkout_id); // erst schließen, dann final prüfen
+      const paid = await markPaidIfPaid(env, ctx, row.checkout_id).catch(() => null);
+      if (paid && isSettled(paid)) continue;
+    }
+    await env.DB.prepare("DELETE FROM bookings WHERE code = ? AND status = 'reserviert'").bind(row.code).run();
+  }
+}
+
+// ───────────────────────── HTTP-Hilfen ─────────────────────────
+function corsHeaders(req, env) {
+  const origin = req.headers.get('Origin');
+  const allowed = String(env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (!origin || !allowed.includes(origin)) return {};
+  return {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Expose-Headers': 'Content-Disposition',
+    'Access-Control-Max-Age': '86400',
+    Vary: 'Origin',
+  };
+}
+const BASE_HEADERS = { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' };
+
+async function readJson(req, limit = 8 * 1024) {
+  const text = await req.text();
+  if (text.length > limit) throw new Error('too large');
+  return JSON.parse(text || '{}');
+}
+const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+function csvCell(v) {
+  let s = v == null ? '' : String(v);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return `"${s.replace(/"/g, '""')}"`;
+}
+const canReschedule = (b) => berlinEpoch(b.date, b.hour) - Date.now() > CONFIG.rescheduleCutoffHours * 3_600_000;
+const publicBooking = (b, env, origin) => ({
+  code: b.code, date: b.date, hour: b.hour, name: b.name, service: b.service, serviceLabel: serviceLabel(b.service, b.lang),
+  price: servicePrice(b.service), paid: b.payment_status === 'bezahlt', vin: b.vin || null,
+  deposit: isDeposit(b) ? { amount: amountDue(b), rest: restDue(b), paid: isSettled(b) } : null,
+  location: b.location || null, payMethod: b.pay_method || null,
+  pending: b.status === 'reserviert', // wartet noch auf die Zahlung – Termin ist noch nicht bestätigt
+  holdUntil: b.status === 'reserviert' ? new Date(Date.parse(b.created_at) + CONFIG.paymentHoldMinutes * 60_000).toISOString() : null,
+  canReschedule: b.status !== 'reserviert' && canReschedule(b),
+  payUrl: payEnabled(env) && !isSettled(b) ? `${origin}/api/bookings/${b.code}/pay` : null,
+  payProvider: payEnabled(env) && !isSettled(b) ? payProvider(env, b) : null,
+});
+const byCode = (env, code) => env.DB.prepare('SELECT * FROM bookings WHERE code = ?').bind(code).first();
+const insertBooking = (env, b) => env.DB.prepare(
+  'INSERT INTO bookings (code, date, hour, name, email, phone, note, created_at, status, service, vin, lang, location, pay_method, street, zip, city, state, country, tz) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+).bind(b.code, b.date, b.hour, b.name, b.email, b.phone || null, b.note || null, b.created_at || new Date().toISOString(), b.status,
+  b.service || null, b.vin || null, b.lang || null, b.location || null, b.pay_method || null,
+  b.street || null, b.zip || null, b.city || null, b.state || null, b.country || null, b.tz || null).run();
+let apiOrigin = ''; // Origin des Workers (für Links in Mails, die aus Webhooks heraus verschickt werden)
+
+// ───────────────────────── Routen ─────────────────────────
+async function handle(req, env, ctx) {
+  const url = new URL(req.url);
+  const p = url.pathname;
+  const rawIp = req.headers.get('CF-Connecting-IP') || 'unknown';
+  // IPv6: nach /64-Netz zählen, weil sich die Adresse eines Anschlusses laufend ändern kann (Privacy Extensions)
+  const ip = rawIp.includes(':') ? rawIp.split(':').slice(0, 4).join(':') + '::/64' : rawIp;
+  apiOrigin = url.origin;
+  const json = (status, body) => new Response(JSON.stringify(body), {
+    status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...BASE_HEADERS },
+  });
+  const file = (body, type, filename) => new Response(body, {
+    headers: { 'Content-Type': type, ...BASE_HEADERS, ...(filename ? { 'Content-Disposition': `attachment; filename="${filename}"` } : {}) },
+  });
+  const TOO_MANY = { error: 'Zu viele Anfragen – bitte später erneut versuchen.' };
+
+  if (p === '/health') return new Response('ok');
+
+  // ── öffentlich ──
+  if (p === '/api/config' && req.method === 'GET') {
+    return json(200, { businessName: CONFIG.businessName, openingHours: CONFIG.openingHours,
+      bookingHorizonDays: CONFIG.bookingHorizonDays, today: todayYMD(),
+      services: Object.entries(CONFIG.services).map(([id, s]) => ({ id, label: s.label, labelEn: SERVICE_EN[id] || s.label, price: s.price, needsVin: Boolean(s.needsVin), note: s.note || '', noteEn: s.noteEn || '',
+        labels: Object.fromEntries(LANGS.map((l) => [l, serviceLabel(id, l)])), notes: s.note ? Object.fromEntries(LANGS.map((l) => [l, mailText(l, 'noteMguStore')])) : {} })),
+      rescheduleCutoffHours: CONFIG.rescheduleCutoffHours, payEnabled: payEnabled(env), paymentHoldMinutes: CONFIG.paymentHoldMinutes, depositEur: DEPOSIT_EUR,
+      countries: COUNTRIES, stateRequired: STATE_REQUIRED, maintenance: maintenanceOn(env),
+      payRouting: { stripe: stripeEnabled(env), sumup: sumupEnabled(env), nonEu: NON_EU, stripeMin: STRIPE_MIN_EUR } });
+  }
+
+  // Monatsübersicht für die Kalenderfarben: pro Tag freie und belegte Slots
+  if (p === '/api/availability' && req.method === 'GET') {
+    const from = str(url.searchParams.get('from'), 10);
+    const n = Math.min(62, Math.max(1, Number(url.searchParams.get('days')) || 31));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return json(400, { error: 'Ungültiges Datum.' });
+    const to = addDays(from, n - 1);
+    await purgeExpiredHolds(env, ctx);
+    const { results } = await env.DB.prepare('SELECT date, hour FROM bookings WHERE date BETWEEN ? AND ?').bind(from, to).all();
+    const taken = new Map();
+    for (const r of results) { if (!taken.has(r.date)) taken.set(r.date, new Set()); taken.get(r.date).add(r.hour); }
+    const cutoff = Date.now() + CONFIG.minLeadMinutes * 60_000;
+    const days = {};
+    for (let d = from, i = 0; i < n; d = addDays(d, 1), i++) {
+      const info = dayInfo(d);
+      if (info.error || !info.hours) continue;
+      let free = 0, booked = 0;
+      for (let h = info.hours[0]; h < info.hours[1]; h++) {
+        if (taken.get(d)?.has(h)) booked++;
+        else if (berlinEpoch(d, h) >= cutoff) free++;
+      }
+      days[d] = { free, booked };
+    }
+    return json(200, { days });
+  }
+
+  if (p === '/api/slots' && req.method === 'GET') {
+    const r = await slotsFor(env, url.searchParams.get('date'), { ctx });
+    return json(r.error ? 400 : 200, r);
+  }
+
+  if (p === '/api/bookings' && req.method === 'POST') {
+    if (maintenanceOn(env)) return json(503, { maintenance: true, error: 'Die Terminbuchung ist gerade wegen Wartung pausiert – bitte später erneut versuchen. / Booking is paused for maintenance – please try again later.' });
+    if (await limited(env, `book:${ip}`, 10, 600_000)) return json(429, TOO_MANY);
+    let body;
+    try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+    const L = normLang(body.lang);
+    const date = str(body.date, 10), hour = Number(body.hour);
+    const firstName = str(body.firstName, 40), lastName = str(body.lastName, 40);
+    const name = firstName || lastName ? `${firstName} ${lastName}`.trim().slice(0, 80) : str(body.name, 80);
+    const email = str(body.email, 120), phone = str(body.phone, 40), note = str(body.note, 500);
+    const service = str(body.service, 40);
+    const vin = str(body.vin, 30).toUpperCase().replace(/[\s-]/g, '');
+    const street = str(body.street, 120), zip = str(body.zip, 12), city = str(body.city, 80), state = str(body.state, 60);
+    const countryCode = str(body.country, 2).toUpperCase();
+    const tz = str(body.tz, 64);
+    const location = body.location === 'vorort' ? 'vorort' : body.location === 'remote' ? 'remote' : '';
+    // Remote immer online im Voraus; vor Ort wahlweise online oder beim Termin mit Karte
+    const payMethod = location === 'vorort' && (body.payMethod === 'anzahlung' || body.payMethod === 'vorort') ? (payEnabled(env) ? 'anzahlung' : 'vorort') : 'online';
+    if (!serviceLabel(service)) return json(400, { error: tr(L, 'Bitte wähle eine Leistung aus.', 'Please choose a service.') });
+    if (!location) return json(400, { error: tr(L, 'Bitte wähle, ob der Termin remote oder vor Ort stattfindet.', 'Please choose whether the appointment is remote or on site.') });
+    if (CONFIG.services[service].needsVin && !VIN_RE.test(vin))
+      return json(400, { error: tr(L, 'Für diese Leistung brauchen wir deine Fahrgestellnummer (VIN, 17 Zeichen).', 'For this service we need your vehicle identification number (VIN, 17 characters).') });
+
+    // Vor- und Nachname sind Pflicht (beide mindestens ein Buchstabe)
+    const hasLetter = (v) => /\p{L}/u.test(v);
+    const nameOk = firstName || lastName ? hasLetter(firstName) && hasLetter(lastName) : name.split(/\s+/).filter(hasLetter).length >= 2;
+    if (!nameOk) return json(400, { error: tr(L, 'Bitte gib deinen Vor- und Nachnamen an.', 'Please enter your first and last name.'), field: 'name' });
+    // Telefon ist Pflicht, international mit Ländervorwahl (+49 …, 8–15 Ziffern)
+    if (!/^\+[1-9][\d ]{6,20}$/.test(phone) || phone.replace(/\D/g, '').length < 8 || phone.replace(/\D/g, '').length > 15)
+      return json(400, { error: tr(L, 'Bitte gib deine Telefonnummer mit Ländervorwahl an.', 'Please enter your phone number with country code.'), field: 'phone' });
+    const zipOk = ZIP_RE[countryCode] ? ZIP_RE[countryCode].test(zip) : /^[A-Za-z0-9][A-Za-z0-9 -]{1,10}$/.test(zip);
+    if (street.length >= 3 && city.length >= 2 && COUNTRIES.includes(countryCode) && !zipOk)
+      return json(400, { error: tr(L, 'Die Postleitzahl passt nicht zum gewählten Land.', 'The postcode does not match the selected country.') });
+    if (street.length < 3 || !zipOk || city.length < 2 || !COUNTRIES.includes(countryCode) || (STATE_REQUIRED.includes(countryCode) && state.length < 2))
+      return json(400, { error: tr(L, 'Bitte gib deine vollständige Adresse an (Straße und Hausnummer, PLZ, Ort, ggf. Bundesstaat, Land).', 'Please enter your full address (street and number, postcode, city, state if applicable, country).') });
+    const country = countryName(countryCode);
+    if (!EMAIL_RE.test(email)) return json(400, { error: tr(L, 'Bitte gib eine gültige E-Mail-Adresse an.', 'Please enter a valid email address.') });
+    if (body.consent !== true) return json(400, { error: tr(L, 'Bitte bestätige die Datenschutzhinweise.', 'Please confirm the privacy notice.') });
+    if (location === 'remote' && body.requirements !== true)
+      return json(400, { error: tr(L, 'Bitte bestätige, dass ENET-Kabel, Windows-Laptop und Internet bereitstehen.', 'Please confirm that you have an ENET cable, a Windows laptop and internet ready.') });
+    if (!Number.isInteger(hour)) return json(400, { error: tr(L, 'Ungültige Uhrzeit.', 'Invalid time.') });
+
+    const day = await slotsFor(env, date, { ctx });
+    if (day.error) return json(400, day);
+    const slot = day.slots.find((s) => s.hour === hour);
+    const TAKEN = { error: tr(L, 'Dieser Termin wurde gerade vergeben.', 'This slot has just been taken.') };
+    if (!slot) return json(400, { error: tr(L, 'Zu dieser Zeit ist geschlossen.', 'We are closed at this time.') });
+    if (slot.status === 'past') return json(400, { error: tr(L, 'Dieser Zeitpunkt ist nicht mehr buchbar.', 'This time can no longer be booked.') });
+    if (slot.status === 'booked') return json(409, TAKEN);
+
+    // Bezahlung im Voraus: Slot nur reservieren, bestätigt (und gemailt) wird erst nach der Zahlung
+    const prepay = payEnabled(env) && (payMethod === 'online' || payMethod === 'anzahlung');
+    const code = randomCode();
+    const booking = { code, date, hour, name, email, phone, note, service, vin: CONFIG.services[service].needsVin ? vin : null,
+      lang: L, location, pay_method: payMethod, street, zip: zip.toUpperCase(), city, state: STATE_REQUIRED.includes(countryCode) ? state : null, country, tz: tz && validTz(tz) ? tz : null, status: prepay ? 'reserviert' : 'offen', created_at: new Date().toISOString() };
+    try {
+      await insertBooking(env, booking);
+    } catch (e) {
+      if (String(e.message).includes('UNIQUE')) return json(409, TAKEN);
+      throw e;
+    }
+    if (!prepay) ctx.waitUntil(notifyBooked(env, booking, url.origin));
+    return json(201, { ...publicBooking(booking, env, url.origin), label: slot.label, mailEnabled: mailEnabled(env) });
+  }
+
+  // SumUp meldet Statusänderungen hierher. Wir vertrauen nicht dem Inhalt, sondern fragen den Checkout bei SumUp nach.
+  if (p === '/api/sumup/webhook' && req.method === 'POST') {
+    if (!payEnabled(env)) return json(200, { ok: true });
+    let body = {};
+    try { body = await readJson(req); } catch { /* egal */ }
+    if (typeof body.id === 'string' && /^[\w-]{8,64}$/.test(body.id)) await markPaidIfPaid(env, ctx, body.id, url.origin);
+    return json(200, { ok: true });
+  }
+
+  // Stripe meldet checkout.session.completed / async_payment_succeeded hierher. Inhalt wird nicht geglaubt:
+  // nur die Session-ID wird übernommen und bei Stripe nachgefragt (kein Webhook-Secret nötig).
+  if (p === '/api/stripe/webhook' && req.method === 'POST') {
+    if (!stripeEnabled(env)) return json(200, { ok: true });
+    if (await limited(env, `stripehook:${ip}`, 120, 600_000)) return json(429, TOO_MANY);
+    let body = {};
+    try { body = JSON.parse(await req.text()); } catch { /* egal */ }
+    const id = body?.data?.object?.id;
+    if (isStripeId(id)) await markPaidIfPaid(env, ctx, id, url.origin);
+    return json(200, { ok: true });
+  }
+
+  const m = p.match(/^\/api\/bookings\/([A-Fa-f0-9]{8})(\.ics|\/pay)?$/);
+  if (m) {
+    if (await limited(env, `code:${ip}`, 20, 600_000)) return json(429, TOO_MANY);
+    let b = await byCode(env, m[1].toUpperCase());
+    if (!b || b.status === 'blockiert') return json(404, { error: 'Buchung nicht gefunden.' });
+    const back = `${env.PUBLIC_URL || url.origin}?code=${b.code}${langParam(b)}`;
+    if (holdExpired(b)) { // Reservierung abgelaufen: letzte Chance, dass doch bezahlt wurde
+      if (b.checkout_id && payEnabled(env)) b = (await markPaidIfPaid(env, ctx, b.checkout_id, url.origin)) || b;
+      if (holdExpired(b)) {
+        await env.DB.prepare("DELETE FROM bookings WHERE code = ? AND status = 'reserviert'").bind(b.code).run();
+        if (m[2] === '/pay') return Response.redirect(`${back}&zahlung=abgelaufen`, 302);
+        return json(404, { error: tr(b.lang, 'Die Reservierung ist abgelaufen, weil nicht rechtzeitig bezahlt wurde. Bitte buche neu.', 'The reservation has expired because payment was not completed in time. Please book again.'), expired: true });
+      }
+    }
+    if (m[2] === '.ics' && req.method === 'GET') {
+      if (b.status === 'reserviert') return json(409, { error: 'Termin ist noch nicht bezahlt.' });
+      return file(buildIcs([b], { forOwner: false }), 'text/calendar; charset=utf-8', `termin-${b.code}.ics`);
+    }
+
+    // Zahlungslink: frischen SumUp-Checkout anlegen und dorthin weiterleiten
+    if (m[2] === '/pay' && req.method === 'GET') {
+      if (!payEnabled(env)) return Response.redirect(`${back}&zahlung=aus`, 302);
+      if (b.checkout_id && !isSettled(b)) b = (await markPaidIfPaid(env, ctx, b.checkout_id, url.origin)) || b;
+      if (isSettled(b)) return Response.redirect(`${back}&zahlung=zurueck`, 302);
+      if (payProvider(env, b) === 'stripe') {
+        if (isStripeId(b.checkout_id)) await stripeExpire(env, b.checkout_id); // alte offene Session schließen, damit nicht doppelt gezahlt wird
+        const s = await stripeCheckout(env, b, back, url.origin);
+        if (!s) return Response.redirect(`${back}&zahlung=fehler`, 302);
+        await env.DB.prepare('UPDATE bookings SET checkout_id = ? WHERE code = ?').bind(s.id, b.code).run();
+        return Response.redirect(s.url, 303);
+      }
+      const checkout = {
+        checkout_reference: `${b.code}-${Date.now()}`,
+        amount: amountDue(b), currency: 'EUR', merchant_code: await merchantCode(env),
+        description: `${CONFIG.businessName}: ${isDeposit(b) ? m(normLang(b.lang), 'depositWord') + ' ' : ''}${serviceLabel(b.service, normLang(b.lang))} (${fmtDE(b.date)}, Code ${b.code}). ${KU_NOTE[normLang(b.lang)] || KU_NOTE.de}`,
+        return_url: `${url.origin}/api/sumup/webhook`,
+        redirect_url: `${back}&zahlung=zurueck`,
+        hosted_checkout: { enabled: true },
+      };
+      // Reservierte Buchung: Checkout läuft gleichzeitig mit der Reservierung ab, damit niemand nach der Freigabe zahlt
+      if (b.status === 'reserviert') checkout.valid_until = new Date(Date.parse(b.created_at) + CONFIG.paymentHoldMinutes * 60_000).toISOString();
+      const r = await sumup(env, '/checkouts', { method: 'POST', body: JSON.stringify(checkout) });
+      const c = await r.json().catch(() => ({}));
+      if (!r.ok || !c.hosted_checkout_url) {
+        console.error('SumUp-Checkout fehlgeschlagen:', r.status, JSON.stringify(c));
+        await addAdminLog(env, b, `⚠ SumUp-Checkout fehlgeschlagen (${r.status}): ${String(c?.error_code || c?.message || '').slice(0, 200)}`).catch(() => {});
+        return Response.redirect(`${back}&zahlung=fehler`, 302);
+      }
+      await env.DB.prepare('UPDATE bookings SET checkout_id = ? WHERE code = ?').bind(c.id, b.code).run();
+      return Response.redirect(c.hosted_checkout_url, 302);
+    }
+
+    if (!m[2] && req.method === 'GET') {
+      if (b.checkout_id && !isSettled(b) && payEnabled(env)) b = (await markPaidIfPaid(env, ctx, b.checkout_id, url.origin)) || b;
+      return json(200, publicBooking(b, env, url.origin));
+    }
+
+    // Verschieben (statt Stornieren): bis rescheduleCutoffHours vor dem Termin, Code bleibt gleich
+    if (!m[2] && req.method === 'PATCH') {
+      let body;
+      try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+      const L = LANGS.includes(body.lang) ? body.lang : normLang(b.lang);
+      if (maintenanceOn(env)) return json(503, { maintenance: true, error: tr(L, 'Die Terminbuchung ist gerade wegen Wartung pausiert – bitte später erneut versuchen.', 'Booking is paused for maintenance – please try again later.') });
+      if (b.status === 'reserviert') return json(400, { error: tr(L, 'Bitte schließe zuerst die Zahlung ab.', 'Please complete the payment first.') });
+      if (!canReschedule(b)) return json(400, { error: tr(L, `Verschieben ist nur bis ${CONFIG.rescheduleCutoffHours} Stunden vor dem Termin möglich. Bitte melde dich direkt bei uns.`, `Rescheduling is only possible up to ${CONFIG.rescheduleCutoffHours} hours before the appointment. Please contact us directly.`) });
+      const date = str(body.date, 10), hour = Number(body.hour);
+      if (!Number.isInteger(hour)) return json(400, { error: tr(L, 'Ungültige Uhrzeit.', 'Invalid time.') });
+      if (date === b.date && hour === b.hour) return json(400, { error: tr(L, 'Das ist bereits dein Termin.', 'That is already your appointment.') });
+      const day = await slotsFor(env, date, { ctx });
+      if (day.error) return json(400, day);
+      const slot = day.slots.find((s) => s.hour === hour);
+      if (!slot) return json(400, { error: tr(L, 'Zu dieser Zeit ist geschlossen.', 'We are closed at this time.') });
+      if (slot.status === 'past') return json(400, { error: tr(L, 'Dieser Zeitpunkt ist nicht mehr buchbar.', 'This time can no longer be booked.') });
+      if (slot.status === 'booked') return json(409, { error: tr(L, 'Dieser Termin ist leider schon vergeben.', 'Sorry, this slot is already taken.') });
+      let res;
+      try {
+        // Eine einzige Anweisung: UNIQUE(date, hour) verhindert Doppelbelegung, die WHERE-Bedingung parallele Verschiebungen
+        res = await env.DB.prepare('UPDATE bookings SET date = ?, hour = ?, reschedules = reschedules + 1, reminder_sent = NULL WHERE code = ? AND date = ? AND hour = ?')
+          .bind(date, hour, b.code, b.date, b.hour).run();
+      } catch (e) {
+        if (String(e.message).includes('UNIQUE')) return json(409, { error: 'Dieser Termin ist leider schon vergeben.' });
+        throw e;
+      }
+      if (!res.meta?.changes) return json(409, { error: 'Der Termin wurde gerade geändert – bitte neu laden.' });
+      const nb = { ...b, date, hour };
+      ctx.waitUntil(notifyRescheduled(env, b, nb, url.origin));
+      return json(200, { ...publicBooking(nb, env, url.origin), label: slot.label });
+    }
+
+    if (!m[2] && req.method === 'DELETE') {
+      return json(405, { error: tr(b.lang, 'Die Buchung ist verbindlich und kann nicht online storniert werden. Du kannst den Termin aber verschieben.', 'This booking is binding and cannot be cancelled online. You can reschedule it, though.') });
+    }
+  }
+
+  // ── Eingehende Mails (Resend-Webhook) ──
+  if (p === '/api/inbound/resend' && req.method === 'POST') {
+    if (!env.RESEND_WEBHOOK_SECRET) return json(503, { error: 'Empfang nicht eingerichtet.' });
+    const raw = await req.text();
+    if (!(await verifySvix(env.RESEND_WEBHOOK_SECRET, req.headers, raw))) return json(401, { error: 'Ungültige Signatur.' });
+    let ev;
+    try { ev = JSON.parse(raw); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+    if (ev.type === 'email.received') await handleInbound(env, ev.data); // Fehler -> 500 -> Resend versucht es erneut
+    return json(200, { ok: true });
+  }
+
+  // ── Admin ──
+  if (p.startsWith('/api/admin/')) {
+    if (!env.ADMIN_PASSWORD) return json(503, { error: 'Admin-Bereich ist deaktiviert (ADMIN_PASSWORD nicht gesetzt).' });
+
+    if (p === '/api/admin/login' && req.method === 'POST') {
+      if (await limited(env, `login:${ip}`, 5, 900_000)) return json(429, { error: 'Zu viele Anmeldeversuche – bitte 15 Minuten warten.' });
+      let body;
+      try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+      if (!(await safeEqual(body.password || '', env.ADMIN_PASSWORD))) return json(401, { error: 'Falsches Passwort.' });
+      return json(200, { ok: true, token: await makeToken(env, body.remember === true) });
+    }
+
+    // Kalender-Feed: geheimer Token in der URL (für Outlook/Google/Apple-Kalender)
+    if (p === '/api/admin/calendar.ics' && req.method === 'GET') {
+      if (!(await safeEqual(url.searchParams.get('token') || '', await feedToken(env)))) return json(401, { error: 'Ungültiger Token.' });
+      const { results } = await env.DB.prepare('SELECT * FROM bookings WHERE date >= ? ORDER BY date, hour').bind(addDays(todayYMD(), -30)).all();
+      return file(buildIcs(results, { forOwner: true }), 'text/calendar; charset=utf-8');
+    }
+
+    if (!(await isAdmin(req, env))) return json(401, { error: 'Nicht angemeldet.' });
+
+    if (p === '/api/admin/logout' && req.method === 'POST') return json(200, { ok: true });
+
+    if (p === '/api/admin/info' && req.method === 'GET') {
+      return json(200, { businessName: CONFIG.businessName, mailEnabled: mailEnabled(env), payEnabled: payEnabled(env),
+        feedUrl: `${url.origin}/api/admin/calendar.ics?token=${await feedToken(env)}`, today: todayYMD(),
+        services: Object.entries(CONFIG.services).map(([id, s]) => ({ id, label: s.label, price: s.price, needsVin: Boolean(s.needsVin) })),
+        countries: COUNTRIES.map((c) => ({ code: c, name: countryName(c) })), langs: LANGS.map((l) => ({ code: l, name: LANG_NAMES_DE[l] || l })) });
+    }
+
+    // Termin manuell anlegen (auch rückwirkend): ohne Vorlauf/Öffnungszeiten/Pflicht-VIN/Zahlung,
+    // keine SumUp-Zahlung, keine automatische LiveCockpit-Freischaltung. Mail an den Kunden nur auf Wunsch und nur für künftige Termine.
+    if (p === '/api/admin/bookings' && req.method === 'POST') {
+      let body;
+      try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+      const date = str(body.date, 10), hour = Number(body.hour);
+      const service = str(body.service, 40);
+      const name = str(body.name, 80), email = str(body.email, 120), phone = str(body.phone, 40), note = str(body.note, 500);
+      const vin = str(body.vin, 30).toUpperCase().replace(/[\s-]/g, '');
+      const street = str(body.street, 120), zip = str(body.zip, 12).toUpperCase(), city = str(body.city, 80), state = str(body.state, 60);
+      const countryCode = str(body.country, 2).toUpperCase();
+      const location = body.location === 'vorort' ? 'vorort' : body.location === 'remote' ? 'remote' : '';
+      const status = ['offen', 'erledigt', 'nicht_erschienen'].includes(body.status) ? body.status : 'offen';
+      const paid = body.paid === true;
+      const payMethod = body.payMethod === 'vorort' ? 'vorort' : body.payMethod === 'online' ? 'online' : null;
+      const lang = LANGS.includes(body.lang) ? body.lang : 'de';
+      const today = todayYMD();
+      if (!serviceLabel(service)) return json(400, { error: 'Bitte eine Leistung wählen.' });
+      if (!parseYMD(date) || date < '2020-01-01' || date > addDays(today, 365)) return json(400, { error: 'Ungültiges Datum (höchstens 1 Jahr im Voraus).' });
+      if (!Number.isInteger(hour) || hour < 0 || hour > 23) return json(400, { error: 'Ungültige Uhrzeit.' });
+      if (!location) return json(400, { error: 'Bitte remote oder vor Ort wählen.' });
+      if (!name || name.length < 2) return json(400, { error: 'Bitte einen Namen angeben.' });
+      if (email && !EMAIL_RE.test(email)) return json(400, { error: 'Die E-Mail-Adresse ist ungültig.' });
+      if (vin && !VIN_RE.test(vin)) return json(400, { error: 'Die FIN ist ungültig (17 Zeichen, ohne I, O, Q).' });
+      if (countryCode && !COUNTRIES.includes(countryCode)) return json(400, { error: 'Unbekanntes Land.' });
+
+      const past = berlinEpoch(date, hour) <= Date.now();
+      const warnings = [];
+      const hours = CONFIG.openingHours[parseYMD(date).getUTCDay()];
+      if (!hours || hour < hours[0] || hour >= hours[1]) warnings.push('außerhalb der Öffnungszeiten');
+      if (CONFIG.services[service].needsVin && !vin) warnings.push('ohne FIN – LiveCockpit-Freischaltung erst nach Nachtragen möglich');
+      if (!email) warnings.push('ohne E-Mail – keine Mails möglich');
+
+      // Belegter Slot: echte Buchung -> Fehler (ein Slot pro Stunde), Blockierung -> nur auf ausdrücklichen Wunsch ersetzen
+      const existing = await env.DB.prepare('SELECT code, name, status, created_at FROM bookings WHERE date = ? AND hour = ?').bind(date, hour).first();
+      if (existing && existing.status === 'blockiert') {
+        if (body.replaceBlocked !== true) return json(409, { error: 'Dieser Slot ist blockiert.', blocked: true });
+        await env.DB.prepare("DELETE FROM bookings WHERE code = ? AND status = 'blockiert'").bind(existing.code).run();
+        warnings.push('Blockierung ersetzt');
+      } else if (existing) {
+        if (existing.status === 'reserviert' && holdExpired(existing)) await purgeExpiredHolds(env, ctx);
+        else return json(409, { error: `Zu dieser Zeit gibt es schon einen Termin (${existing.name}, ${existing.code}). Bitte eine andere Stunde wählen.`, conflict: existing.code });
+      }
+
+      const notify = body.notify === true && !past && Boolean(email) && mailEnabled(env);
+      const stamp = new Date().toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      const adminText = str(body.adminNote, 600);
+      const b = {
+        code: randomCode(), date, hour, name, email, phone, note, service, vin: vin || null, lang, location, pay_method: payMethod,
+        street, zip, city, state: state || null, country: countryCode ? countryName(countryCode) : null, tz: null,
+        status, created_at: new Date().toISOString(),
+        payment_status: paid ? 'bezahlt' : null, paid_at: paid ? new Date().toISOString() : null,
+        // Erinnerung 1 h vorher nur, wenn der Kunde auch die Bestätigung bekommt
+        reminder_sent: notify && status === 'offen' ? null : 'manuell',
+        admin_note: [adminText, `${stamp} ＋ Manuell angelegt im Admin${past ? ' (rückwirkend)' : ''}${paid ? ', bezahlt' : ''}`].filter(Boolean).join('\n').slice(-1000),
+      };
+      try {
+        await env.DB.prepare(
+          'INSERT INTO bookings (code, date, hour, name, email, phone, note, created_at, status, service, vin, lang, location, pay_method, street, zip, city, state, country, tz, payment_status, paid_at, reminder_sent, admin_note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        ).bind(b.code, b.date, b.hour, b.name, b.email, b.phone || null, b.note || null, b.created_at, b.status, b.service, b.vin, b.lang, b.location, b.pay_method,
+          b.street || null, b.zip || null, b.city || null, b.state, b.country, b.tz, b.payment_status, b.paid_at, b.reminder_sent, b.admin_note).run();
+      } catch (e) {
+        if (String(e.message).includes('UNIQUE')) return json(409, { error: 'Dieser Slot wurde gerade belegt.' });
+        throw e;
+      }
+      let mailed = false;
+      if (notify) {
+        mailed = (await sendOne(env, customerMail(env, b, bilingual(b, (L) => mailText(L, 'subjBooked'),
+          (L) => `${greet(b, L)}\n\n${mailText(L, 'introBooked')}\n\n${customerDetails(env, b, url.origin, L)}\n\n${bye(L)}`)))).ok;
+        b.admin_note = await addAdminLog(env, b, mailed ? '✉ Bestätigung an Kunden gesendet' : '⚠ Bestätigungsmail FEHLGESCHLAGEN');
+      }
+      return json(201, { ok: true, past, mailed, warnings,
+        booking: { ...b, reschedules: 0, serviceLabel: serviceLabel(b.service), price: servicePrice(b.service), unread: 0, ...(await lcInfo(env, b)) } });
+    }
+
+    if (p === '/api/admin/bookings' && req.method === 'GET') {
+      const today = todayYMD();
+      const stmt = url.searchParams.get('scope') === 'past'
+        ? env.DB.prepare('SELECT * FROM bookings WHERE date < ? ORDER BY date DESC, hour DESC LIMIT 500')
+        : env.DB.prepare('SELECT * FROM bookings WHERE date >= ? ORDER BY date, hour');
+      const { results } = await stmt.bind(today).all();
+      const unread = {};
+      try {
+        const u = await env.DB.prepare("SELECT booking_code, COUNT(*) AS n FROM messages WHERE direction = 'in' AND read_at IS NULL AND booking_code IS NOT NULL GROUP BY booking_code").all();
+        for (const r of u.results) unread[r.booking_code] = r.n;
+      } catch { /* Tabelle noch nicht angelegt */ }
+      const rows = await Promise.all(results.map(async (b) => ({ ...b, serviceLabel: serviceLabel(b.service), price: servicePrice(b.service), unread: unread[b.code] || 0, ...(await lcInfo(env, b)) })));
+      return json(200, { bookings: rows });
+    }
+
+    if (p === '/api/admin/export.csv' && req.method === 'GET') {
+      const { results } = await env.DB.prepare('SELECT * FROM bookings ORDER BY date, hour').all();
+      const header = ['Code', 'Datum', 'Von', 'Bis', 'Status', 'Leistung', 'Preis', 'Bezahlt', 'Ort', 'Zahlweise', 'VIN', 'Sprache', 'Name', 'Straße', 'PLZ', 'Ort', 'Bundesstaat', 'Land', 'E-Mail', 'Telefon', 'Anmerkung', 'Interne Notiz', 'Gebucht am'];
+      const rows = results.map((b) => [b.code, fmtDE(b.date), `${pad(b.hour)}:00`, `${pad(b.hour + 1)}:00`, b.status,
+        serviceLabel(b.service), servicePrice(b.service), b.payment_status === 'bezahlt' ? 'ja' : b.payment_status === 'angezahlt' ? `angezahlt (${amountDue(b)} €)` : 'nein', b.location === 'vorort' ? 'vor Ort' : b.location === 'remote' ? 'remote' : '', b.pay_method === 'vorort' ? 'bar/Karte vor Ort' : b.pay_method === 'anzahlung' ? `Anzahlung ${DEPOSIT_EUR} € + Rest vor Ort` : b.pay_method === 'online' ? 'online' : '', b.vin, b.lang, b.name, b.street, b.zip, b.city, b.state, b.country, b.email, b.phone, b.note, b.admin_note, b.created_at]);
+      const csv = '\uFEFF' + [header, ...rows].map((r) => r.map(csvCell).join(';')).join('\r\n');
+      return file(csv, 'text/csv; charset=utf-8', `vectratech-buchungen-${todayYMD()}.csv`);
+    }
+
+    if (p === '/api/admin/block' && req.method === 'POST') {
+      let body;
+      try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+      // Ganze Tage: alle freien Slots von "from" bis "to" (max. 92 Tage) blockieren
+      if (body.allDay) {
+        const from = str(body.from, 10), to = str(body.to, 10) || from;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || to < from) return json(400, { error: 'Ungültiger Zeitraum.' });
+        let blocked = 0, days = 0;
+        for (let d = from; d <= to && days < 92; d = addDays(d, 1), days++) {
+          const day = await slotsFor(env, d, { ignoreHorizon: true });
+          if (day.error || day.closed) continue;
+          for (const s of day.slots) {
+            if (s.status !== 'free') continue;
+            try {
+              await insertBooking(env, { code: randomCode(), date: d, hour: s.hour, name: 'Blockiert', email: '', note: str(body.reason, 200), status: 'blockiert' });
+              blocked++;
+            } catch { /* gerade gebucht – überspringen */ }
+          }
+        }
+        return json(200, { blocked, days });
+      }
+      const date = str(body.date, 10);
+      const hours = Array.isArray(body.hours) ? body.hours.map(Number).filter(Number.isInteger) : [];
+      const day = await slotsFor(env, date, { ignoreHorizon: true });
+      if (day.error) return json(400, day);
+      if (day.closed) return json(400, { error: 'An diesem Tag ist ohnehin geschlossen.' });
+      let blocked = 0;
+      for (const h of hours) {
+        const s = day.slots.find((x) => x.hour === h);
+        if (!s || s.status !== 'free') continue;
+        try {
+          await insertBooking(env, { code: randomCode(), date, hour: h, name: 'Blockiert', email: '', note: str(body.reason, 200), status: 'blockiert' });
+          blocked++;
+        } catch { /* gerade gebucht – überspringen */ }
+      }
+      return json(200, { blocked });
+    }
+
+    if (p === '/api/admin/day' && req.method === 'GET') {
+      const r = await slotsFor(env, url.searchParams.get('date'), { ignoreHorizon: true });
+      if (url.searchParams.get('all') !== '1' || r.error) return json(r.error ? 400 : 200, r);
+      // Admin-Verschieben: jede Stunde 6–23, auch außerhalb der Öffnungszeiten / im Vorlauf / an geschlossenen Tagen
+      const date = r.date;
+      const { results: rows } = await env.DB.prepare('SELECT hour, status FROM bookings WHERE date = ?').bind(date).all();
+      const byHour = new Map(rows.map((x) => [x.hour, x.status]));
+      const regular = new Set((r.slots || []).filter((x) => x.status === 'free').map((x) => x.hour));
+      const slots = [];
+      for (let h = 6; h <= 23; h++) {
+        const st = byHour.get(h);
+        const status = berlinEpoch(date, h) <= Date.now() ? 'past' : st === 'blockiert' ? 'blocked' : st ? 'booked' : regular.has(h) ? 'free' : 'extra';
+        slots.push({ hour: h, status });
+      }
+      return json(200, { date, closed: Boolean(r.closed), all: true, slots });
+    }
+
+    // Auftrag abschließen (Status erledigt), optional Kartenzahlung vor Ort vermerken und Bestätigung an den Kunden
+    const cm = p.match(/^\/api\/admin\/bookings\/([A-F0-9]{8})\/complete$/);
+    if (cm && req.method === 'POST') {
+      const b = await byCode(env, cm[1]);
+      if (!b || b.status === 'blockiert') return json(404, { error: 'Buchung nicht gefunden.' });
+      if (b.status === 'reserviert') return json(400, { error: 'Die Zahlung dieser Reservierung ist noch offen.' });
+      let body;
+      try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+      const nb = { ...b, status: 'erledigt' };
+      if (body.paidOnSite && b.payment_status !== 'bezahlt') { nb.payment_status = 'bezahlt'; nb.paid_at = new Date().toISOString(); }
+      await env.DB.prepare('UPDATE bookings SET status = ?, payment_status = ?, paid_at = ? WHERE code = ?')
+        .bind('erledigt', nb.payment_status || null, nb.paid_at || null, b.code).run();
+      let mailed = false;
+      if (body.notify && b.email && mailEnabled(env)) mailed = (await notifyCompleted(env, nb)).ok;
+      const note = await addAdminLog(env, nb, '✓ Auftrag abgeschlossen' + (nb.payment_status === 'bezahlt' && b.payment_status !== 'bezahlt' ? (b.payment_status === 'angezahlt' ? `, Restzahlung ${euro(restDue(b))} vor Ort erhalten` : ', Kartenzahlung vor Ort erhalten') : '') + (mailed ? ', Bestätigung per Mail gesendet' : body.notify ? ', Bestätigungsmail FEHLGESCHLAGEN' : ''));
+      let lc = null;
+      if (nb.payment_status === 'bezahlt' && lcEligible(nb) && !nb.lc_approved_at) lc = await lcApprove(env, { ...nb, admin_note: note }, 'Zahlung vor Ort');
+      const after = await byCode(env, b.code);
+      return json(200, { ok: true, mailed, lc, booking: { ...nb, admin_note: after?.admin_note ?? note, lc_approved_at: after?.lc_approved_at || null, ...(await lcInfo(env, after || nb)) } });
+    }
+
+    // Termin durch den Admin verschieben (auch kurzfristig), optional mit Mail an den Kunden
+    const vm = p.match(/^\/api\/admin\/bookings\/([A-F0-9]{8})\/move$/);
+    if (vm && req.method === 'POST') {
+      const b = await byCode(env, vm[1]);
+      if (!b || b.status === 'blockiert') return json(404, { error: 'Buchung nicht gefunden.' });
+      let body;
+      try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+      const date = str(body.date, 10), hour = Number(body.hour);
+      if (!Number.isInteger(hour)) return json(400, { error: 'Ungültige Uhrzeit.' });
+      if (date === b.date && hour === b.hour) return json(400, { error: 'Das ist bereits der aktuelle Termin.' });
+      // Admin darf auch außerhalb der Öffnungszeiten, im Vorlauf und an geschlossenen Tagen verschieben
+      if (hour < 0 || hour > 23) return json(400, { error: 'Ungültige Uhrzeit.' });
+      const day = dayInfo(date, { ignoreHorizon: true });
+      if (day.error) return json(400, day);
+      if (berlinEpoch(date, hour) <= Date.now()) return json(400, { error: 'Dieser Zeitpunkt liegt in der Vergangenheit.' });
+      const there = await env.DB.prepare('SELECT code, status FROM bookings WHERE date = ? AND hour = ?').bind(date, hour).first();
+      if (there && there.status !== 'blockiert') return json(409, { error: 'Dieser Slot ist schon belegt.' });
+      let lifted = false;
+      if (there) { await env.DB.prepare("DELETE FROM bookings WHERE code = ? AND status = 'blockiert'").bind(there.code).run(); lifted = true; }
+      let res;
+      try {
+        res = await env.DB.prepare('UPDATE bookings SET date = ?, hour = ?, reschedules = reschedules + 1, reminder_sent = NULL WHERE code = ? AND date = ? AND hour = ?')
+          .bind(date, hour, b.code, b.date, b.hour).run();
+      } catch (e) {
+        if (String(e.message).includes('UNIQUE')) return json(409, { error: 'Dieser Slot ist schon belegt.' });
+        throw e;
+      }
+      if (!res.meta?.changes) return json(409, { error: 'Der Termin wurde gerade geändert – bitte neu laden.' });
+      const nb = { ...b, date, hour, reschedules: (b.reschedules || 0) + 1, reminder_sent: null };
+      let mailed = false;
+      if (body.notify && b.email && mailEnabled(env)) mailed = (await notifyMovedByAdmin(env, b, nb, url.origin, String(body.reason || '').replace(/\r\n/g, '\n').trim().slice(0, 1000))).ok;
+      const note = await addAdminLog(env, nb, `⇄ Verschoben von ${fmtDE(b.date)} ${pad(b.hour)}:00 auf ${fmtDE(date)} ${pad(hour)}:00` + (lifted ? ' (Sperre dort aufgehoben)' : '') + (mailed ? ', Kunde per Mail informiert' : body.notify ? ', Mail an Kunden FEHLGESCHLAGEN' : ''));
+      return json(200, { ok: true, mailed, booking: { ...nb, admin_note: note, serviceLabel: serviceLabel(nb.service), price: servicePrice(nb.service) } });
+    }
+
+    // Web-Push: Gerät an-/abmelden, Testnachricht
+    if (p === '/api/admin/push/key' && req.method === 'GET') return json(200, { key: pushEnabled(env) ? env.VAPID_PUBLIC_KEY : null });
+    if (p === '/api/admin/push/subscribe' && req.method === 'POST') {
+      if (!pushEnabled(env)) return json(503, { error: 'Push ist auf dem Server noch nicht eingerichtet.' });
+      let body;
+      try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+      const ep = str(body.endpoint, 1000), k = body.keys || {};
+      if (!/^https:\/\//.test(ep) || !k.p256dh || !k.auth) return json(400, { error: 'Ungültige Anmeldung.' });
+      await env.DB.prepare('INSERT INTO push_subs (endpoint, p256dh, auth, label, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth')
+        .bind(ep, str(k.p256dh, 200), str(k.auth, 100), str(body.label, 80) || null, new Date().toISOString()).run();
+      await pushOwner(env, { title: '🔔 Benachrichtigungen aktiv', body: 'Du bekommst jetzt neue Buchungen und Kundenantworten aufs Gerät.', tag: 'welcome' });
+      return json(200, { ok: true });
+    }
+    if (p === '/api/admin/push/unsubscribe' && req.method === 'POST') {
+      let body;
+      try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+      await env.DB.prepare('DELETE FROM push_subs WHERE endpoint = ?').bind(str(body.endpoint, 1000)).run();
+      return json(200, { ok: true });
+    }
+
+    // Anhang einer eingegangenen Mail abrufen
+    const atm = p.match(/^\/api\/admin\/messages\/(\d+)\/attachments\/([0-9a-f-]{36})$/);
+    if (atm && req.method === 'GET') {
+      const msg = await env.DB.prepare('SELECT resend_id, attachments FROM messages WHERE id = ?').bind(Number(atm[1])).first();
+      if (!msg?.resend_id) return json(404, { error: 'Nachricht nicht gefunden.' });
+      let list;
+      try { list = await receivedAttachments(env, msg.resend_id); } catch (e) { return json(502, { error: 'Anhang bei Resend nicht abrufbar.' }); }
+      const a = list.find((x) => x.id === atm[2]);
+      if (!a?.download_url) return json(404, { error: 'Anhang nicht gefunden.' });
+      const f = await fetch(a.download_url);
+      if (!f.ok) return json(502, { error: 'Anhang konnte nicht geladen werden.' });
+      const name = String(a.filename || 'anhang').replace(/[^\w.\- ]+/g, '_');
+      return new Response(f.body, { headers: { 'Content-Type': a.content_type || 'application/octet-stream',
+        'Content-Disposition': 'inline; filename="' + name + '"', 'Cache-Control': 'private, max-age=600', 'X-Content-Type-Options': 'nosniff' } });
+    }
+
+    // LiveCockpit-Generator: FIN -> Freigabecode + MGU-Store-Link, optional direkt freischalten
+    if (p === '/api/admin/livecockpit/generate' && req.method === 'POST') {
+      let body;
+      try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+      const vin = str(body.vin, 30).toUpperCase().replace(/[\s-]/g, '');
+      if (!VIN_RE.test(vin)) return json(400, { error: 'Bitte eine gültige FIN eingeben (17 Zeichen, ohne I, O, Q).' });
+      const code = await lcCode(vin);
+      const out = { lcCode: lcFormat(code), lcUrl: await lcCatalogUrl(env, code), lcReady: Boolean(env.GH_GATE_TOKEN) };
+      if (body.approve) {
+        if (!env.GH_GATE_TOKEN) return json(503, { error: 'GitHub-Token (GH_GATE_TOKEN) ist nicht eingerichtet.' });
+        // Bezeichnung ist öffentlich: nur Datum + Freitext ohne FIN/Namen
+        const label = ('Manuell ' + new Date().toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' }) + (body.label ? ' ' + str(body.label, 20) : '')).replace(/[A-HJ-NPR-Z0-9]{17}/gi, '');
+        const r = await lcDispatch(env, code, label);
+        if (!r.ok) return json(502, { error: 'GitHub ' + r.status + ': ' + (await r.text()).slice(0, 160) });
+        out.approved = true;
+      }
+      return json(200, out);
+    }
+
+    // LiveCockpit manuell freischalten
+    const lm = p.match(/^\/api\/admin\/bookings\/([A-F0-9]{8})\/livecockpit$/);
+    if (lm && req.method === 'POST') {
+      const b = await byCode(env, lm[1]);
+      if (!lcEligible(b)) return json(400, { error: 'Diese Buchung hat keine FIN für LiveCockpit.' });
+      if (b.lc_approved_at) return json(200, { ok: true, already: true, ...(await lcInfo(env, b)) });
+      const r = await lcApprove(env, b, 'manuell im Admin');
+      if (!r.ok) return json(502, { error: r.error || 'Freischaltung fehlgeschlagen.' });
+      const after = await byCode(env, b.code);
+      return json(200, { ok: true, adminNote: after.admin_note, ...(await lcInfo(env, after)) });
+    }
+
+    // Mailverlauf einer Buchung (markiert Antworten als gelesen)
+    const hm = p.match(/^\/api\/admin\/bookings\/([A-F0-9]{8})\/messages$/);
+    if (hm && req.method === 'GET') {
+      const { results } = await env.DB.prepare('SELECT id, direction, from_addr, to_addr, subject, body, created_at, read_at, attachments FROM messages WHERE booking_code = ? ORDER BY created_at, id').bind(hm[1]).all();
+      for (const m of results) { try { m.attachments = m.attachments ? JSON.parse(m.attachments) : []; } catch { m.attachments = []; } }
+      await env.DB.prepare("UPDATE messages SET read_at = ? WHERE booking_code = ? AND direction = 'in' AND read_at IS NULL").bind(new Date().toISOString(), hm[1]).run();
+      return json(200, { messages: results, replyEnabled: Boolean(env.REPLY_DOMAIN) });
+    }
+
+    // Freie Nachricht an den Kunden einer Buchung
+    const mm = p.match(/^\/api\/admin\/bookings\/([A-F0-9]{8})\/message$/);
+    if (mm && req.method === 'POST') {
+      const b = await byCode(env, mm[1]);
+      if (!b || !b.email) return json(404, { error: 'Buchung nicht gefunden.' });
+      if (!mailEnabled(env)) return json(503, { error: 'Mailversand ist nicht eingerichtet.' });
+      if (await limited(env, 'adminmsg', 30, 3_600_000)) return json(429, { error: 'Zu viele Nachrichten – bitte später erneut.' });
+      let body;
+      try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+      const subject = str(body.subject, 200), text = String(body.text || '').replace(/\r\n/g, '\n').trim().slice(0, 5000);
+      if (!subject || text.length < 5) return json(400, { error: 'Betreff und Text dürfen nicht leer sein.' });
+      const r = await sendOne(env, customerMail(env, b, { subject, text }));
+      if (!r.ok) return json(502, { error: 'Mail konnte nicht gesendet werden.' });
+      const stamp = new Date().toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      const log = '✉ ' + stamp + ' Mail gesendet: ' + subject;
+      const note = [b.admin_note, log].filter(Boolean).join('\n').slice(-1000);
+      await env.DB.prepare('UPDATE bookings SET admin_note = ? WHERE code = ?').bind(note, b.code).run();
+      return json(200, { ok: true, adminNote: note });
+    }
+
+    const am = p.match(/^\/api\/admin\/bookings\/([A-F0-9]{8})$/);
+    if (am) {
+      const b = await byCode(env, am[1]);
+      if (!b) return json(404, { error: 'Buchung nicht gefunden.' });
+      if (req.method === 'PATCH') {
+        let body;
+        try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+        if (body.status !== undefined) {
+          if (!STATUSES.includes(body.status) || body.status === 'blockiert' || b.status === 'blockiert')
+            return json(400, { error: 'Ungültiger Status.' });
+          await env.DB.prepare('UPDATE bookings SET status = ? WHERE code = ?').bind(body.status, b.code).run();
+        }
+        if (body.adminNote !== undefined)
+          await env.DB.prepare('UPDATE bookings SET admin_note = ? WHERE code = ?').bind(str(body.adminNote, 1000) || null, b.code).run();
+        return json(200, await byCode(env, b.code));
+      }
+      if (req.method === 'DELETE') {
+        await env.DB.prepare('DELETE FROM bookings WHERE code = ?').bind(b.code).run();
+        if (url.searchParams.get('notify') === '1') ctx.waitUntil(notifyCancelled(env, b, true));
+        return json(200, { ok: true });
+      }
+    }
+  }
+
+  return json(404, { error: 'Unbekannter Endpunkt.' });
+}
+
+export default {
+  async fetch(req, env, ctx) {
+    const cors = corsHeaders(req, env);
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    let res;
+    try {
+      res = await handle(req, env, ctx);
+    } catch (err) {
+      console.error(err);
+      res = new Response(JSON.stringify({ error: 'Serverfehler.' }), {
+        status: 500, headers: { 'Content-Type': 'application/json; charset=utf-8', ...BASE_HEADERS },
+      });
+    }
+    for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
+    return res;
+  },
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(runScheduled(env, ctx).catch((e) => console.error('Cron fehlgeschlagen:', e)));
+  },
+};
