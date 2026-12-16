@@ -194,7 +194,7 @@ function renderRow(b, i) {
     if (b.vin) who.append(el('span', { className: 'pay-tag', textContent: `VIN ${b.vin}` }));
     if (b.lcCode) who.append(lcBox(b));
     if (b.reschedules) who.append(el('span', { className: 'pay-tag', textContent: `${b.reschedules}× verschoben` }));
-    if (b.openDue > 0 && !['reserviert', 'nicht_erschienen'].includes(b.status) && (b.location === 'vorort' || b.pay_method === 'vorort' || b.payment_status === 'angezahlt')) who.append(tapPayBtn(b));
+    if (canTapPay(b)) who.append(tapPayBtn(b));
   }
   if (!blocked) {
     who.append(el('a', { href: `mailto:${b.email}`, textContent: b.email }));
@@ -292,9 +292,10 @@ const payDetail = (b) => [
   b.onlinePaid ? `${b.onlinePaid} € ${b.onlineProvider || ''} online`.replace('  ', ' ') : '',
   b.onsite_amount ? `${b.onsite_amount} € vor Ort${b.onsite_tx ? ` · TX ${b.onsite_tx}` : ''}` : '',
 ].filter(Boolean).join(' + ');
-function tapPayBtn(b) {
+const canTapPay = (b) => b.openDue > 0 && !['reserviert', 'nicht_erschienen', 'blockiert'].includes(b.status) && (b.location === 'vorort' || b.pay_method === 'vorort' || b.payment_status === 'angezahlt');
+function tapPayBtn(b, className = 'lc-btn primary tap-pay') {
   const amount = Number(b.openDue).toFixed(2);
-  const btn = el('button', { type: 'button', className: 'lc-btn primary tap-pay', textContent: `💳 ${b.payment_status === 'angezahlt' ? 'Rest ' : ''}${b.openDue} € kassieren` });
+  const btn = el('button', { type: 'button', className, textContent: `💳 ${b.payment_status === 'angezahlt' ? 'Rest ' : ''}${b.openDue} € kassieren` });
   const key = state.info && state.info.sumupAffiliateKey;
   if (!key) { btn.disabled = true; btn.title = 'SUMUP_AFFILIATE_KEY ist im Worker noch nicht gesetzt'; return btn; }
   btn.title = 'Öffnet die SumUp-App mit dem Betrag – dort Tap to Pay wählen';
@@ -327,8 +328,17 @@ async function handleTapReturn() {
   if (!code || !tx) return toast(`Zahlung erfolgreich, aber Auftrag/Transaktion unbekannt – bitte manuell als bezahlt abschließen${tx ? ` (TX ${tx})` : ''}`, true);
   const r = await api(`/api/admin/bookings/${code}/tap-paid`, { method: 'POST', body: JSON.stringify({ txCode: tx }) });
   if (!r.ok) return toast(r.data.error || 'Zahlung konnte nicht verbucht werden', true);
-  toast(r.data.checked ? 'Zahlung bei SumUp bestätigt und verbucht ✓' : 'Zahlung verbucht ✓ (nicht bei SumUp geprüft)');
+  const paidMsg = r.data.checked ? 'Zahlung bei SumUp bestätigt' : 'Zahlung verbucht (nicht bei SumUp geprüft)';
+  // Bezahlt → Auftrag automatisch abschließen (wie „✓ Abschließen“, Bestätigungsmail wie dort voreingestellt)
+  const bk = r.data.booking || {};
+  if (bk.status && bk.status !== 'erledigt') {
+    const notify = Boolean(bk.email && state.mailEnabled);
+    const c = await api(`/api/admin/bookings/${code}/complete`, { method: 'POST', body: JSON.stringify({ notify, paidOnSite: false }) });
+    if (!c.ok) toast(`${paidMsg} ✓ – Abschließen fehlgeschlagen: ${c.data.error || 'Fehler'}`, true);
+    else toast(`${paidMsg} ✓ – Auftrag abgeschlossen${c.data.mailed ? ', Bestätigung gesendet' : notify ? ', Mail fehlgeschlagen' : ''}`, notify && !c.data.mailed);
+  } else toast(`${paidMsg} ✓`);
   await load();
+  liveKey = ''; renderLive();
 }
 
 // ───────── Auftrag abschließen ─────────
@@ -859,6 +869,7 @@ function renderLive() {
   const body = el('div', { className: 'live-body' }, info, cnt);
   if (cur) { const bar = el('div', { className: 'live-bar' }, el('i')); bar.firstChild.style.width = `${pct.toFixed(1)}%`; body.append(bar); }
   const acts = el('div', { className: 'live-acts' });
+  if (canTapPay(b)) acts.append(tapPayBtn(b, 'small live-pay'));
   if (b.phone) acts.append(el('a', { className: 'ghost small', href: `tel:${b.phone.replace(/[^\d+]/g, '')}`, textContent: `📞 ${b.phone}` }));
   const wa = b.phone && b.phone.replace(/[^\d]/g, '');
   if (wa) acts.append(el('a', { className: 'ghost small', href: `https://wa.me/${wa}`, target: '_blank', rel: 'noopener', textContent: '💬 WhatsApp' }));
