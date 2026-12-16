@@ -1,0 +1,74 @@
+/* Kundenbewertungen (Startseite) */
+.rv-sec{border-top:1px solid var(--line)}
+.rv-top{display:flex;flex-wrap:wrap;gap:24px 40px;align-items:flex-end;justify-content:space-between;margin-bottom:34px}
+.rv-top .sec-head{margin-bottom:0}
+.rv-sum{display:flex;align-items:center;gap:16px}
+.rv-avg{font:700 56px/1 var(--cond);color:var(--text)}
+.rv-sum .rv-stars{font-size:22px}
+.rv-sum small{display:block;color:var(--muted);font-size:14px;margin-top:4px}
+.rv-stars{color:var(--accent);letter-spacing:2px;white-space:nowrap;line-height:1}
+.rv-stars .off{color:var(--line)}
+.rv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.rv-card{display:flex;flex-direction:column;gap:10px;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:22px 22px 20px}
+.rv-card p{white-space:pre-line;word-break:break-word;line-height:1.55}
+.rv-card .rv-more-txt{background:none;border:0;padding:0;color:var(--accent-text);font:600 14px var(--sans);cursor:pointer;align-self:flex-start;-webkit-appearance:none;appearance:none}
+.rv-foot{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:auto;font-size:14px;color:var(--muted)}
+.rv-foot strong{color:var(--text);font-weight:600}
+.rv-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;color:#17603f;background:#e3f5ec;border:1px solid #b9e4cf}
+.rv-badge svg{width:12px;height:12px}
+.rv-pics{display:flex;gap:8px;flex-wrap:wrap}
+.rv-pics button{padding:0;border:0;background:none;cursor:zoom-in;border-radius:10px;overflow:hidden;-webkit-appearance:none;appearance:none}
+.rv-pics img{width:78px;height:78px;object-fit:cover;background:var(--line)}
+.rv-empty{color:var(--muted);padding:28px;border:1px dashed var(--line);border-radius:var(--radius);text-align:center}
+.rv-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+.rv-actions .btn-ghost{background:transparent;border-color:var(--line);color:var(--text)}
+.rv-actions .btn-ghost:hover{border-color:var(--accent)}
+.rv-note{margin-top:18px;font-size:14px;color:var(--muted);max-width:60em}
+.rv-flash{margin:0 0 22px;padding:14px 18px;border-radius:12px;background:#e3f5ec;border:1px solid #b9e4cf;color:#17603f;font-weight:500}
+.rv-flash.bad{background:#fdecee;border-color:#f6c4cb;color:#8a1f2d}
+
+/* Formular-Dialog */
+.rv-dlg{width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:auto;padding:0;border:0;border-radius:18px;background:var(--card);color:var(--text);box-shadow:0 40px 100px -20px rgba(14,18,26,.55)}
+.rv-dlg::backdrop{background:rgba(14,18,26,.55);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.rv-dlg form{padding:28px 26px 24px;display:grid;gap:16px}
+.rv-dlg h3{font-size:32px;margin-right:40px}
+.rv-x{position:absolute;top:14px;right:14px;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:22px;line-height:1;cursor:pointer;-webkit-appearance:none;appearance:none}
+.rv-dlg label,.rv-dlg legend{display:block;font-weight:600;font-size:15px;margin-bottom:6px}
+.rv-dlg fieldset{border:0}
+.rv-dlg input[type=text],.rv-dlg input[type=email],.rv-dlg textarea{width:100%;font:400 16px/1.4 var(--sans);color:var(--text);background:#fff;border:1px solid #cfc9bf;border-radius:10px;padding:12px 14px;-webkit-appearance:none;appearance:none}
+.rv-dlg textarea{min-height:120px;resize:vertical}
+.rv-dlg input:focus,.rv-dlg textarea:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+.rv-hint{font-size:13px;color:var(--muted);margin-top:6px;line-height:1.45}
+.rv-pick{display:flex;gap:4px;flex-direction:row-reverse;justify-content:flex-end}
+.rv-pick input{position:absolute;opacity:0;width:1px;height:1px}
+.rv-pick label{font-size:38px;line-height:1;color:var(--line);cursor:pointer;margin:0;padding:0 2px;transition:color .12s,transform .12s}
+.rv-pick label:hover,.rv-pick label:hover ~ label,.rv-pick input:checked ~ label{color:var(--accent)}
+.rv-pick input:focus-visible + label{outline:2px solid var(--accent);border-radius:6px}
+.rv-files{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.rv-thumb{position:relative}
+.rv-thumb img{width:72px;height:72px;object-fit:cover;border-radius:10px}
+.rv-thumb button{position:absolute;top:-8px;right:-8px;width:24px;height:24px;border-radius:50%;border:0;background:var(--ink);color:#fff;font-size:14px;line-height:1;cursor:pointer;-webkit-appearance:none;appearance:none}
+.rv-dlg .rv-add{display:inline-flex;align-items:center;justify-content:center;width:72px;height:72px;border:1px dashed #cfc9bf;border-radius:10px;font-size:28px;color:var(--muted);cursor:pointer;margin:0 !important}
+.rv-add input{position:absolute;opacity:0;width:1px;height:1px}
+.rv-consent{display:flex !important;gap:10px;align-items:flex-start;font-weight:400 !important;font-size:14px !important;line-height:1.45;color:var(--muted)}
+.rv-consent input{margin-top:3px;width:18px;height:18px;accent-color:var(--accent);flex:none}
+.rv-consent a{color:var(--accent-text)}
+.rv-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.rv-err{color:#a3243a;font-size:14px;min-height:1em}
+.rv-dlg .btn-primary{width:100%;-webkit-appearance:none;appearance:none}
+.rv-dlg .btn-primary[disabled]{opacity:.6;cursor:wait}
+.rv-linked{padding:12px 14px;border-radius:10px;background:#e3f5ec;border:1px solid #b9e4cf;color:#17603f;font-size:14px}
+.rv-done{text-align:center;padding:10px 0 4px}
+.rv-done p{margin-top:10px;color:var(--muted)}
+.rv-zoom{max-width:min(92vw,1200px);max-height:92dvh;padding:0;border:0;border-radius:12px;background:#000}
+.rv-zoom img{max-width:min(92vw,1200px);max-height:92dvh;object-fit:contain}
+.rv-zoom::backdrop{background:rgba(5,7,11,.85)}
+@media (max-width:640px){
+  .rv-avg{font-size:44px}
+  .rv-grid{grid-template-columns:1fr}
+  .rv-actions .btn{width:100%}
+}
+.rv-body{display:contents}
+.rv-body[hidden]{display:none}
+#bewertungen [hidden],.rv-dlg [hidden]{display:none !important}
+.rv-part{background:linear-gradient(90deg,var(--accent) var(--f),var(--line) var(--f));-webkit-background-clip:text;background-clip:text;color:transparent}

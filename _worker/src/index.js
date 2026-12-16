@@ -571,9 +571,18 @@ function notifyReminder(env, b) {
   return sendMails(env, [customerMail(env, b, { subject: `${m(L, 'subjReminder')} – ${CONFIG.businessName}`, text: reminderText(b, L) })]);
 }
 // Cron (alle 5 Min.): Erinnerung 1 h vorher an bestätigte Termine, abgelaufene Reservierungen freigeben
+// Nicht veröffentlichte Bewertungen (neu/ausgeblendet) samt Fotos 180 Tage nach Eingang löschen (siehe Datenschutzerklärung)
+async function purgeOldReviews(env) {
+  const limit = new Date(Date.now() - 180 * 86_400_000).toISOString();
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM review_images WHERE review_id IN (SELECT id FROM reviews WHERE status != 'freigegeben' AND created_at < ?)").bind(limit),
+    env.DB.prepare("DELETE FROM reviews WHERE status != 'freigegeben' AND created_at < ?").bind(limit),
+  ]);
+}
 async function runScheduled(env, ctx) {
   if (!apiOrigin) apiOrigin = env.API_ORIGIN || 'https://vectratech-termine.vectratech.workers.dev';
   await purgeExpiredHolds(env, ctx);
+  await purgeOldReviews(env).catch((e) => console.error('Bewertungen aufräumen fehlgeschlagen:', e?.message || e));
   if (!mailEnabled(env)) return;
   const today = todayYMD();
   const { results } = await env.DB.prepare(

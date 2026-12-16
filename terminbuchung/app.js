@@ -52,6 +52,20 @@ function localFull(ymd, hour) {
 const svcLabel = (s) => s.labels?.[lang] || (lang === 'de' ? s.label : s.labelEn || s.label);
 const svcById = (id) => (state.config?.services || []).find((s) => s.id === id);
 
+// Kompakter Hinweis auf die Kundenbewertungen (Startseite), nur wenn es freigegebene gibt
+let rvMini = null;
+function renderRvMini() {
+  const a = document.getElementById('rvMini');
+  if (!a || !rvMini || !rvMini.count) return;
+  a.href = `../${langQuery()}#bewertungen`;
+  document.getElementById('rvMiniStars').style.setProperty('--f', `${(rvMini.avg / 5) * 100}%`);
+  document.getElementById('rvMiniAvg').textContent = rvMini.avg.toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  document.getElementById('rvMiniTxt').textContent = t(rvMini.count === 1 ? 'rvMini1' : 'rvMini', { n: rvMini.count });
+  a.setAttribute('aria-label', `${rvMini.avg} / 5 · ${t(rvMini.count === 1 ? 'rvMini1' : 'rvMini', { n: rvMini.count })}`);
+  a.hidden = false;
+}
+fetch(`${API}/api/reviews`).then((r) => (r.ok ? r.json() : null)).then((d) => { rvMini = d; renderRvMini(); }).catch(() => {});
+
 function applyLang(next, { persist = true } = {}) {
   lang = LANGS[next] && window.I18N[next] ? next : 'de';
   document.documentElement.lang = lang;
@@ -64,6 +78,7 @@ function applyLang(next, { persist = true } = {}) {
   const q = langQuery();
   $('#homeLink').href = `../${q}`; $('#homeLink').title = t('homeTitle');
   $('#footHome').href = `../${q}`;
+  renderRvMini();
   $('#footPrivacy').href = lang === 'de' ? '../datenschutz.html' : '../privacy.html';
   $('#footWithdrawal').href = lang === 'de' ? '../widerrufsbelehrung.html' : '../widerrufsbelehrung.html#en';
   document.querySelectorAll('.binding-link').forEach((l) => { l.href = $('#footWithdrawal').href; });
