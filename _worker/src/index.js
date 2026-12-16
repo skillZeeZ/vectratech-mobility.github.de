@@ -32,7 +32,7 @@ const SERVICE_EN = {
 };
 const serviceLabel = (id, lang) => (!CONFIG.services[id] ? '' : lang ? m(normLang(lang), `svc_${id}`) : CONFIG.services[id].label);
 const servicePrice = (id) => CONFIG.services[id]?.price || 0;
-const euro = (n) => `${n} €`;
+const euro = (n) => `${Number.isInteger(Number(n)) ? Number(n) : Number(n).toFixed(2).replace('.', ',')} €`;
 const SESSION_MS = 12 * 3_600_000;
 const STATUSES = ['reserviert', 'offen', 'erledigt', 'nicht_erschienen', 'blockiert'];
 const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/; // 17 Zeichen, ohne I, O, Q
@@ -637,11 +637,11 @@ const onlinePaid = (b) => (b.checkout_id && isSettled(b) ? (isDeposit(b) ? amoun
 // Tatsächlich eingegangen: voller Preis (bezahlt) bzw. Anzahlung (angezahlt)
 const paidTotal = (b) => (b.payment_status === 'bezahlt' ? servicePrice(b.service) : b.payment_status === 'angezahlt' ? amountDue(b) : 0);
 const isSettled = (b) => b.payment_status === 'bezahlt' || b.payment_status === 'angezahlt';
-function payProvider(env, b) {
+function payProvider(env, b, amount = amountDue(b)) {
   // b.country ist der deutsche Ländername (z. B. „Vereinigte Staaten“), ältere/Admin-Daten evtl. der Code
   const c = String(b.country || 'DE').trim();
   const inEea = EEA.some((x) => x === c.toUpperCase() || countryName(x) === c);
-  const stripeCheaper = inEea && amountDue(b) >= STRIPE_MIN_EUR;
+  const stripeCheaper = inEea && amount >= STRIPE_MIN_EUR;
   if (stripeEnabled(env) && (stripeCheaper || !sumupEnabled(env))) return 'stripe';
   return sumupEnabled(env) ? 'sumup' : '';
 }
@@ -748,6 +748,7 @@ async function fetchPayment(env, checkoutId) {
 async function markPaidIfPaid(env, ctx, checkoutId, origin) {
   const c = await fetchPayment(env, checkoutId);
   if (!c) return null;
+  if (/^EX\d+/i.test(String(c.ref || c.code || ''))) { await markExtraPaid(env, c); return null; } // Zusatzzahlung, keine Buchungszahlung
   const code = c.code;
   if (!c.paid || !/^[A-F0-9]{8}$/.test(code)) return null;
   const b = await byCode(env, code);
@@ -766,6 +767,68 @@ async function markPaidIfPaid(env, ctx, checkoutId, origin) {
   }
   return nb;
 }
+// ───────── Zahlungslink mit eigenem Betrag (Zusatzzahlung zu einer Buchung) ─────────
+// Öffentlicher Link /api/extra/<id>.<token>: erzeugt bei jedem Klick einen frischen Checkout (SumUp oder Stripe,
+// gleiche Wahl wie bei Buchungen: Stripe nur im EWR ab STRIPE_MIN_EUR). Erkennung über Webhook oder Rücksprung.
+const extraToken = async (env, id) => (await hmacHex(env.ADMIN_PASSWORD, `extra-pay:${id}`)).slice(0, 32);
+const extraUrl = async (env, origin, id) => `${origin}/api/extra/${id}.${await extraToken(env, id)}`;
+const extraRef = (x) => `EX${x.id}`;
+async function markExtraPaid(env, c) {
+  const id = Number(String(c.ref || c.code).match(/^EX(\d+)/i)[1]);
+  const x = await env.DB.prepare('SELECT * FROM extra_payments WHERE id = ?').bind(id).first();
+  if (!x || x.status === 'bezahlt' || !c.paid) return x;
+  if (c.currency !== 'EUR' || Number(c.amount) < Number(x.amount)) return x; // Betrag passt nicht
+  const res = await env.DB.prepare("UPDATE extra_payments SET status = 'bezahlt', paid_at = ?, checkout_id = ?, provider = ? WHERE id = ? AND status != 'bezahlt'")
+    .bind(new Date().toISOString(), c.id, c.provider, id).run();
+  if (res.meta?.changes) {
+    const b = await byCode(env, x.booking_code);
+    if (b) await addAdminLog(env, b, `💶 Zahlungslink ${euro(x.amount)} bezahlt (${c.provider})${x.title ? ': ' + x.title : ''}`).catch(() => {});
+  }
+  return { ...x, status: 'bezahlt' };
+}
+async function extraCheckout(env, x, b, link, origin) {
+  const L = normLang(b?.lang);
+  const what = `${CONFIG.businessName}: ${x.title || (L === 'de' ? 'Zahlung' : 'Payment')} (Code ${x.booking_code})`;
+  if (payProvider(env, b || {}, Number(x.amount)) === 'stripe') {
+    const params = {
+      mode: 'payment', 'allowed_payment_method_types[0]': 'card', 'line_items[0][quantity]': '1',
+      'line_items[0][price_data][currency]': 'eur', 'line_items[0][price_data][unit_amount]': String(Math.round(Number(x.amount) * 100)),
+      'line_items[0][price_data][product_data][name]': x.title || (L === 'de' ? 'Zahlung' : 'Payment'),
+      'line_items[0][price_data][product_data][description]': `${CONFIG.businessName}, Code ${x.booking_code}`,
+      client_reference_id: extraRef(x), 'metadata[extra]': String(x.id), 'metadata[code]': x.booking_code,
+      'payment_intent_data[description]': what, 'payment_intent_data[metadata][code]': x.booking_code,
+      success_url: `${link}?fertig=1`, cancel_url: link, locale: STRIPE_LOCALES[L] || 'auto',
+      'custom_text[submit][message]': KU_NOTE[L] || KU_NOTE.de,
+    };
+    if (b?.email) params.customer_email = b.email;
+    const r = await stripe(env, '/checkout/sessions', params);
+    const s = await r.json().catch(() => ({}));
+    if (!r.ok || !s.url) { console.error('Stripe-Zahlungslink fehlgeschlagen:', r.status, JSON.stringify(s?.error || s).slice(0, 300)); return null; }
+    return { id: s.id, url: s.url, provider: 'Stripe' };
+  }
+  const r = await sumup(env, '/checkouts', { method: 'POST', body: JSON.stringify({
+    checkout_reference: `${extraRef(x)}-${Date.now()}`, amount: Number(x.amount), currency: 'EUR', merchant_code: await merchantCode(env),
+    description: `${what}. ${KU_NOTE[L] || KU_NOTE.de}`, return_url: `${origin}/api/sumup/webhook`, redirect_url: `${link}?fertig=1`,
+    hosted_checkout: { enabled: true } }) });
+  const c = await r.json().catch(() => ({}));
+  if (!r.ok || !c.hosted_checkout_url) { console.error('SumUp-Zahlungslink fehlgeschlagen:', r.status, JSON.stringify(c).slice(0, 300)); return null; }
+  return { id: c.id, url: c.hosted_checkout_url, provider: 'SumUp' };
+}
+function extraPage(lang, kind, x) {
+  const de = normLang(lang) === 'de';
+  const T = {
+    paid: de ? ['Vielen Dank!', `Deine Zahlung über ${euro(x.amount)} ist eingegangen.`] : ['Thank you!', `Your payment of ${euro(x.amount)} has been received.`],
+    pending: de ? ['Zahlung wird geprüft', 'Falls du gerade bezahlt hast, kann die Bestätigung einen Moment dauern. Lade die Seite gleich neu.'] : ['Checking payment', 'If you just paid, confirmation may take a moment. Please reload this page shortly.'],
+    gone: de ? ['Link nicht mehr gültig', 'Dieser Zahlungslink wurde zurückgezogen. Bitte melde dich bei uns.'] : ['Link no longer valid', 'This payment link has been withdrawn. Please contact us.'],
+    error: de ? ['Zahlung gerade nicht möglich', 'Bitte versuche es später erneut oder melde dich bei uns.'] : ['Payment currently unavailable', 'Please try again later or contact us.'],
+  }[kind];
+  const h = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  const html = `<!DOCTYPE html><html lang="${de ? 'de' : 'en'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${h(CONFIG.businessName)}</title>` +
+    `<body style="font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1.25rem;text-align:center;color:#111"><h1 style="font-size:1.5rem">${h(T[0])}</h1><p>${h(T[1])}</p>` +
+    `<p style="color:#666;font-size:.9rem">${h(CONFIG.businessName)} · Code ${h(x?.booking_code || '')}</p></body></html>`;
+  return new Response(html, { status: kind === 'gone' ? 410 : 200, headers: { 'Content-Type': 'text/html; charset=utf-8', ...BASE_HEADERS } });
+}
+
 const holdExpired = (b) => b.status === 'reserviert' && Date.now() - Date.parse(b.created_at) > CONFIG.paymentHoldMinutes * 60_000;
 // Abgelaufene, unbezahlte Reservierungen freigeben (vorher sicherheitshalber bei SumUp nachfragen)
 // Gelöschte Aufträge für die Statistik festhalten (vor dem DELETE aufrufen; ein Fehler blockiert das Löschen nicht)
@@ -849,7 +912,7 @@ function bucketOf(ymd, group) {
 }
 // Umsatz = tatsächlich eingegangen (online + vor Ort), zugeordnet nach Termindatum. Bezahlte Aufträge ohne
 // Zahlungsquelle (manuell angelegt, vor Ort vor dem 16.12.2026 abgehakt) zählen als „ohne Zuordnung“.
-function buildStats(rows, cancels, from, to, group, today) {
+function buildStats(rows, cancels, from, to, group, today, extras = []) {
   const keys = [];
   for (let d = ymdUTC(from), end = ymdUTC(to); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
     const k = bucketOf(fmtYMD(d), group);
@@ -874,6 +937,13 @@ function buildStats(rows, cancels, from, to, group, today) {
     const sv = (bySvc[b.service || '–'] ||= { label: serviceLabel(b.service) || 'ohne Leistung', count: 0, done: 0, revenue: 0 });
     sv.count++; if (st === 'erledigt') sv.done++; sv.revenue += paid;
     if (b.location === 'vorort' || b.location === 'remote') t[b.location]++;
+  }
+  for (const x of extras) { // Zahlungslinks mit eigenem Betrag: Umsatz am Termindatum der Buchung
+    const amt = Number(x.amount) || 0, s = series[bucketOf(x.date, group)];
+    t.revenue += amt; if (s) s.revenue += amt;
+    t[x.provider === 'Stripe' ? 'online_stripe' : 'online_sumup'] += amt;
+    const sv = (bySvc['__extra'] ||= { label: 'Zahlungslinks (eigener Betrag)', count: 0, done: 0, revenue: 0 });
+    sv.count++; sv.done++; sv.revenue += amt;
   }
   for (const c of cancels) {
     const k = c.reason === 'abgelaufen' ? 'abgelaufen' : 'storniert';
@@ -1056,6 +1126,27 @@ async function handle(req, env, ctx) {
     }
     if (!prepay) ctx.waitUntil(notifyBooked(env, booking, url.origin));
     return json(201, { ...publicBooking(booking, env, url.origin), label: slot.label, mailEnabled: mailEnabled(env) });
+  }
+
+  // Zahlungslink mit eigenem Betrag: frischen Checkout anlegen und weiterleiten (bzw. Status zeigen)
+  const xm = p.match(/^\/api\/extra\/(\d+)\.([a-f0-9]{32})$/);
+  if (xm && req.method === 'GET') {
+    if (await limited(env, `code:${ip}`, 20, 600_000)) return json(429, TOO_MANY);
+    if (!env.ADMIN_PASSWORD || !(await safeEqual(xm[2], await extraToken(env, xm[1])))) return json(404, { error: 'Link ungültig.' });
+    let x = await env.DB.prepare('SELECT * FROM extra_payments WHERE id = ?').bind(Number(xm[1])).first();
+    if (!x) return json(404, { error: 'Link ungültig.' });
+    const b = await byCode(env, x.booking_code);
+    const lang = b?.lang || 'de';
+    if (x.status === 'storniert') return extraPage(lang, 'gone', x);
+    if (x.status !== 'bezahlt' && x.checkout_id && payEnabled(env)) { await markPaidIfPaid(env, ctx, x.checkout_id, url.origin); x = await env.DB.prepare('SELECT * FROM extra_payments WHERE id = ?').bind(x.id).first(); }
+    if (x.status === 'bezahlt') return extraPage(lang, 'paid', x);
+    if (url.searchParams.get('fertig')) return extraPage(lang, 'pending', x);
+    if (!payEnabled(env)) return extraPage(lang, 'error', x);
+    if (isStripeId(x.checkout_id)) await stripeExpire(env, x.checkout_id); // alte offene Session schließen
+    const co = await extraCheckout(env, x, b, `${url.origin}/api/extra/${xm[1]}.${xm[2]}`, url.origin);
+    if (!co) return extraPage(lang, 'error', x);
+    await env.DB.prepare('UPDATE extra_payments SET checkout_id = ?, provider = ? WHERE id = ?').bind(co.id, co.provider, x.id).run();
+    return Response.redirect(co.url, 303);
   }
 
   // SumUp meldet Statusänderungen hierher. Wir vertrauen nicht dem Inhalt, sondern fragen den Checkout bei SumUp nach.
@@ -1456,11 +1547,13 @@ async function handle(req, env, ctx) {
       const group = ['day', 'week', 'month'].includes(url.searchParams.get('group')) ? url.searchParams.get('group') : 'day';
       if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) return json(400, { error: 'Ungültiger Zeitraum.' });
       if ((ymdUTC(to) - ymdUTC(from)) / 86_400_000 > 3660) return json(400, { error: 'Zeitraum zu lang.' });
-      const [bk, cx] = await Promise.all([
+      const [bk, cx, ex] = await Promise.all([
         env.DB.prepare("SELECT * FROM bookings WHERE date >= ? AND date <= ? AND status != 'blockiert'").bind(from, to).all(),
         env.DB.prepare('SELECT * FROM cancellations WHERE date >= ? AND date <= ?').bind(from, to).all().catch(() => ({ results: [] })),
+        env.DB.prepare("SELECT x.amount, x.provider, COALESCE(b.date, x.date) AS date FROM extra_payments x LEFT JOIN bookings b ON b.code = x.booking_code WHERE x.status = 'bezahlt' AND COALESCE(b.date, x.date) >= ? AND COALESCE(b.date, x.date) <= ?")
+          .bind(from, to).all().catch(() => ({ results: [] })),
       ]);
-      return json(200, buildStats(bk.results, cx.results, from, to, group, todayYMD()));
+      return json(200, buildStats(bk.results, cx.results, from, to, group, todayYMD(), ex.results));
     }
 
     if (p === '/api/admin/export.csv' && req.method === 'GET') {
@@ -1711,6 +1804,47 @@ async function handle(req, env, ctx) {
       const note = [b.admin_note, log].filter(Boolean).join('\n').slice(-1000);
       await env.DB.prepare('UPDATE bookings SET admin_note = ? WHERE code = ?').bind(note, b.code).run();
       return json(200, { ok: true, adminNote: note });
+    }
+
+    const xa = p.match(/^\/api\/admin\/bookings\/([A-F0-9]{8})\/extra$/);
+    if (xa) {
+      const b = await byCode(env, xa[1]);
+      if (!b || b.status === 'blockiert') return json(404, { error: 'Buchung nicht gefunden.' });
+      if (req.method === 'POST') {
+        let body;
+        try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+        const amount = Math.round(Number(String(body.amount ?? '').replace(',', '.')) * 100) / 100;
+        if (!Number.isFinite(amount) || amount < 1 || amount > 5000) return json(400, { error: 'Betrag zwischen 1 und 5000 € angeben.' });
+        if (!payEnabled(env)) return json(503, { error: 'Online-Zahlung ist nicht eingerichtet.' });
+        const title = str(body.title, 120);
+        const ins = await env.DB.prepare('INSERT INTO extra_payments (booking_code, date, amount, title, status, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+          .bind(b.code, b.date, amount, title || null, 'offen', new Date().toISOString()).run();
+        const id = ins.meta.last_row_id;
+        await addAdminLog(env, b, `💶 Zahlungslink über ${euro(amount)} erstellt${title ? ': ' + title : ''}`);
+        return json(201, { id, amount, title, status: 'offen', url: await extraUrl(env, url.origin, id), provider: payProvider(env, b, amount) === 'stripe' ? 'Stripe' : 'SumUp' });
+      }
+      if (req.method === 'GET') {
+        let { results } = await env.DB.prepare('SELECT * FROM extra_payments WHERE booking_code = ? ORDER BY id DESC').bind(b.code).all();
+        // offene mit Checkout kurz nachprüfen (falls ein Webhook fehlte)
+        const open = results.filter((x) => x.status === 'offen' && x.checkout_id);
+        if (open.length && payEnabled(env)) {
+          for (const x of open.slice(0, 3)) await markPaidIfPaid(env, ctx, x.checkout_id, url.origin).catch(() => null);
+          results = (await env.DB.prepare('SELECT * FROM extra_payments WHERE booking_code = ? ORDER BY id DESC').bind(b.code).all()).results;
+        }
+        return json(200, { extras: await Promise.all(results.map(async (x) => ({ id: x.id, amount: x.amount, title: x.title, status: x.status, provider: x.provider || (payProvider(env, b, x.amount) === 'stripe' ? 'Stripe' : 'SumUp'),
+          createdAt: x.created_at, paidAt: x.paid_at, url: x.status === 'offen' ? await extraUrl(env, url.origin, x.id) : null }))) });
+      }
+    }
+    const xd = p.match(/^\/api\/admin\/extra\/(\d+)$/);
+    if (xd && req.method === 'DELETE') {
+      const x = await env.DB.prepare('SELECT * FROM extra_payments WHERE id = ?').bind(Number(xd[1])).first();
+      if (!x) return json(404, { error: 'Nicht gefunden.' });
+      if (x.status === 'bezahlt') return json(409, { error: 'Schon bezahlt – kann nicht zurückgezogen werden.' });
+      if (isStripeId(x.checkout_id)) await stripeExpire(env, x.checkout_id);
+      await env.DB.prepare("UPDATE extra_payments SET status = 'storniert' WHERE id = ? AND status = 'offen'").bind(x.id).run();
+      const b = await byCode(env, x.booking_code);
+      if (b) await addAdminLog(env, b, `💶 Zahlungslink über ${euro(x.amount)} zurückgezogen`);
+      return json(200, { ok: true });
     }
 
     const am = p.match(/^\/api\/admin\/bookings\/([A-F0-9]{8})$/);

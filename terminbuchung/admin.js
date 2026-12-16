@@ -272,6 +272,12 @@ function renderRow(b, i) {
     vb.addEventListener('click', () => openMove(b));
     delWrap.append(vb);
   }
+  if (!blocked && b.status !== 'reserviert' && state.info?.payEnabled !== false) {
+    const pb = el('button', { className: 'del msg', type: 'button', textContent: '€' });
+    pb.title = 'Zahlungslink mit eigenem Betrag'; pb.setAttribute('aria-label', pb.title);
+    pb.addEventListener('click', () => openPay(b));
+    delWrap.append(pb);
+  }
   if (!blocked) {
     const eb = el('button', { className: 'del move', type: 'button', textContent: '✎' });
     eb.title = 'Kundendaten bearbeiten'; eb.setAttribute('aria-label', eb.title);
@@ -453,6 +459,78 @@ async function saveEdit() {
 }
 document.querySelectorAll('#editDlg .seg-btn').forEach((x) => x.addEventListener('click', () => setEditLoc(x.dataset.loc)));
 $('#editSave').addEventListener('click', saveEdit);
+
+// ───────── Zahlungslink mit eigenem Betrag ─────────
+let payBooking = null;
+const fmtEur = (n) => `${Number(n).toLocaleString('de-DE', { minimumFractionDigits: Number.isInteger(Number(n)) ? 0 : 2, maximumFractionDigits: 2 })} €`;
+function openPay(b) {
+  payBooking = b;
+  $('#payInfo').textContent = `${b.name} · ${b.code} · ${fmtD(b.date)} ${pad(b.hour)}:00${b.country ? ' · ' + b.country : ''}`;
+  $('#payAmount').value = ''; $('#payTitle').value = '';
+  $('#payHint').textContent = 'Der Link bleibt gültig, bis er bezahlt oder zurückgezogen ist. Anbieter wie bei Buchungen: Stripe nur im EWR ab 26 €, sonst SumUp.';
+  $('#payDlg').showModal();
+  loadPayList();
+}
+async function loadPayList() {
+  const box = $('#payList'); box.replaceChildren();
+  const { ok, data } = await api(`/api/admin/bookings/${payBooking.code}/extra`);
+  if (!ok) return box.append(el('p', { className: 'muted', textContent: data.error || 'Fehler' }));
+  if (!data.extras.length) return;
+  box.append(el('h3', { textContent: 'Links zu diesem Auftrag' }));
+  data.extras.forEach((x) => {
+    const row = el('div', { className: 'pay-row ' + x.status });
+    const st = x.status === 'bezahlt' ? `✓ bezahlt${x.paidAt ? ' am ' + new Date(x.paidAt).toLocaleDateString('de-DE') : ''}` : x.status === 'storniert' ? 'zurückgezogen' : 'offen';
+    row.append(el('div', { className: 'pay-main', textContent: `${fmtEur(x.amount)}${x.title ? ' · ' + x.title : ''}` }),
+      el('div', { className: 'muted small-text', textContent: `${st} · ${x.provider}` }));
+    if (x.status === 'offen' && x.url) {
+      const acts = el('div', { className: 'pay-acts' });
+      const cp = el('button', { className: 'ghost small', type: 'button', textContent: '📋 Kopieren' });
+      cp.addEventListener('click', async () => { try { await navigator.clipboard.writeText(x.url); toast('Link kopiert ✓'); } catch { prompt('Link:', x.url); } });
+      acts.append(cp);
+      if (navigator.share) {
+        const sh = el('button', { className: 'ghost small', type: 'button', textContent: '↗ Teilen' });
+        sh.addEventListener('click', () => navigator.share({ title: 'Zahlungslink', text: `${x.title || 'Zahlung'} – ${fmtEur(x.amount)}`, url: x.url }).catch(() => {}));
+        acts.append(sh);
+      }
+      if (payBooking.email && state.mailEnabled) {
+        const ml = el('button', { className: 'ghost small', type: 'button', textContent: '✉ Per Mail' });
+        ml.addEventListener('click', () => {
+          const b = payBooking, de = (b.lang || 'de') === 'de';
+          $('#payDlg').close(); openMsg(b, null);
+          $('#msgSubject').value = de ? `Zahlungslink: ${x.title || 'Zahlung'} (${fmtEur(x.amount)})` : `Payment link: ${x.title || 'Payment'} (${fmtEur(x.amount)})`;
+          const first = String(b.name || '').trim().split(/\s+/)[0] || '';
+          $('#msgText').value = de
+            ? `Hallo ${first},\n\nhier ist dein Zahlungslink über ${fmtEur(x.amount)}${x.title ? ' für ' + x.title : ''}:\n${x.url}\n\nViele Grüße\nVectraTech Mobility\nBuchungscode: ${b.code}`
+            : `Hi ${first},\n\nhere is your payment link for ${fmtEur(x.amount)}${x.title ? ' (' + x.title + ')' : ''}:\n${x.url}\n\nBest regards\nVectraTech Mobility\nBooking code: ${b.code}`;
+        });
+        acts.append(ml);
+      }
+      const del = el('button', { className: 'ghost small', type: 'button', textContent: 'Zurückziehen' });
+      del.addEventListener('click', async () => {
+        if (del.dataset.sure !== '1') { del.dataset.sure = '1'; del.textContent = 'Wirklich zurückziehen?'; return; }
+        const r = await api(`/api/admin/extra/${x.id}`, { method: 'DELETE' });
+        if (!r.ok) return toast(r.data.error || 'Fehler', true);
+        toast('Link zurückgezogen'); loadPayList();
+      });
+      acts.append(del);
+      row.append(acts);
+    }
+    box.append(row);
+  });
+}
+async function savePay() {
+  const btn = $('#paySave'); if (!payBooking || btn.disabled) return;
+  const amount = $('#payAmount').value.trim().replace(',', '.');
+  if (!(Number(amount) >= 1)) return toast('Bitte einen Betrag angeben.', true);
+  btn.disabled = true; btn.classList.add('loading');
+  const r = await api(`/api/admin/bookings/${payBooking.code}/extra`, { method: 'POST', body: JSON.stringify({ amount, title: $('#payTitle').value }) });
+  btn.disabled = false; btn.classList.remove('loading');
+  if (!r.ok) return toast(r.data.error || 'Fehler', true);
+  $('#payAmount').value = ''; $('#payTitle').value = '';
+  try { await navigator.clipboard.writeText(r.data.url); toast(`Link über ${fmtEur(r.data.amount)} erstellt und kopiert ✓ (${r.data.provider})`); } catch { toast(`Link erstellt ✓ (${r.data.provider})`); }
+  loadPayList();
+}
+$('#paySave').addEventListener('click', savePay);
 
 // ───────── Verschieben ─────────
 let moveBooking = null, moveHour = null;
@@ -1136,6 +1214,7 @@ function renderLive() {
   if (b.status !== 'erledigt') { const d = el('button', { className: 'ghost small', type: 'button', textContent: '✓ Abschließen' }); d.addEventListener('click', () => openDone(b)); acts.append(d); }
   if (!cur) { const v = el('button', { className: 'ghost small', type: 'button', textContent: '⇄ Verschieben' }); v.addEventListener('click', () => openMove(b)); acts.append(v); }
   { const e = el('button', { className: 'ghost small', type: 'button', textContent: '✎ Bearbeiten' }); e.addEventListener('click', () => openEdit(b)); acts.append(e); }
+  if (b.status !== 'reserviert') { const z = el('button', { className: 'ghost small', type: 'button', textContent: '💶 Zahlungslink' }); z.addEventListener('click', () => openPay(b)); acts.append(z); }
   body.append(acts);
   box.replaceChildren(head, body);
 }

@@ -109,6 +109,13 @@ input[type="date"] { color-scheme: dark; }
 /* Abschließen / Verschieben */
 .del.done { border-color: rgba(52,211,153,.45); background: rgba(52,211,153,.1); color: var(--ok); }
 .del.done:hover { background: rgba(52,211,153,.25); }
+.pay-list h3 { font-size: .95rem; margin: 1.25rem 0 .5rem; }
+.pay-row { border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 12px; padding: .65rem .8rem; margin-bottom: .5rem; }
+.pay-row.bezahlt { border-color: rgba(74,222,128,.45); }
+.pay-row.storniert { opacity: .55; }
+.pay-main { font-weight: 600; }
+.pay-acts { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; }
+.pay-acts .ghost.small { width: auto; }
 .del.move { border-color: rgba(147,197,253,.45); background: rgba(147,197,253,.1); color: #93c5fd; }
 .del.move:hover { background: rgba(147,197,253,.25); }
 #doneDlg .consent, #moveDlg .consent { margin: 6px 0 14px; font-size: 14px; }
