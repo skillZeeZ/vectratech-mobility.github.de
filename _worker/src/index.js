@@ -571,18 +571,9 @@ function notifyReminder(env, b) {
   return sendMails(env, [customerMail(env, b, { subject: `${m(L, 'subjReminder')} – ${CONFIG.businessName}`, text: reminderText(b, L) })]);
 }
 // Cron (alle 5 Min.): Erinnerung 1 h vorher an bestätigte Termine, abgelaufene Reservierungen freigeben
-// Nicht veröffentlichte Bewertungen (neu/ausgeblendet) samt Fotos 180 Tage nach Eingang löschen (siehe Datenschutzerklärung)
-async function purgeOldReviews(env) {
-  const limit = new Date(Date.now() - 180 * 86_400_000).toISOString();
-  await env.DB.batch([
-    env.DB.prepare("DELETE FROM review_images WHERE review_id IN (SELECT id FROM reviews WHERE status != 'freigegeben' AND created_at < ?)").bind(limit),
-    env.DB.prepare("DELETE FROM reviews WHERE status != 'freigegeben' AND created_at < ?").bind(limit),
-  ]);
-}
 async function runScheduled(env, ctx) {
   if (!apiOrigin) apiOrigin = env.API_ORIGIN || 'https://vectratech-termine.vectratech.workers.dev';
   await purgeExpiredHolds(env, ctx);
-  await purgeOldReviews(env).catch((e) => console.error('Bewertungen aufräumen fehlgeschlagen:', e?.message || e));
   if (!mailEnabled(env)) return;
   const today = todayYMD();
   const { results } = await env.DB.prepare(
@@ -780,9 +771,10 @@ const holdExpired = (b) => b.status === 'reserviert' && Date.now() - Date.parse(
 async function archiveBooking(env, b, reason) {
   if (!b || b.status === 'blockiert') return;
   try {
-    await env.DB.prepare('INSERT INTO cancellations (code, date, hour, name, service, price, status_before, payment_status, pay_method, location, checkout_id, paid_amount, online_amount, reason, created_at, cancelled_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    await env.DB.prepare('INSERT INTO cancellations (code, date, hour, name, service, price, status_before, payment_status, pay_method, location, checkout_id, paid_amount, online_amount, reason, created_at, cancelled_at, snapshot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .bind(b.code, b.date, b.hour, b.name || null, b.service || null, servicePrice(b.service), b.status || null, b.payment_status || null, b.pay_method || null,
-        b.location || null, b.checkout_id || null, paidTotal(b), onlinePaid(b), reason, b.created_at || null, new Date().toISOString()).run();
+        b.location || null, b.checkout_id || null, paidTotal(b), onlinePaid(b), reason, b.created_at || null, new Date().toISOString(),
+        reason === 'storniert' ? JSON.stringify(b) : null).run(); // Storno: kompletter Auftrag als Historie
   } catch (e) { console.error('Archiv fehlgeschlagen:', e?.message || e); }
 }
 
@@ -1436,6 +1428,20 @@ async function handle(req, env, ctx) {
       const row = await env.DB.prepare('SELECT mime, data FROM review_images WHERE id = ?').bind(Number(aim[1])).first();
       if (!row) return json(404, { error: 'Nicht gefunden.' });
       return imgResponse(row, 'private, no-store');
+    }
+
+    // Storno-Historie: archivierte Aufträge im Zeitraum (nach Termindatum), mit Kontaktdaten bei Admin-Stornos
+    if (p === '/api/admin/cancellations' && req.method === 'GET') {
+      const from = url.searchParams.get('from') || '0000-01-01', to = url.searchParams.get('to') || '9999-12-31';
+      const { results } = await env.DB.prepare('SELECT * FROM cancellations WHERE date >= ? AND date <= ? ORDER BY date DESC, hour DESC LIMIT 500').bind(from, to).all();
+      return json(200, { cancellations: results.map((c) => {
+        let s = {};
+        try { s = c.snapshot ? JSON.parse(c.snapshot) : {}; } catch { /* leer */ }
+        return { code: c.code, date: c.date, hour: c.hour, name: c.name, service: serviceLabel(c.service) || c.service, price: c.price, reason: c.reason,
+          paid: c.paid_amount, online: c.online_amount, payStatus: c.payment_status, location: c.location, statusBefore: c.status_before,
+          createdAt: c.created_at, cancelledAt: c.cancelled_at, email: s.email || null, phone: s.phone || null, note: s.note || null, adminNote: s.admin_note || null,
+          vin: s.vin || null, address: s.street ? [s.street, [s.zip, s.city].filter(Boolean).join(' '), s.country].filter(Boolean).join(', ') : null };
+      }) });
     }
 
     // Statistik: Aufträge und Umsatz (tatsächlich eingegangen) im Zeitraum, zugeordnet nach Termindatum

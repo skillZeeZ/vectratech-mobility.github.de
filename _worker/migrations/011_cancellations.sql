@@ -1,5 +1,5 @@
 -- Archiv gelöschter Aufträge (Storno durch Admin, abgelaufene Reservierungen) für die Statistik.
--- Nur was die Auswertung braucht; Kontaktdaten außer dem Namen werden nicht übernommen.
+-- Admin-Stornos behalten den kompletten Auftrag als Historie (snapshot, JSON); verfallene, nie bezahlte Reservierungen nur die Eckdaten.
 CREATE TABLE IF NOT EXISTS cancellations (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
   code          TEXT NOT NULL,
@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS cancellations (
   online_amount REAL,
   reason        TEXT NOT NULL,
   created_at    TEXT,
-  cancelled_at  TEXT NOT NULL
+  cancelled_at  TEXT NOT NULL,
+  snapshot      TEXT
 );
 CREATE INDEX IF NOT EXISTS cancellations_date ON cancellations (date);

@@ -911,6 +911,33 @@ async function loadStats() {
   const r = await api(`/api/admin/stats?from=${per.from}&to=${per.to}&group=${per.group}`);
   if (!r.ok) { $('#sxBody').replaceChildren(el('p', { className: 'muted', textContent: r.data.error || 'Statistik konnte nicht geladen werden.' })); return; }
   renderStats2(r.data);
+  const h = await api(`/api/admin/cancellations${per.from === 'auto' ? '' : `?from=${per.from}&to=${per.to}`}`);
+  if (h.ok) $('#sxBody').append(stHistory(h.data.cancellations));
+}
+// Storno-Historie: archivierte Aufträge (Admin-Stornos mit Kontaktdaten, verfallene Reservierungen nur Eckdaten)
+function stHistory(list) {
+  const card = el('div', { className: 'st-card st-hist' }, el('h3', { textContent: `Storno-Historie (${list.length})` }));
+  if (!list.length) { card.append(el('p', { className: 'muted', textContent: 'Keine Stornos oder verfallenen Reservierungen in diesem Zeitraum.' })); return card; }
+  list.forEach((c) => {
+    const when = `${fmtD(c.date)}, ${String(c.hour).padStart(2, '0')}:00`;
+    const tag = c.reason === 'abgelaufen' ? 'Reservierung verfallen' : 'storniert';
+    const sum = el('summary', {},
+      el('span', { className: 'h-when', textContent: when }), el('strong', { textContent: c.name || '–' }),
+      el('span', { className: 'muted', textContent: c.service || '' }),
+      el('span', { className: `rv-tag ${c.reason === 'abgelaufen' ? '' : 'st-ausgeblendet'}`, textContent: tag }),
+      ...(c.paid ? [el('span', { className: 'rv-tag ok', textContent: `${eur(c.paid)} bezahlt` })] : []));
+    const rows = [
+      ['Code', c.code], ['E-Mail', c.email], ['Telefon', c.phone], ['Adresse', c.address], ['VIN', c.vin],
+      ['Ort', c.location === 'vorort' ? 'vor Ort' : c.location === 'remote' ? 'remote' : null],
+      ['Preis', c.price ? eur(c.price) : null], ['Zahlung', c.payStatus ? `${c.payStatus}${c.online ? ` (online ${eur(c.online)})` : ''}` : null],
+      ['Status vorher', c.statusBefore], ['Gebucht am', c.createdAt ? new Date(c.createdAt).toLocaleString('de-DE') : null],
+      ['Storniert am', new Date(c.cancelledAt).toLocaleString('de-DE')], ['Notiz Kunde', c.note], ['Admin-Notiz', c.adminNote],
+    ].filter(([, v]) => v);
+    const dl = el('dl', { className: 'h-dl' });
+    rows.forEach(([k, v]) => dl.append(el('dt', { textContent: k }), el('dd', { textContent: v })));
+    card.append(el('details', { className: 'h-item' }, sum, dl));
+  });
+  return card;
 }
 $('#statsBtn').addEventListener('click', () => { stState.anchor = null; $('#statsDlg').showModal(); loadStats(); });
 document.querySelectorAll('#statsDlg [data-range]').forEach((b) => b.addEventListener('click', () => { stState.range = b.dataset.range; loadStats(); }));

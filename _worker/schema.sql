@@ -55,7 +55,8 @@ CREATE TABLE IF NOT EXISTS cancellations (
   online_amount REAL,
   reason        TEXT NOT NULL,
   created_at    TEXT,
-  cancelled_at  TEXT NOT NULL
+  cancelled_at  TEXT NOT NULL,
+  snapshot      TEXT
 );
 CREATE INDEX IF NOT EXISTS cancellations_date ON cancellations (date);
 CREATE TABLE IF NOT EXISTS reviews (

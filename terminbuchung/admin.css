@@ -181,6 +181,13 @@ input[type="date"] { color-scheme: dark; }
 /* Statistik */
 #statsDlg { width: min(980px, 96vw); max-height: 92vh; overflow: auto; }
 #statsDlg [hidden] { display: none !important; }
+.st-hist { margin-top: 14px; }
+.st-hist .h-item { border-top: 1px solid var(--card-border); }
+.st-hist summary { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 9px 2px; cursor: pointer; font-size: 14px; }
+.st-hist .h-when { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 120px; }
+.st-hist .h-dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0 0 12px; padding: 10px 14px; border-radius: 10px; background: rgba(255,255,255,.03); font-size: 13px; }
+.st-hist dt { color: var(--muted); }
+.st-hist dd { margin: 0; word-break: break-word; white-space: pre-wrap; }
 .st-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin: 6px 0 18px; }
 .st-nav { display: flex; align-items: center; gap: 10px; }
 .st-nav strong { min-width: 190px; text-align: center; }
