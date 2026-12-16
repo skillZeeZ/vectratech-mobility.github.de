@@ -1383,10 +1383,12 @@ async function handle(req, env, ctx) {
     if (!env.ADMIN_PASSWORD) return json(503, { error: 'Admin-Bereich ist deaktiviert (ADMIN_PASSWORD nicht gesetzt).' });
 
     if (p === '/api/admin/login' && req.method === 'POST') {
-      if (await limited(env, `login:${ip}`, 5, 900_000)) return json(429, { error: 'Zu viele Anmeldeversuche – bitte 15 Minuten warten.' });
+      if (!env.ADMIN_PASSWORD) return json(503, { error: 'Admin-Passwort ist nicht eingerichtet.' }); // ohne Secret wäre ein leeres Passwort gültig
+      // je Netz 5 Versuche / 15 Min.; zusätzlich insgesamt 30 / Stunde gegen verteilte Angriffe über viele IPs
+      if (await limited(env, `login:${ip}`, 5, 900_000) || await limited(env, 'login-all', 30, 3_600_000)) return json(429, { error: 'Zu viele Anmeldeversuche – bitte 15 Minuten warten.' });
       let body;
       try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
-      if (!(await safeEqual(body.password || '', env.ADMIN_PASSWORD))) return json(401, { error: 'Falsches Passwort.' });
+      if (!(await safeEqual(String(body.password || ''), env.ADMIN_PASSWORD))) return json(401, { error: 'Falsches Passwort.' });
       return json(200, { ok: true, token: await makeToken(env, body.remember === true) });
     }
 
