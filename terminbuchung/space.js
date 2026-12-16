@@ -16,7 +16,7 @@
   let W = 0, H = 0, DPR = 1, stars = [], speed = 1, target = 1, mx = 0, my = 0, pmx = 0, pmy = 0, shooting = null, running = true;
   const COLORS = ['255,255,255', '255,226,184', '242,181,122', '200,215,255'];
   function resize() {
-    DPR = Math.min(2, devicePixelRatio || 1);
+    DPR = 1; // Sterne sind kleine Punkte: volle Bildschirmauflösung kostet viel GPU und sieht kaum anders aus
     W = cv.width = Math.round(innerWidth * DPR); H = cv.height = Math.round(innerHeight * DPR);
     cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px';
     const n = Math.round(Math.min(320, (innerWidth * innerHeight) / 5200));
@@ -26,27 +26,43 @@
     return { x: (Math.random() - .5) * W * 1.6, y: (Math.random() - .5) * H * 1.6, z: any ? Math.random() * W : W,
       c: COLORS[Math.random() < .7 ? 0 : 1 + Math.floor(Math.random() * 3)], tw: Math.random() * 6.28 };
   }
+  let lastDraw = 0;
   function frame(ts) {
     if (!running) return;
+    // im Ruhezustand reichen ~30 Bilder/s (Sterne ziehen langsam); beim Warp-Sprung volle Bildrate
+    if (speed < 1.3 && target < 1.3 && ts - lastDraw < 30) { requestAnimationFrame(frame); return; }
+    const step = Math.min(3, lastDraw ? (ts - lastDraw) / 16.7 : 1); // Bewegung zeitbasiert, unabhängig von der Bildrate
+    lastDraw = ts;
     speed += (target - speed) * .06;
     pmx += (mx - pmx) * .05; pmy += (my - pmy) * .05;
     ctx.clearRect(0, 0, W, H);
-    const cx = W / 2 + pmx * 40 * DPR, cy = H / 2 + pmy * 30 * DPR, f = W * .5;
+    const cx = W / 2 + pmx * 40 * DPR, cy = H / 2 + pmy * 30 * DPR, f = W * .5, warp = speed > 2.5;
+    // Sterne nach Farbe und (gerundeter) Helligkeit bündeln: ein Zeichenaufruf pro Gruppe statt pro Stern
+    const groups = new Map();
     for (const s of stars) {
       const oz = s.z;
-      s.z -= (reduce ? 0 : .35 * speed) * DPR;
+      s.z -= (reduce ? 0 : .35 * speed * step) * DPR;
       if (s.z < 1) { Object.assign(s, newStar(false)); continue; }
       const k = f / s.z, x = cx + s.x * k, y = cy + s.y * k;
       if (x < -50 || x > W + 50 || y < -50 || y > H + 50) { Object.assign(s, newStar(false)); continue; }
       const r = Math.max(.3, (1 - s.z / W) * 2.2) * DPR;
       const a = Math.min(1, (1 - s.z / W) * 1.3) * (.75 + .25 * Math.sin(ts / 600 + s.tw));
-      if (speed > 2.5) { // Warp: Sterne werden zu Lichtstreifen
-        const k0 = f / oz;
-        ctx.strokeStyle = `rgba(${s.c},${a})`; ctx.lineWidth = r;
-        ctx.beginPath(); ctx.moveTo(cx + s.x * k0, cy + s.y * k0); ctx.lineTo(x, y); ctx.stroke();
+      const key = s.c + ',' + (Math.round(a * 8) / 8);
+      let g = groups.get(key); if (!g) groups.set(key, g = []);
+      g.push(warp ? [cx + s.x * (f / oz), cy + s.y * (f / oz), x, y, r] : [x, y, r]);
+    }
+    for (const [key, list] of groups) {
+      if (warp) { // Warp: Sterne werden zu Lichtstreifen
+        ctx.strokeStyle = `rgba(${key})`; ctx.lineWidth = 1.4 * DPR; ctx.beginPath();
+        for (const [x0, y0, x, y] of list) { ctx.moveTo(x0, y0); ctx.lineTo(x, y); }
+        ctx.stroke();
       } else {
-        ctx.fillStyle = `rgba(${s.c},${a})`;
-        ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
+        ctx.fillStyle = `rgba(${key})`; ctx.beginPath();
+        for (const [x, y, r] of list) {
+          if (r < 1.1) ctx.rect(x - r, y - r, r * 2, r * 2); // winzige Sterne: Quadrat statt Kreis
+          else { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 6.283); }
+        }
+        ctx.fill();
       }
     }
     // gelegentliche Sternschnuppe

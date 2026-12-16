@@ -4,8 +4,7 @@
 
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 10px 0 22px; }
 .stat {
-  padding: 18px 20px; border-radius: 18px; background: var(--card); border: 1px solid var(--card-border);
-  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  padding: 18px 20px; border-radius: 18px; background: var(--card-solid); border: 1px solid var(--card-border);
   animation: rise .7s var(--ease) both; animation-delay: calc(var(--i, 0) * 70ms);
 }
 .stat:nth-child(2) { --i: 1; } .stat:nth-child(3) { --i: 2; } .stat:nth-child(4) { --i: 3; }
