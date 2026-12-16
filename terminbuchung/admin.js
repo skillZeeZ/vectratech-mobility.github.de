@@ -185,7 +185,7 @@ function renderRow(b, i) {
     who.append(el('span', { className: 'service-tag', textContent: `${b.serviceLabel} · ${b.price} €` }));
     const paid = b.payment_status === 'bezahlt';
     const pending = b.status === 'reserviert';
-    who.append(el('span', { className: 'pay-tag' + (paid ? ' paid' : ''), textContent: pending ? '⏳ reserviert – Zahlung ausstehend' : paid ? '✓ bezahlt' : b.pay_method === 'vorort' ? 'zahlt vor Ort mit Karte' : 'unbezahlt' }));
+    who.append(el('span', { className: 'pay-tag' + (paid ? ' paid' : ''), textContent: pending ? '⏳ reserviert – Zahlung ausstehend' : paid ? '✓ bezahlt' : b.payment_status === 'angezahlt' ? `◐ ${depositText(b)}` : b.pay_method === 'vorort' ? 'zahlt vor Ort mit Karte' : 'unbezahlt' }));
     if (b.location) who.append(el('span', { className: 'pay-tag', textContent: b.location === 'vorort' ? '📍 vor Ort' : '💻 remote' }));
     if (b.lang === 'en') who.append(el('span', { className: 'pay-tag', textContent: 'EN' }));
     if (b.vin) who.append(el('span', { className: 'pay-tag', textContent: `VIN ${b.vin}` }));
@@ -282,12 +282,15 @@ function renderRow(b, i) {
 // ───────── Auftrag abschließen ─────────
 const fmtD = (ymd) => ymd.split('-').reverse().join('.');
 let doneBooking = null;
+// Anzahlung (vor Ort): 30 € online angezahlt, Rest beim Termin
+const depositText = (b) => `30 € angezahlt · Rest ${Math.max(0, (b.price || 0) - 30)} € vor Ort`;
 function openDone(b) {
   doneBooking = b;
   $('#doneInfo').textContent = `${b.name} · ${fmtD(b.date)} ${pad(b.hour)}:00 · ${b.serviceLabel || ''}${b.price ? ` · ${b.price} €` : ''}`;
   const unpaid = b.payment_status !== 'bezahlt';
   $('#donePaidWrap').hidden = !unpaid;
-  $('#donePaid').checked = unpaid && b.pay_method === 'vorort';
+  $('#donePaid').checked = unpaid && (b.pay_method === 'vorort' || b.payment_status === 'angezahlt');
+  $('#donePaidLabel').textContent = b.payment_status === 'angezahlt' ? `Restzahlung ${Math.max(0, (b.price || 0) - 30)} € vor Ort erhalten (Karte)` : 'Kartenzahlung vor Ort erhalten';
   $('#doneNotify').checked = Boolean(b.email && state.mailEnabled);
   $('#doneNotify').disabled = !(b.email && state.mailEnabled);
   $('#doneDlg').showModal();
@@ -758,7 +761,7 @@ async function liveFetch() {
 function liveTags(b) {
   const t = [];
   const paid = b.payment_status === 'bezahlt';
-  t.push(el('span', { className: paid ? 'paid' : 'warn', textContent: paid ? '✓ bezahlt' : b.pay_method === 'vorort' ? 'zahlt vor Ort mit Karte' : 'unbezahlt' }));
+  t.push(el('span', { className: paid ? 'paid' : 'warn', textContent: paid ? '✓ bezahlt' : b.payment_status === 'angezahlt' ? `◐ ${depositText(b)}` : b.pay_method === 'vorort' ? 'zahlt vor Ort mit Karte' : 'unbezahlt' }));
   if (b.location) t.push(el('span', { textContent: b.location === 'vorort' ? '📍 vor Ort' : '💻 remote' }));
   if (b.lang && b.lang !== 'de') t.push(el('span', { textContent: b.lang.toUpperCase() }));
   if (b.vin) t.push(el('span', { textContent: `VIN ${b.vin}` }));

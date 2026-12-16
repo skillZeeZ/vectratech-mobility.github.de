@@ -85,7 +85,7 @@ window.LANDING_I18N.hr = {
     "svc3": "Otključavanje CarPlay Fullscreen View",
     "refund": "Novac vraćamo ako instalacija ne radi na tvom autu. <br>Nema povrata novca zbog problema s kompatibilnošću pojedinih aplikacija trećih strana.",
     "row2": "Plaćanje unaprijed pri zakazivanju",
-    "row2v": "Online karticom, Apple Pay ili Google Pay; na licu mjesta karticom",
+    "row2v": "Online karticom, Apple Pay ili Google Pay; na licu mjesta 30 € predujma, ostatak karticom",
     "row3": "Besplatna provjera kompatibilnosti unaprijed",
     "row3v": "besplatno",
     "vat": "PDV se ne obračunava prema § 19 njemačkog Zakona o PDV-u (mali poduzetnik).",
