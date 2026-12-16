@@ -1,6 +1,8 @@
 // Buchungsseite (sq) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.sq = {
+  "rvMini": "Shiko {n} vlerësime klientësh",
+  "rvMini1": "Shiko 1 vlerësim klienti",
   "withdrawalShort": "E drejta e tërheqjes",
   "earlyStart": "Kërkoj shprehimisht që të filloni shërbimin e rezervuar para përfundimit të afatit 14-ditor të tërheqjes, nëse takimi bie brenda këtij afati. E di që e humbas të drejtën e tërheqjes sapo shërbimi të jetë kryer plotësisht. *",
   "errEarlyStart": "Të lutem konfirmo njoftimin për fillimin para përfundimit të afatit të tërheqjes.",

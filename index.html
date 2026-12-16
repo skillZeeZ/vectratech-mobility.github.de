@@ -606,6 +606,7 @@ html.anim .ax-dash:not(.on) .ax-bezel{opacity:0;transform:rotateX(24deg) transla
 @media (max-width:640px){.mbar{left:auto}}
 @media (prefers-reduced-motion:reduce){.ax *,.ax *::before{animation:none!important;transition:none!important}}
 </style>
+<link rel="stylesheet" href="assets/reviews.css?v=20261216">
 </head>
 <body>
 
@@ -811,6 +812,45 @@ html.anim .ax-dash:not(.on) .ax-bezel{opacity:0;transform:rotateX(24deg) transla
   </div>
 </section>
 
+<section class="sec white rv-sec" id="bewertungen">
+  <div class="wrap">
+    <p class="rv-flash" id="rvFlash" role="status" hidden></p>
+    <div class="rv-top">
+      <div class="sec-head">
+        <p class="eyebrow" data-i18n="rv_eyebrow">Bewertungen</p>
+        <h2 data-i18n="rv_h2">Das sagen unsere Kunden</h2>
+      </div>
+      <div class="rv-sum" id="rvSum" hidden>
+        <span class="rv-avg" id="rvAvg">–</span>
+        <div><span id="rvAvgStars"></span><small id="rvCount"></small></div>
+      </div>
+    </div>
+    <div id="rvList" aria-live="polite"></div>
+    <div class="rv-actions">
+      <button class="btn btn-primary" type="button" id="rvWrite" data-i18n="rv_write">Bewertung schreiben</button>
+      <button class="btn btn-ghost" type="button" id="rvMore" data-i18n="rv_more" hidden>Alle Bewertungen anzeigen</button>
+    </div>
+    <p class="rv-note" data-i18n="rv_note">Wir veröffentlichen jede Bewertung erst nach kurzer Prüfung, egal wie viele Sterne. „Verifizierte Buchung“ bedeutet: Die Bewertung kam über den persönlichen Link aus der Abschluss-Mail oder wurde über einen Link bestätigt, den wir an die E-Mail-Adresse der Buchung geschickt haben. In Einzelfällen setzen wir den Hinweis auch selbst, wenn wir den Auftrag eindeutig zuordnen können.</p>
+  </div>
+  <div id="rvStrings" hidden>
+    <span data-i18n="rv_verified">Verifizierte Buchung</span>
+    <span data-i18n="rv_count">{n} Bewertungen</span>
+    <span data-i18n="rv_count1">1 Bewertung</span>
+    <span data-i18n="rv_count_ver">{n} verifiziert</span>
+    <span data-i18n="rv_empty">Noch keine Bewertungen. Erzähl als Erster, wie es gelaufen ist!</span>
+    <span data-i18n="rv_readmore">Weiterlesen</span>
+    <span data-i18n="rv_photo_alt">Foto aus einer Kundenbewertung</span>
+    <span data-i18n="rv_remove">Foto entfernen</span>
+    <span data-i18n="rv_pick">Bitte wähle 1 bis 5 Sterne.</span>
+    <span data-i18n="rv_err">Senden hat nicht geklappt. Bitte versuch es noch einmal.</span>
+    <span data-i18n="rv_img_err">Ein Foto konnte nicht verarbeitet werden. Bitte nimm JPEG, PNG oder WebP.</span>
+    <span data-i18n="rv_linked">Du bewertest deinen Auftrag „{svc}“ vom {date}. Die Bewertung wird automatisch als verifiziert markiert.</span>
+    <span data-i18n="rv_confirmed">Danke, deine Bewertung ist bestätigt ✓ Sie erscheint, sobald wir sie freigegeben haben.</span>
+    <span data-i18n="rv_already">Für diesen Auftrag gibt es schon eine Bewertung. Danke!</span>
+    <span data-i18n="rv_invalid">Dieser Link ist ungültig. Du kannst trotzdem eine Bewertung schreiben.</span>
+  </div>
+</section>
+
 <section class="sec white" id="kompatibel">
   <div class="wrap">
     <div class="sec-head">
@@ -909,6 +949,54 @@ html.anim .ax-dash:not(.on) .ax-bezel{opacity:0;transform:rotateX(24deg) transla
   </div>
 </footer>
 
+<dialog class="rv-dlg" id="rvDlg" aria-labelledby="rvDlgTitle">
+  <button class="rv-x" type="button" id="rvClose" aria-label="Schließen">×</button>
+  <form id="rvForm" novalidate>
+    <h3 id="rvDlgTitle" data-i18n="rv_form_h">Deine Bewertung</h3>
+    <div id="rvFormBody" class="rv-body">
+      <p class="rv-linked" id="rvLinked" hidden></p>
+      <fieldset>
+        <legend data-i18n="rv_stars">Wie zufrieden warst du?</legend>
+        <div class="rv-pick">
+          <input type="radio" name="rating" value="5" id="rvS5"><label for="rvS5" title="5">★</label>
+          <input type="radio" name="rating" value="4" id="rvS4"><label for="rvS4" title="4">★</label>
+          <input type="radio" name="rating" value="3" id="rvS3"><label for="rvS3" title="3">★</label>
+          <input type="radio" name="rating" value="2" id="rvS2"><label for="rvS2" title="2">★</label>
+          <input type="radio" name="rating" value="1" id="rvS1"><label for="rvS1" title="1">★</label>
+        </div>
+      </fieldset>
+      <div>
+        <label for="rvName" data-i18n="rv_name">Dein Name</label>
+        <input type="text" id="rvName" name="name" required minlength="2" maxlength="60" autocomplete="name">
+        <p class="rv-hint" data-i18n="rv_name_hint">Öffentlich erscheinen nur dein Vorname und der erste Buchstabe des Nachnamens.</p>
+      </div>
+      <div id="rvEmailWrap">
+        <label for="rvEmail" data-i18n="rv_email">E-Mail-Adresse deiner Buchung</label>
+        <input type="email" id="rvEmail" name="email" required maxlength="120" autocomplete="email">
+        <p class="rv-hint" data-i18n="rv_email_hint">Wird nicht veröffentlicht. Passt sie zu einer Buchung bei uns, schicken wir dir einen Bestätigungslink. Nach dem Klick gilt deine Bewertung als verifiziert.</p>
+      </div>
+      <div>
+        <label for="rvText" data-i18n="rv_text">Wie war es?</label>
+        <textarea id="rvText" name="text" required minlength="10" maxlength="2000"></textarea>
+      </div>
+      <div>
+        <span class="rv-label" style="display:block;font-weight:600;font-size:15px;margin-bottom:6px" data-i18n="rv_photos">Fotos (optional, bis zu 3)</span>
+        <div class="rv-files" id="rvFiles"></div>
+      </div>
+      <div class="rv-hp" aria-hidden="true"><label for="rvWeb">Website</label><input type="text" id="rvWeb" name="website" tabindex="-1" autocomplete="off"></div>
+      <label class="rv-consent"><input type="checkbox" id="rvConsent" required><span data-i18n="rv_consent">Ich bin einverstanden, dass meine Bewertung mit Vorname, Initial des Nachnamens, Sternen, Text und Fotos auf vectratech.de veröffentlicht wird. Ich kann sie jederzeit per Mail an management@vectratech.de löschen lassen. Mehr in der <a href="datenschutz.html#bewertungen">Datenschutzerklärung</a>.</span></label>
+      <p class="rv-err" id="rvErr" role="alert"></p>
+      <button class="btn btn-primary" type="submit" id="rvSend" data-i18n="rv_send">Bewertung senden</button>
+    </div>
+    <div class="rv-done" id="rvDone" hidden>
+      <span class="rv-stars" style="font-size:34px" aria-hidden="true">★★★★★</span>
+      <h3 data-i18n="rv_thanks_h" style="margin:10px 0 0">Danke dir!</h3>
+      <p data-i18n="rv_thanks">Deine Bewertung erscheint, sobald wir sie kurz geprüft haben.</p>
+      <p id="rvDoneMail" data-i18n="rv_thanks_mail">Passt deine E-Mail zu einer Buchung, bekommst du gleich einen Bestätigungslink. Ein Klick darauf und deine Bewertung gilt als verifiziert.</p>
+    </div>
+  </form>
+</dialog>
+
 <p class="sr-only" id="lang-status" aria-live="polite"></p>
 
 <div class="mbar" id="mbar">
@@ -922,6 +1010,7 @@ html.anim .ax-dash:not(.on) .ax-bezel{opacity:0;transform:rotateX(24deg) transla
 <script src="lang/sq.js"></script>
 <script src="lang/it.js"></script>
 <script src="lang/es.js"></script>
+<script src="terminbuchung/config.js"></script>
 <script>
 (function(){
   // Weitere Sprachen kommen aus lang/<code>.js (window.LANDING_I18N[code] = { dict, meta, wa })
@@ -1007,6 +1096,39 @@ html.anim .ax-dash:not(.on) .ax-bezel{opacity:0;transform:rotateX(24deg) transla
     cta_photo: "Send a photo",
     faq_more_h: "Your question isn't here?", faq_more_btn: "Ask us on WhatsApp",
     faq_h2: "Frequently asked questions",
+    rv_eyebrow: "Reviews",
+    rv_h2: "What our customers say",
+    rv_write: "Write a review",
+    rv_more: "Show all reviews",
+    rv_note: "We publish every review after a short check, no matter how many stars. “Verified booking” means the review came through the personal link in the completion email, or was confirmed through a link we sent to the email address used for the booking. In some cases we set the label ourselves when we can clearly match the order.",
+    rv_verified: "Verified booking",
+    rv_count: "{n} reviews",
+    rv_count1: "1 review",
+    rv_count_ver: "{n} verified",
+    rv_empty: "No reviews yet. Be the first to tell us how it went!",
+    rv_readmore: "Read more",
+    rv_photo_alt: "Photo from a customer review",
+    rv_remove: "Remove photo",
+    rv_pick: "Please choose 1 to 5 stars.",
+    rv_err: "Sending failed. Please try again.",
+    rv_img_err: "A photo could not be processed. Please use JPEG, PNG or WebP.",
+    rv_linked: "You are reviewing your order “{svc}” from {date}. The review is automatically marked as verified.",
+    rv_confirmed: "Thank you, your review is confirmed ✓ It will appear once we have approved it.",
+    rv_already: "There is already a review for this order. Thank you!",
+    rv_invalid: "This link is invalid. You can still write a review.",
+    rv_form_h: "Your review",
+    rv_stars: "How happy were you?",
+    rv_name: "Your name",
+    rv_name_hint: "Only your first name and the first letter of your last name are shown publicly.",
+    rv_email: "Email address of your booking",
+    rv_email_hint: "Not published. If it matches a booking with us, we send you a confirmation link. After the click, your review counts as verified.",
+    rv_text: "How was it?",
+    rv_photos: "Photos (optional, up to 3)",
+    rv_consent: "I agree that my review is published on vectratech.de with my first name, last-name initial, stars, text and photos. I can have it deleted at any time by emailing management@vectratech.de. More in the <a href=\"privacy.html#reviews\">privacy policy</a>.",
+    rv_send: "Send review",
+    rv_thanks_h: "Thank you!",
+    rv_thanks: "Your review will appear once we have briefly checked it.",
+    rv_thanks_mail: "If your email matches a booking, you will get a confirmation link shortly. One click and your review counts as verified.",
     q1: "Is anything modified on the car?", a1: "No. It's software only, nothing on the car is retrofitted.",
     q2: "What if my BMW isn't compatible?", a2: "Then we tell you beforehand, and you don't pay anything.",
     q3: "Do all apps work on every BMW?", a3: "Not always. It depends on your car and its software. We tell you beforehand what works on yours.",
@@ -1242,5 +1364,6 @@ html.anim .ax-dash:not(.on) .ax-bezel{opacity:0;transform:rotateX(24deg) transla
   }
 })();
 </script>
+<script src="assets/reviews.js?v=20261216" defer></script>
 </body>
 </html>

@@ -1,6 +1,8 @@
 // Buchungsseite (it) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.it = {
+  "rvMini": "Vedi {n} recensioni dei clienti",
+  "rvMini1": "Vedi 1 recensione cliente",
   "withdrawalShort": "Diritto di recesso",
   "earlyStart": "Chiedo espressamente che iniziate il servizio prenotato prima della scadenza del periodo di recesso di 14 giorni, se l'appuntamento cade in questo periodo. Sono consapevole di perdere il diritto di recesso una volta che il servizio sia stato interamente eseguito. *",
   "errEarlyStart": "Conferma la nota sull'inizio del servizio prima della scadenza del periodo di recesso.",

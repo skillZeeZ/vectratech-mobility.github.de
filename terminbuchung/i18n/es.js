@@ -1,6 +1,8 @@
 // Buchungsseite (es) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.es = {
+  "rvMini": "Ver {n} reseñas de clientes",
+  "rvMini1": "Ver 1 reseña de cliente",
   "withdrawalShort": "Derecho de desistimiento",
   "earlyStart": "Solicito expresamente que empecéis el servicio reservado antes de que termine el plazo de desistimiento de 14 días, si la cita cae dentro de ese plazo. Sé que pierdo mi derecho de desistimiento una vez que el servicio se haya prestado por completo. *",
   "errEarlyStart": "Confirma la nota sobre el inicio antes de que termine el plazo de desistimiento.",

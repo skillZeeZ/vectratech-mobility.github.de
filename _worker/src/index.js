@@ -138,7 +138,7 @@ const feedToken = async (env) => (await hmacHex(env.ADMIN_PASSWORD, 'vectratech-
 async function limited(env, key, max, windowMs) {
   const now = Date.now();
   const [, count] = await env.DB.batch([
-    env.DB.prepare('DELETE FROM hits WHERE ts < ?').bind(now - 3_600_000),
+    env.DB.prepare("DELETE FROM hits WHERE ts < ? OR (ts < ? AND key NOT LIKE 'review-mail:%')").bind(now - 86_400_000, now - 3_600_000),
     env.DB.prepare('SELECT COUNT(*) AS n FROM hits WHERE key = ? AND ts >= ?').bind(key, now - windowMs),
     env.DB.prepare('INSERT INTO hits (key, ts) VALUES (?, ?)').bind(key, now),
   ]);
@@ -394,7 +394,9 @@ function notifyRescheduled(env, oldB, b, origin) {
   ]).finally(() => pushOwner(env, { title: '⇄ Verschoben: ' + b.name, body: whenText(oldB) + ' → ' + whenText(b), tag: 'b-' + b.code }));
 }
 // Auftrag abgeschlossen: Bestätigung der vereinbarten und erbrachten Leistung an den Kunden
-function notifyCompleted(env, b) {
+async function notifyCompleted(env, b) {
+  const rUrl = await reviewUrl(env, b).catch(() => '');
+  const ask = (L) => (rUrl ? `\n\n⭐ ${m(L, 'reviewAsk')}:\n${rUrl}` : '');
   const paid = b.payment_status === 'bezahlt';
   const details = (L) => [
     `${m(L, 'lblAppointment')}: ${whenText(b, L)}`,
@@ -405,7 +407,7 @@ function notifyCompleted(env, b) {
     `${m(L, 'lblCode')}: ${b.code}`,
   ].join('\n');
   return sendOne(env, customerMail(env, b, bilingual(b, (L) => m(L, 'subjDone'),
-    (L) => `${greet(b, L)}\n\n${m(L, 'introDone')}\n\n${details(L)}\n\n${m(L, 'outroDone')}\n\n${bye(L)}`)));
+    (L) => `${greet(b, L)}\n\n${m(L, 'introDone')}\n\n${details(L)}${ask(L)}\n\n${m(L, 'outroDone')}\n\n${bye(L)}`)));
 }
 // Vom Admin verschoben: nur der Kunde bekommt eine Mail
 function notifyMovedByAdmin(env, oldB, b, origin, reason = '') {
@@ -631,6 +633,8 @@ const restDue = (b) => Math.max(0, servicePrice(b.service) - amountDue(b));
 const openOnSite = (b) => (b.payment_status === 'bezahlt' ? 0 : b.payment_status === 'angezahlt' ? restDue(b) : servicePrice(b.service));
 // Online bezahlter Anteil (Stripe/SumUp-Checkout): Anzahlung bzw. voller Preis
 const onlinePaid = (b) => (b.checkout_id && isSettled(b) ? (isDeposit(b) ? amountDue(b) : servicePrice(b.service)) : 0);
+// Tatsächlich eingegangen: voller Preis (bezahlt) bzw. Anzahlung (angezahlt)
+const paidTotal = (b) => (b.payment_status === 'bezahlt' ? servicePrice(b.service) : b.payment_status === 'angezahlt' ? amountDue(b) : 0);
 const isSettled = (b) => b.payment_status === 'bezahlt' || b.payment_status === 'angezahlt';
 function payProvider(env, b) {
   // b.country ist der deutsche Ländername (z. B. „Vereinigte Staaten“), ältere/Admin-Daten evtl. der Code
@@ -763,16 +767,28 @@ async function markPaidIfPaid(env, ctx, checkoutId, origin) {
 }
 const holdExpired = (b) => b.status === 'reserviert' && Date.now() - Date.parse(b.created_at) > CONFIG.paymentHoldMinutes * 60_000;
 // Abgelaufene, unbezahlte Reservierungen freigeben (vorher sicherheitshalber bei SumUp nachfragen)
+// Gelöschte Aufträge für die Statistik festhalten (vor dem DELETE aufrufen; ein Fehler blockiert das Löschen nicht)
+async function archiveBooking(env, b, reason) {
+  if (!b || b.status === 'blockiert') return;
+  try {
+    await env.DB.prepare('INSERT INTO cancellations (code, date, hour, name, service, price, status_before, payment_status, pay_method, location, checkout_id, paid_amount, online_amount, reason, created_at, cancelled_at, snapshot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(b.code, b.date, b.hour, b.name || null, b.service || null, servicePrice(b.service), b.status || null, b.payment_status || null, b.pay_method || null,
+        b.location || null, b.checkout_id || null, paidTotal(b), onlinePaid(b), reason, b.created_at || null, new Date().toISOString(),
+        reason === 'storniert' ? JSON.stringify(b) : null).run(); // Storno: kompletter Auftrag als Historie
+  } catch (e) { console.error('Archiv fehlgeschlagen:', e?.message || e); }
+}
+
 async function purgeExpiredHolds(env, ctx) {
   const limit = new Date(Date.now() - CONFIG.paymentHoldMinutes * 60_000).toISOString();
-  const { results } = await env.DB.prepare("SELECT code, checkout_id FROM bookings WHERE status = 'reserviert' AND created_at < ?").bind(limit).all();
+  const { results } = await env.DB.prepare("SELECT * FROM bookings WHERE status = 'reserviert' AND created_at < ?").bind(limit).all();
   for (const row of results) {
     if (row.checkout_id && payEnabled(env)) {
       if (isStripeId(row.checkout_id) && stripeEnabled(env)) await stripeExpire(env, row.checkout_id); // erst schließen, dann final prüfen
       const paid = await markPaidIfPaid(env, ctx, row.checkout_id).catch(() => null);
       if (paid && isSettled(paid)) continue;
     }
-    await env.DB.prepare("DELETE FROM bookings WHERE code = ? AND status = 'reserviert'").bind(row.code).run();
+    const del = await env.DB.prepare("DELETE FROM bookings WHERE code = ? AND status = 'reserviert'").bind(row.code).run();
+    if (del.meta?.changes) await archiveBooking(env, row, 'abgelaufen');
   }
 }
 
@@ -822,6 +838,99 @@ const insertBooking = (env, b) => env.DB.prepare(
 ).bind(b.code, b.date, b.hour, b.name, b.email, b.phone || null, b.note || null, b.created_at || new Date().toISOString(), b.status,
   b.service || null, b.vin || null, b.lang || null, b.location || null, b.pay_method || null,
   b.street || null, b.zip || null, b.city || null, b.state || null, b.country || null, b.tz || null).run();
+// ───────────────────────── Statistik ─────────────────────────
+const ymdUTC = (s) => { const [y, mo, d] = s.split('-').map(Number); return new Date(Date.UTC(y, mo - 1, d)); };
+const fmtYMD = (d) => d.toISOString().slice(0, 10);
+function bucketOf(ymd, group) {
+  if (group === 'month') return ymd.slice(0, 7);
+  if (group === 'week') { const d = ymdUTC(ymd); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return fmtYMD(d); } // Montag der Woche
+  return ymd;
+}
+// Umsatz = tatsächlich eingegangen (online + vor Ort), zugeordnet nach Termindatum. Bezahlte Aufträge ohne
+// Zahlungsquelle (manuell angelegt, vor Ort vor dem 16.12.2026 abgehakt) zählen als „ohne Zuordnung“.
+function buildStats(rows, cancels, from, to, group, today) {
+  const keys = [];
+  for (let d = ymdUTC(from), end = ymdUTC(to); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
+    const k = bucketOf(fmtYMD(d), group);
+    if (keys[keys.length - 1] !== k) keys.push(k);
+  }
+  const blank = () => ({ erledigt: 0, offen: 0, nicht_erschienen: 0, reserviert: 0, storniert: 0, abgelaufen: 0, revenue: 0 });
+  const series = Object.fromEntries(keys.map((k) => [k, blank()]));
+  const t = { ...blank(), total: 0, open_amount: 0, missed_amount: 0, online_stripe: 0, online_sumup: 0, onsite: 0, unassigned: 0,
+    cancelled_paid: 0, vorort: 0, remote: 0 };
+  const bySvc = {};
+  for (const b of rows) {
+    const st = STATUSES.includes(b.status) ? b.status : 'offen';
+    const s = series[bucketOf(b.date, group)];
+    if (st === 'reserviert') { t.reserviert++; if (s) s.reserviert++; continue; } // unbezahlte Reservierung: noch kein Auftrag
+    const price = servicePrice(b.service), paid = paidTotal(b), online = Math.min(onlinePaid(b), paid);
+    const onsite = Math.min(Number(b.onsite_amount) || 0, paid - online);
+    t[st]++; t.total++; t.revenue += paid;
+    if (s) { s[st]++; s.revenue += paid; }
+    if (online) t[providerName(b.checkout_id) === 'Stripe' ? 'online_stripe' : 'online_sumup'] += online;
+    t.onsite += onsite; t.unassigned += paid - online - onsite;
+    if (st === 'nicht_erschienen') t.missed_amount += price - paid; else t.open_amount += price - paid;
+    const sv = (bySvc[b.service || '–'] ||= { label: serviceLabel(b.service) || 'ohne Leistung', count: 0, done: 0, revenue: 0 });
+    sv.count++; if (st === 'erledigt') sv.done++; sv.revenue += paid;
+    if (b.location === 'vorort' || b.location === 'remote') t[b.location]++;
+  }
+  for (const c of cancels) {
+    const k = c.reason === 'abgelaufen' ? 'abgelaufen' : 'storniert';
+    t[k]++;
+    const s = series[bucketOf(c.date, group)]; if (s) s[k]++;
+    if (k === 'storniert') t.cancelled_paid += Number(c.paid_amount) || 0;
+  }
+  const r2 = (n) => Math.round(n * 100) / 100;
+  for (const k of ['revenue', 'open_amount', 'missed_amount', 'online_stripe', 'online_sumup', 'onsite', 'unassigned', 'cancelled_paid']) t[k] = r2(t[k]);
+  return { from, to, group, today, totals: t,
+    byService: Object.values(bySvc).sort((a, c) => c.revenue - a.revenue).map((x) => ({ ...x, revenue: r2(x.revenue) })),
+    series: keys.map((k) => ({ key: k, ...series[k], revenue: r2(series[k].revenue) })) };
+}
+
+// ───────────────────────── Bewertungen ─────────────────────────
+// Verifiziert = die Bewertung stammt nachweislich vom Inhaber der Buchungs-E-Mail: entweder über den persönlichen
+// Bewertungslink aus der Abschluss-Mail oder über einen Bestätigungslink, der an die Buchungs-E-Mail geht.
+// Der Admin kann den Status jederzeit umschalten (verified_source = 'admin', wird von späteren Links nicht überschrieben).
+const REVIEW_MAX_IMAGES = 3, REVIEW_IMG_MAX = 900 * 1024;
+const siteUrl = (env) => env.SITE_URL || (env.PUBLIC_URL ? new URL('../', env.PUBLIC_URL).href : '');
+const reviewLinkToken = async (env, code) => (await hmacHex(env.ADMIN_PASSWORD, `review-link:${code}`)).slice(0, 32);
+const reviewConfirmToken = async (env, id) => (await hmacHex(env.ADMIN_PASSWORD, `review-confirm:${id}`)).slice(0, 32);
+const reviewUrl = async (env, b) => (siteUrl(env) && env.ADMIN_PASSWORD ? `${siteUrl(env)}?bewerten=${b.code}.${await reviewLinkToken(env, b.code)}${langParam(b)}#bewertungen` : '');
+async function bookingFromReviewLink(env, k) {
+  const mm = String(k || '').match(/^([A-F0-9]{8})\.([a-f0-9]{32})$/);
+  if (!mm || !env.ADMIN_PASSWORD || !(await safeEqual(mm[2], await reviewLinkToken(env, mm[1])))) return null;
+  const b = await byCode(env, mm[1]);
+  return b && !['blockiert', 'reserviert'].includes(b.status) ? b : null;
+}
+// Öffentlich angezeigter Name: Vorname + Initial des Nachnamens („Max M.“)
+const displayName = (n) => { const p = String(n || '').trim().split(/\s+/).filter(Boolean); return p.length > 1 ? `${p[0]} ${p[p.length - 1][0].toUpperCase()}.` : (p[0] || ''); };
+// Bild prüfen: nur JPEG/PNG/WebP (Magic Bytes), Größe begrenzen
+function reviewImage(dataUrl) {
+  const mm = String(dataUrl || '').match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+  if (!mm) return null;
+  let bin;
+  try { bin = atob(mm[2]); } catch { return null; }
+  if (!bin.length || bin.length > REVIEW_IMG_MAX) return null;
+  const head = [...bin.slice(0, 12)].map((c) => c.charCodeAt(0));
+  const ok = mm[1] === 'image/jpeg' ? head[0] === 0xFF && head[1] === 0xD8 && head[2] === 0xFF
+    : mm[1] === 'image/png' ? head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4E && head[3] === 0x47
+      : String.fromCharCode(...head.slice(0, 4)) === 'RIFF' && String.fromCharCode(...head.slice(8, 12)) === 'WEBP';
+  return ok ? { mime: mm[1], data: mm[2], size: bin.length } : null;
+}
+const imgResponse = (row, cache) => new Response(Uint8Array.from(atob(row.data), (c) => c.charCodeAt(0)), {
+  headers: { 'Content-Type': row.mime, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': cache, 'Content-Security-Policy': "default-src 'none'", 'Content-Disposition': 'inline' } });
+function notifyReviewConfirm(env, b, url) {
+  return sendOne(env, customerMail(env, b, bilingual(b, (L) => m(L, 'subjReviewConfirm'),
+    (L) => `${greet(b, L)}\n\n${m(L, 'introReviewConfirm')}\n\n${m(L, 'lblReviewConfirm')}: ${url}\n\n${m(L, 'outroReviewConfirm')}\n\n${bye(L)}`)));
+}
+async function reviewImagesOf(env, ids) {
+  if (!ids.length) return {};
+  const { results } = await env.DB.prepare(`SELECT id, review_id FROM review_images WHERE review_id IN (${ids.map(() => '?').join(',')}) ORDER BY id`).bind(...ids).all();
+  const out = {};
+  for (const r of results) (out[r.review_id] ||= []).push(r.id);
+  return out;
+}
+
 let apiOrigin = ''; // Origin des Workers (für Links in Mails, die aus Webhooks heraus verschickt werden)
 
 // ───────────────────────── Routen ─────────────────────────
@@ -978,7 +1087,8 @@ async function handle(req, env, ctx) {
     if (holdExpired(b)) { // Reservierung abgelaufen: letzte Chance, dass doch bezahlt wurde
       if (b.checkout_id && payEnabled(env)) b = (await markPaidIfPaid(env, ctx, b.checkout_id, url.origin)) || b;
       if (holdExpired(b)) {
-        await env.DB.prepare("DELETE FROM bookings WHERE code = ? AND status = 'reserviert'").bind(b.code).run();
+        const del = await env.DB.prepare("DELETE FROM bookings WHERE code = ? AND status = 'reserviert'").bind(b.code).run();
+        if (del.meta?.changes) await archiveBooking(env, b, 'abgelaufen');
         if (m[2] === '/pay') return Response.redirect(`${back}&zahlung=abgelaufen`, 302);
         return json(404, { error: tr(b.lang, 'Die Reservierung ist abgelaufen, weil nicht rechtzeitig bezahlt wurde. Bitte buche neu.', 'The reservation has expired because payment was not completed in time. Please book again.'), expired: true });
       }
@@ -1075,6 +1185,93 @@ async function handle(req, env, ctx) {
   }
 
   // ── Admin ──
+  // ── Bewertungen (öffentlich) ──
+  if (p === '/api/reviews' && req.method === 'GET') {
+    let rows = [];
+    try { rows = (await env.DB.prepare("SELECT id, created_at, name, rating, text, lang, verified FROM reviews WHERE status = 'freigegeben' ORDER BY created_at DESC LIMIT 200").all()).results; } catch { /* Tabelle fehlt noch */ }
+    const imgs = await reviewImagesOf(env, rows.map((r) => r.id)).catch(() => ({}));
+    const dist = [0, 0, 0, 0, 0];
+    rows.forEach((r) => { dist[r.rating - 1]++; });
+    const count = rows.length, avg = count ? Math.round((rows.reduce((s, r) => s + r.rating, 0) / count) * 10) / 10 : 0;
+    return json(200, { count, avg, dist, verifiedCount: rows.filter((r) => r.verified).length,
+      reviews: rows.map((r) => ({ id: r.id, name: displayName(r.name), rating: r.rating, text: r.text, date: r.created_at.slice(0, 10), lang: r.lang || null,
+        verified: Boolean(r.verified), images: imgs[r.id] || [] })) });
+  }
+  const rim = p.match(/^\/api\/reviews\/img\/(\d+)$/);
+  if (rim && req.method === 'GET') {
+    const row = await env.DB.prepare("SELECT i.mime, i.data FROM review_images i JOIN reviews r ON r.id = i.review_id WHERE i.id = ? AND r.status = 'freigegeben'").bind(Number(rim[1])).first().catch(() => null);
+    if (!row) return json(404, { error: 'Nicht gefunden.' });
+    return imgResponse(row, 'public, max-age=86400');
+  }
+  // Persönlicher Bewertungslink: Vorname und Leistung zum Vorausfüllen (keine E-Mail)
+  if (p === '/api/reviews/link' && req.method === 'GET') {
+    const b = await bookingFromReviewLink(env, url.searchParams.get('k'));
+    if (!b) return json(404, { error: 'Link ungültig.' });
+    const done = await env.DB.prepare('SELECT id FROM reviews WHERE booking_code = ?').bind(b.code).first().catch(() => null);
+    return json(200, { name: b.name, firstName: String(b.name || '').split(/\s+/)[0], service: serviceLabel(b.service, normLang(b.lang)), date: b.date, already: Boolean(done) });
+  }
+  if (p === '/api/reviews' && req.method === 'POST') {
+    if (await limited(env, `review:${ip}`, 5, 3_600_000)) return json(429, TOO_MANY);
+    let body;
+    try { body = await readJson(req, 4.5 * 1024 * 1024); } catch { return json(400, { error: 'Ungültige Anfrage (Bilder zu groß?).' }); }
+    const L = normLang(body.lang);
+    const err = (de, en) => json(400, { error: tr(L, de, en) });
+    if (str(body.website, 100)) return json(200, { ok: true }); // Honeypot: Bots füllen das versteckte Feld aus
+    const name = str(body.name, 60), text = str(body.text, 2000), rating = Number(body.rating);
+    if (name.length < 2) return err('Bitte gib deinen Namen an.', 'Please enter your name.');
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) return err('Bitte wähle 1 bis 5 Sterne.', 'Please choose 1 to 5 stars.');
+    if (text.length < 10) return err('Bitte schreib mindestens ein paar Worte (10 Zeichen).', 'Please write at least a few words (10 characters).');
+    if (body.consent !== true) return err('Bitte stimme der Veröffentlichung zu.', 'Please agree to the publication.');
+    const files = Array.isArray(body.images) ? body.images.slice(0, REVIEW_MAX_IMAGES + 1) : [];
+    if (files.length > REVIEW_MAX_IMAGES) return err(`Höchstens ${REVIEW_MAX_IMAGES} Bilder.`, `At most ${REVIEW_MAX_IMAGES} images.`);
+    const images = files.map(reviewImage);
+    if (images.some((x) => !x)) return err('Ein Bild ist zu groß oder kein JPEG/PNG/WebP.', 'An image is too large or not JPEG/PNG/WebP.');
+    const linked = body.link ? await bookingFromReviewLink(env, body.link) : null;
+    if (body.link && !linked) return err('Der Bewertungslink ist ungültig.', 'The review link is invalid.');
+    let email = linked ? linked.email : str(body.email, 120).toLowerCase();
+    if (!linked && !EMAIL_RE.test(email)) return err('Bitte gib die E-Mail-Adresse an, mit der du gebucht hast.', 'Please enter the email address you booked with.');
+    if (!linked && await limited(env, `review-mail:${email}`, 3, 86_400_000)) return json(429, TOO_MANY);
+    if (linked && await env.DB.prepare('SELECT id FROM reviews WHERE booking_code = ?').bind(linked.code).first())
+      return json(409, { error: tr(L, 'Für diesen Auftrag gibt es schon eine Bewertung – danke!', 'There is already a review for this booking – thank you!') });
+    // Ohne Link: passt die E-Mail zu einem Auftrag ohne verifizierte Bewertung, geht ein Bestätigungslink an genau diese Adresse.
+    // Die Antwort verrät nicht, ob die E-Mail bekannt ist.
+    const match = linked ? null : await env.DB.prepare("SELECT b.* FROM bookings b WHERE lower(b.email) = ? AND b.status NOT IN ('blockiert', 'reserviert') AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.booking_code = b.code) ORDER BY (b.status = 'erledigt') DESC, b.date DESC LIMIT 1").bind(email).first();
+    const now = new Date().toISOString();
+    const ins = await env.DB.prepare('INSERT INTO reviews (created_at, name, email, rating, text, lang, status, verified, verified_source, verified_at, booking_code, match_code, consent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(now, name, email, rating, text, L, 'neu', linked ? 1 : 0, linked ? 'link' : null, linked ? now : null, linked ? linked.code : null, match ? match.code : null, now).run();
+    const id = ins.meta.last_row_id;
+    for (const im of images) await env.DB.prepare('INSERT INTO review_images (review_id, mime, data, size, created_at) VALUES (?, ?, ?, ?, ?)').bind(id, im.mime, im.data, im.size, now).run();
+    if (match) {
+      // Der Link öffnet nur die Website; bestätigt wird erst per POST von der Seite (Link-Scanner in Mailprogrammen lösen so nichts aus)
+      const confirmUrl = `${siteUrl(env) || url.origin}?bestaetigen=${id}.${await reviewConfirmToken(env, id)}#bewertungen`;
+      ctx.waitUntil(notifyReviewConfirm(env, match, confirmUrl).then((r) => r.ok && env.DB.prepare('UPDATE reviews SET confirm_sent_at = ? WHERE id = ?').bind(new Date().toISOString(), id).run())
+        .catch((e) => console.error('Bestätigungsmail fehlgeschlagen:', e?.message || e)));
+    }
+    ctx.waitUntil(pushOwner(env, { title: `⭐ Neue Bewertung (${'★'.repeat(rating)}) von ${name}`, body: text.slice(0, 140), tag: `r-${id}` }).catch(() => {}));
+    return json(200, { ok: true, verified: Boolean(linked) });
+  }
+  // Bestätigungslink aus der Mail: Bewertung gilt als verifiziert (außer der Admin hat den Status selbst gesetzt)
+  if (p === '/api/reviews/confirm' && req.method === 'POST') {
+    if (await limited(env, `review-confirm:${ip}`, 20, 3_600_000)) return json(429, TOO_MANY);
+    let body;
+    try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+    const mm = String(body.k || '').match(/^(\d{1,9})\.([a-f0-9]{32})$/);
+    const id = mm ? Number(mm[1]) : NaN, t = mm ? mm[2] : '';
+    const back = (s) => json(200, { state: s });
+    if (!Number.isInteger(id) || !(await safeEqual(t, await reviewConfirmToken(env, id)))) return back('ungueltig');
+    const r = await env.DB.prepare('SELECT * FROM reviews WHERE id = ?').bind(id).first();
+    if (!r) return back('ungueltig');
+    if (r.verified_source === 'admin' || r.verified) return back('bestaetigt');
+    try {
+      await env.DB.prepare("UPDATE reviews SET verified = 1, verified_source = 'mail', verified_at = ?, booking_code = match_code WHERE id = ? AND verified = 0")
+        .bind(new Date().toISOString(), id).run();
+    } catch (e) {
+      if (String(e.message).includes('UNIQUE')) return back('doppelt'); // für diesen Auftrag gibt es schon eine verifizierte Bewertung
+      throw e;
+    }
+    return back('bestaetigt');
+  }
+
   if (p.startsWith('/api/admin/')) {
     if (!env.ADMIN_PASSWORD) return json(503, { error: 'Admin-Bereich ist deaktiviert (ADMIN_PASSWORD nicht gesetzt).' });
 
@@ -1101,6 +1298,7 @@ async function handle(req, env, ctx) {
       return json(200, { businessName: CONFIG.businessName, mailEnabled: mailEnabled(env), payEnabled: payEnabled(env),
         feedUrl: `${url.origin}/api/admin/calendar.ics?token=${await feedToken(env)}`, today: todayYMD(),
         sumupAffiliateKey: env.SUMUP_AFFILIATE_KEY || null,
+        reviewsNew: (await env.DB.prepare("SELECT COUNT(*) AS n FROM reviews WHERE status = 'neu'").first().catch(() => null))?.n || 0,
         services: Object.entries(CONFIG.services).map(([id, s]) => ({ id, label: s.label, price: s.price, needsVin: Boolean(s.needsVin) })),
         countries: COUNTRIES.map((c) => ({ code: c, name: countryName(c) })), langs: LANGS.map((l) => ({ code: l, name: LANG_NAMES_DE[l] || l })) });
     }
@@ -1193,6 +1391,75 @@ async function handle(req, env, ctx) {
       } catch { /* Tabelle noch nicht angelegt */ }
       const rows = await Promise.all(results.map(async (b) => ({ ...b, serviceLabel: serviceLabel(b.service), price: servicePrice(b.service), openDue: b.status === 'blockiert' ? 0 : openOnSite(b), onlinePaid: onlinePaid(b), onlineProvider: b.checkout_id ? providerName(b.checkout_id) : null, unread: unread[b.code] || 0, ...(await lcInfo(env, b)) })));
       return json(200, { bookings: rows });
+    }
+
+    // ── Bewertungen moderieren ──
+    if (p === '/api/admin/reviews' && req.method === 'GET') {
+      const st = url.searchParams.get('status');
+      const rows = (await env.DB.prepare(`SELECT * FROM reviews ${['neu', 'freigegeben', 'ausgeblendet'].includes(st) ? 'WHERE status = ?' : ''} ORDER BY created_at DESC LIMIT 300`)
+        .bind(...(['neu', 'freigegeben', 'ausgeblendet'].includes(st) ? [st] : [])).all()).results;
+      const imgs = await reviewImagesOf(env, rows.map((r) => r.id));
+      const counts = Object.fromEntries((await env.DB.prepare('SELECT status, COUNT(*) AS n FROM reviews GROUP BY status').all()).results.map((r) => [r.status, r.n]));
+      return json(200, { counts, reviews: rows.map((r) => ({ ...r, verified: Boolean(r.verified), displayName: displayName(r.name), images: imgs[r.id] || [] })) });
+    }
+    const rvm = p.match(/^\/api\/admin\/reviews\/(\d+)$/);
+    if (rvm) {
+      const r = await env.DB.prepare('SELECT * FROM reviews WHERE id = ?').bind(Number(rvm[1])).first();
+      if (!r) return json(404, { error: 'Bewertung nicht gefunden.' });
+      if (req.method === 'PATCH') {
+        let body;
+        try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+        if (body.status !== undefined) {
+          if (!['neu', 'freigegeben', 'ausgeblendet'].includes(body.status)) return json(400, { error: 'Ungültiger Status.' });
+          await env.DB.prepare('UPDATE reviews SET status = ? WHERE id = ?').bind(body.status, r.id).run();
+        }
+        if (body.verified !== undefined) // manuell: bleibt so, auch wenn später ein Bestätigungslink geklickt wird
+          await env.DB.prepare("UPDATE reviews SET verified = ?, verified_source = 'admin', verified_at = ? WHERE id = ?").bind(body.verified ? 1 : 0, new Date().toISOString(), r.id).run();
+        const nr = await env.DB.prepare('SELECT * FROM reviews WHERE id = ?').bind(r.id).first();
+        return json(200, { ...nr, verified: Boolean(nr.verified), displayName: displayName(nr.name), images: (await reviewImagesOf(env, [r.id]))[r.id] || [] });
+      }
+      if (req.method === 'DELETE') {
+        await env.DB.batch([env.DB.prepare('DELETE FROM review_images WHERE review_id = ?').bind(r.id), env.DB.prepare('DELETE FROM reviews WHERE id = ?').bind(r.id)]);
+        return json(200, { ok: true });
+      }
+    }
+    const aim = p.match(/^\/api\/admin\/reviews\/img\/(\d+)$/);
+    if (aim && req.method === 'GET') {
+      const row = await env.DB.prepare('SELECT mime, data FROM review_images WHERE id = ?').bind(Number(aim[1])).first();
+      if (!row) return json(404, { error: 'Nicht gefunden.' });
+      return imgResponse(row, 'private, no-store');
+    }
+
+    // Storno-Historie: archivierte Aufträge im Zeitraum (nach Termindatum), mit Kontaktdaten bei Admin-Stornos
+    if (p === '/api/admin/cancellations' && req.method === 'GET') {
+      const from = url.searchParams.get('from') || '0000-01-01', to = url.searchParams.get('to') || '9999-12-31';
+      const { results } = await env.DB.prepare('SELECT * FROM cancellations WHERE date >= ? AND date <= ? ORDER BY date DESC, hour DESC LIMIT 500').bind(from, to).all();
+      return json(200, { cancellations: results.map((c) => {
+        let s = {};
+        try { s = c.snapshot ? JSON.parse(c.snapshot) : {}; } catch { /* leer */ }
+        return { code: c.code, date: c.date, hour: c.hour, name: c.name, service: serviceLabel(c.service) || c.service, price: c.price, reason: c.reason,
+          paid: c.paid_amount, online: c.online_amount, payStatus: c.payment_status, location: c.location, statusBefore: c.status_before,
+          createdAt: c.created_at, cancelledAt: c.cancelled_at, email: s.email || null, phone: s.phone || null, note: s.note || null, adminNote: s.admin_note || null,
+          vin: s.vin || null, address: s.street ? [s.street, [s.zip, s.city].filter(Boolean).join(' '), s.country].filter(Boolean).join(', ') : null };
+      }) });
+    }
+
+    // Statistik: Aufträge und Umsatz (tatsächlich eingegangen) im Zeitraum, zugeordnet nach Termindatum
+    if (p === '/api/admin/stats' && req.method === 'GET') {
+      let from = url.searchParams.get('from') || '', to = url.searchParams.get('to') || '';
+      if (from === 'auto') { // „Gesamt“: vom ersten bis zum letzten Auftrag (auch künftige, schon bezahlte Termine)
+        const r = await env.DB.prepare("SELECT MIN(date) AS a, MAX(date) AS z FROM bookings WHERE status NOT IN ('blockiert', 'reserviert')").first();
+        const today = todayYMD(), a = r?.a && r.a < today ? r.a : today, z = r?.z && r.z > today ? r.z : today;
+        from = a.slice(0, 8) + '01'; to = fmtYMD(new Date(Date.UTC(+z.slice(0, 4), +z.slice(5, 7), 0)));
+      }
+      const group = ['day', 'week', 'month'].includes(url.searchParams.get('group')) ? url.searchParams.get('group') : 'day';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) return json(400, { error: 'Ungültiger Zeitraum.' });
+      if ((ymdUTC(to) - ymdUTC(from)) / 86_400_000 > 3660) return json(400, { error: 'Zeitraum zu lang.' });
+      const [bk, cx] = await Promise.all([
+        env.DB.prepare("SELECT * FROM bookings WHERE date >= ? AND date <= ? AND status != 'blockiert'").bind(from, to).all(),
+        env.DB.prepare('SELECT * FROM cancellations WHERE date >= ? AND date <= ?').bind(from, to).all().catch(() => ({ results: [] })),
+      ]);
+      return json(200, buildStats(bk.results, cx.results, from, to, group, todayYMD()));
     }
 
     if (p === '/api/admin/export.csv' && req.method === 'GET') {
@@ -1462,6 +1729,7 @@ async function handle(req, env, ctx) {
         return json(200, await byCode(env, b.code));
       }
       if (req.method === 'DELETE') {
+        await archiveBooking(env, b, 'storniert');
         await env.DB.prepare('DELETE FROM bookings WHERE code = ?').bind(b.code).run();
         if (url.searchParams.get('notify') === '1') ctx.waitUntil(notifyCancelled(env, b, true));
         return json(200, { ok: true });

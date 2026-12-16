@@ -2,6 +2,7 @@
 // Texte der Buchungsseite (Deutsch/Englisch). {x} wird durch Werte ersetzt.
 window.I18N = {
   de: {
+    rvMini: "{n} Kundenbewertungen ansehen", rvMini1: "1 Kundenbewertung ansehen",
     withdrawalShort: 'Widerrufsbelehrung',
     earlyStart: 'Ich verlange ausdrücklich, dass ihr mit der gebuchten Leistung schon vor Ablauf der 14-tägigen Widerrufsfrist beginnt, falls der Termin in diese Frist fällt. Mir ist bekannt, dass ich mein Widerrufsrecht verliere, sobald ihr die Leistung vollständig erbracht habt. *',
     errEarlyStart: 'Bitte bestätige den Hinweis zum Beginn vor Ablauf der Widerrufsfrist.',
@@ -83,6 +84,7 @@ window.I18N = {
     vinLabel: 'VIN', location: 'Ort',
   },
   en: {
+    rvMini: "See {n} customer reviews", rvMini1: "See 1 customer review",
     withdrawalShort: 'Right of withdrawal',
     earlyStart: 'I expressly request that you start the booked service before the 14-day withdrawal period ends if the appointment falls within it. I understand that I lose my right of withdrawal once you have fully performed the service. *',
     errEarlyStart: 'Please confirm the note about starting before the withdrawal period ends.',

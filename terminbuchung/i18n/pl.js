@@ -1,6 +1,8 @@
 // Buchungsseite (pl) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.pl = {
+  "rvMini": "Zobacz opinie klientów ({n})",
+  "rvMini1": "Zobacz 1 opinię klienta",
   "withdrawalShort": "Prawo odstąpienia od umowy",
   "earlyStart": "Wyraźnie żądam, abyście rozpoczęli zarezerwowaną usługę przed upływem 14-dniowego terminu na odstąpienie od umowy, jeśli termin wizyty przypada w tym okresie. Wiem, że tracę prawo odstąpienia od umowy, gdy usługa zostanie w pełni wykonana. *",
   "errEarlyStart": "Potwierdź informację o rozpoczęciu usługi przed upływem terminu na odstąpienie.",

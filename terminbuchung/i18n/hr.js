@@ -1,6 +1,8 @@
 // Buchungsseite (hr) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.hr = {
+  "rvMini": "Pogledaj recenzije kupaca ({n})",
+  "rvMini1": "Pogledaj 1 recenziju kupca",
   "withdrawalShort": "Pravo na odustanak",
   "earlyStart": "Izričito tražim da s rezerviranom uslugom započnete prije isteka roka od 14 dana za odustanak, ako termin pada u taj rok. Poznato mi je da gubim pravo na odustanak čim usluga bude u potpunosti izvršena. *",
   "errEarlyStart": "Potvrdi napomenu o početku usluge prije isteka roka za odustanak.",

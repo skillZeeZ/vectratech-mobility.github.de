@@ -37,3 +37,55 @@ CREATE TABLE IF NOT EXISTS hits (
   ts  INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS hits_key_ts ON hits (key, ts);
+
+CREATE TABLE IF NOT EXISTS cancellations (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  code          TEXT NOT NULL,
+  date          TEXT NOT NULL,
+  hour          INTEGER NOT NULL,
+  name          TEXT,
+  service       TEXT,
+  price         REAL,
+  status_before TEXT,
+  payment_status TEXT,
+  pay_method    TEXT,
+  location      TEXT,
+  checkout_id   TEXT,
+  paid_amount   REAL,
+  online_amount REAL,
+  reason        TEXT NOT NULL,
+  created_at    TEXT,
+  cancelled_at  TEXT NOT NULL,
+  snapshot      TEXT
+);
+CREATE INDEX IF NOT EXISTS cancellations_date ON cancellations (date);
+CREATE TABLE IF NOT EXISTS reviews (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  created_at      TEXT NOT NULL,
+  name            TEXT NOT NULL,
+  email           TEXT,
+  rating          INTEGER NOT NULL,
+  text            TEXT NOT NULL,
+  lang            TEXT,
+  status          TEXT NOT NULL DEFAULT 'neu',
+  verified        INTEGER NOT NULL DEFAULT 0,
+  verified_source TEXT,
+  verified_at     TEXT,
+  booking_code    TEXT,
+  match_code      TEXT,
+  confirm_sent_at TEXT,
+  consent_at      TEXT
+);
+CREATE INDEX IF NOT EXISTS reviews_status ON reviews (status, created_at);
+-- höchstens eine verifizierte Bewertung pro Auftrag
+CREATE UNIQUE INDEX IF NOT EXISTS reviews_booking ON reviews (booking_code) WHERE booking_code IS NOT NULL;
+-- Bilder: im Browser verkleinert (JPEG, ohne EXIF), base64 (D1: max. 2 MB pro Zeile)
+CREATE TABLE IF NOT EXISTS review_images (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  review_id  INTEGER NOT NULL,
+  mime       TEXT NOT NULL,
+  data       TEXT NOT NULL,
+  size       INTEGER NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS review_images_review ON review_images (review_id);
