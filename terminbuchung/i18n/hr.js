@@ -55,6 +55,7 @@ window.I18N.hr = {
   "siteTitle": "Mjesto susreta za termine na licu mjesta",
   "siteText": "VectraTech je mobilna usluga i nema stalni poslovni prostor. Termini na licu mjesta zato se održavaju na stalnom mjestu susreta u Mannheimu – točno na parkirnom mjestu označenom Google oznakom, ne samo u blizini. Instalacija se ondje obavlja izravno na tvom vozilu.",
   "siteLink": "📍 Otvori mjesto susreta u Google Maps",
+  "newTab": " (otvara se u novoj kartici)",
   "choosePay": "Kako želiš platiti? *",
   "payOnline": "Plati odmah online",
   "payOnlineSub": "Kartica, Apple Pay ili Google Pay",

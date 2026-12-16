@@ -55,6 +55,7 @@ window.I18N.es = {
   "siteTitle": "Punto de encuentro para citas en persona",
   "siteText": "VectraTech es un servicio móvil y no tiene un establecimiento fijo. Por eso, las citas en persona se realizan en un punto de encuentro fijo en Mannheim, exactamente en la plaza de aparcamiento marcada con el pin de Google, no solo cerca. La instalación se realiza allí directamente en tu vehículo.",
   "siteLink": "📍 Abrir el punto de encuentro en Google Maps",
+  "newTab": " (se abre en una pestaña nueva)",
   "choosePay": "¿Cómo quieres pagar? *",
   "payOnline": "Pagar ahora online",
   "payOnlineSub": "Tarjeta, Apple Pay o Google Pay",

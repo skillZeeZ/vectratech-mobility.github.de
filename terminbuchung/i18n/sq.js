@@ -55,6 +55,7 @@ window.I18N.sq = {
   "siteTitle": "Vendtakimi për takimet në vend",
   "siteText": "VectraTech është një shërbim i lëvizshëm dhe nuk ka vend të përhershëm biznesi. Prandaj takimet në vend zhvillohen në një vendtakim të caktuar në Mannheim – saktësisht në vendin e parkimit të shënuar me pinin e Google, jo vetëm afër tij. Instalimi bëhet aty drejtpërdrejt në automjetin tënd.",
   "siteLink": "📍 Hap vendtakimin në Google Maps",
+  "newTab": " (hapet në një skedë të re)",
   "choosePay": "Si dëshiron të paguash? *",
   "payOnline": "Paguaj online tani",
   "payOnlineSub": "Kartë, Apple Pay ose Google Pay",

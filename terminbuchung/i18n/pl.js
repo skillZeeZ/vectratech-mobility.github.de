@@ -55,6 +55,7 @@ window.I18N.pl = {
   "siteTitle": "Miejsce spotkania przy wizytach na miejscu",
   "siteText": "VectraTech jest usługą mobilną i nie posiada stałej siedziby. Wizyty na miejscu odbywają się więc w stałym miejscu spotkania w Mannheim – dokładnie na miejscu parkingowym oznaczonym pinezką Google, a nie tylko w jego pobliżu. Instalacja odbywa się tam bezpośrednio przy Twoim samochodzie.",
   "siteLink": "📍 Otwórz miejsce spotkania w Google Maps",
+  "newTab": " (otwiera się w nowej karcie)",
   "choosePay": "Jak chcesz zapłacić? *",
   "payOnline": "Zapłać teraz online",
   "payOnlineSub": "Karta, Apple Pay lub Google Pay",
