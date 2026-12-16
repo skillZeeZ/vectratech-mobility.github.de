@@ -1,0 +1,43 @@
+﻿name = "vectratech-termine"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"] # für worker-mailer (SMTP)
+
+[vars]
+# Seiten, die die API aufrufen dürfen (Komma-getrennt). Für lokale Tests in .dev.vars überschreiben.
+ALLOWED_ORIGINS = "https://vectratech.de,https://www.vectratech.de,https://skillzeez.github.io"
+# Buchungsseite (Links in den Mails, Rücksprung nach der Zahlung)
+PUBLIC_URL = "https://vectratech.de/terminbuchung/"
+# Adresse dieses Workers (für Links in Erinnerungsmails aus dem Cron)
+API_ORIGIN = "https://vectratech-termine.vectratech.workers.dev"
+# Mailversand über das IONOS-Postfach. SMTP_USER ist Login und Absender, OWNER_EMAIL bekommt die Buchungs-Infos.
+SMTP_USER = "terminbuchung@vectratech.de"
+OWNER_EMAIL = "kontakt@vectratech.de"
+# Absender für Resend (Domain muss bei Resend verifiziert sein)
+MAIL_FROM = "terminbuchung@vectratech.de"
+VAPID_PUBLIC_KEY = "BG_GEsYVviy4wUv1kX7JQ2-26oMWwoVUhrgejwa2iwO6kZES5j-2i2klAACIkeJ3O64-Pr6qb3JBZFGgrCrss54"  # Web-Push (öffentlich); privater Teil = Secret VAPID_PRIVATE_JWK
+# Wartung: "1" = keine neuen Buchungen (Seite zeigt Hinweis), "0" = normal. Nach Änderung: npx wrangler deploy
+MAINTENANCE = "0"
+REPLY_DOMAIN = "antwort.vectratech.de"  # Kundenantworten -> Resend-Empfang -> Mailverlauf im Admin
+# SMTP (IONOS) ist aus Workers nicht erreichbar – nur mit SMTP_ENABLED = "1" aktiv
+# SMTP_ENABLED = "1"
+
+# Geheimnisse NICHT hier eintragen, sondern selbst per Terminal setzen:
+#   npx wrangler secret put ADMIN_PASSWORD
+#   npx wrangler secret put SMTP_PASS             (Passwort des IONOS-Postfachs terminbuchung@)
+#   npx wrangler secret put SUMUP_API_KEY         (SumUp-Dashboard > Entwickler > API-Schlüssel)
+#   npx wrangler secret put SUMUP_MERCHANT_CODE   (optional – wird sonst automatisch über den API-Schlüssel ermittelt)
+# Fehlt SMTP_PASS, werden keine Mails verschickt; fehlt SumUp, wird kein Zahlungslink angezeigt.
+
+[[d1_databases]]
+binding = "DB"
+database_name = "vectratech-termine"
+database_id = "51891491-5e2f-44ba-9d7b-07e525ab9378"
+
+# Erinnerungsmails 1 h vor dem Termin und Aufräumen abgelaufener Reservierungen
+[triggers]
+crons = ["*/5 * * * *"]
+
+# Logs im Cloudflare-Dashboard (Workers > vectratech-termine > Logs)
+[observability]
+enabled = true
