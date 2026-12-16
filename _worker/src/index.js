@@ -36,11 +36,12 @@ const euro = (n) => `${n} €`;
 const SESSION_MS = 12 * 3_600_000;
 const STATUSES = ['reserviert', 'offen', 'erledigt', 'nicht_erschienen', 'blockiert'];
 const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/; // 17 Zeichen, ohne I, O, Q
-// Lieferbare Länder für die Rechnungsadresse: EU + USA, Kanada, Australien, Bosnien und Herzegowina (ISO-Codes)
-const COUNTRIES = ['DE', 'AT', 'BE', 'BG', 'CY', 'CZ', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'HU', 'IE', 'IT', 'LT', 'LU', 'LV',
-  'MT', 'NL', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK', 'US', 'CA', 'AU', 'BA'];
+// Länder für die Rechnungsadresse: alle (ISO-Codes inkl. Kosovo XK)
+const COUNTRIES = 'AD AE AF AG AI AL AM AO AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GT GU GW GY HK HN HR HT HU ID IE IL IM IN IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW'.split(' ');
+// Länder ohne Postleitzahlsystem: PLZ darf leer bleiben
+const NO_ZIP = 'AE AG AO AW BF BI BJ BO BS BW BZ CD CF CG CI CK CM DJ DM ER FJ GA GD GH GM GQ GY HK KI KM KN KP LY ML MO MR MW NR NU QA RW SB SC SL SR SS ST SY TD TG TK TL TO TV UG VU YE ZW'.split(' ');
 const STATE_REQUIRED = ['US', 'CA', 'AU'];
-const ZIP_RE = { DE: /^\d{5}$/, AT: /^\d{4}$/, US: /^\d{5}(-\d{4})?$/, AU: /^\d{4}$/, CA: /^[A-Z]\d[A-Z] ?\d[A-Z]\d$/i };
+const ZIP_RE = { DE: /^\d{5}$/, AT: /^\d{4}$/, CH: /^\d{4}$/, LI: /^\d{4}$/, US: /^\d{5}(-\d{4})?$/, AU: /^\d{4}$/, CA: /^[A-Z]\d[A-Z] ?\d[A-Z]\d$/i };
 const countryName = (code) => { try { return new Intl.DisplayNames(['de'], { type: 'region' }).of(code) || code; } catch { return code; } };
 // Kurze API-Meldungen: Deutsch für 'de', sonst Englisch. Mailtexte kommen aus mail-i18n.js.
 const tr = (lang, de, en) => (!lang || lang === 'de' ? de : en);
@@ -958,7 +959,7 @@ async function handle(req, env, ctx) {
       services: Object.entries(CONFIG.services).map(([id, s]) => ({ id, label: s.label, labelEn: SERVICE_EN[id] || s.label, price: s.price, needsVin: Boolean(s.needsVin), note: s.note || '', noteEn: s.noteEn || '',
         labels: Object.fromEntries(LANGS.map((l) => [l, serviceLabel(id, l)])), notes: s.note ? Object.fromEntries(LANGS.map((l) => [l, mailText(l, 'noteMguStore')])) : {} })),
       rescheduleCutoffHours: CONFIG.rescheduleCutoffHours, payEnabled: payEnabled(env), paymentHoldMinutes: CONFIG.paymentHoldMinutes, depositEur: DEPOSIT_EUR,
-      countries: COUNTRIES, stateRequired: STATE_REQUIRED, maintenance: maintenanceOn(env),
+      countries: COUNTRIES, noZip: NO_ZIP, stateRequired: STATE_REQUIRED, maintenance: maintenanceOn(env),
       payRouting: { stripe: stripeEnabled(env), sumup: sumupEnabled(env), nonEu: NON_EU, stripeMin: STRIPE_MIN_EUR } });
   }
 
@@ -1022,7 +1023,7 @@ async function handle(req, env, ctx) {
     // Telefon ist Pflicht, international mit Ländervorwahl (+49 …, 8–15 Ziffern)
     if (!/^\+[1-9][\d ]{6,20}$/.test(phone) || phone.replace(/\D/g, '').length < 8 || phone.replace(/\D/g, '').length > 15)
       return json(400, { error: tr(L, 'Bitte gib deine Telefonnummer mit Ländervorwahl an.', 'Please enter your phone number with country code.'), field: 'phone' });
-    const zipOk = ZIP_RE[countryCode] ? ZIP_RE[countryCode].test(zip) : /^[A-Za-z0-9][A-Za-z0-9 -]{1,10}$/.test(zip);
+    const zipOk = (!zip && NO_ZIP.includes(countryCode)) || (ZIP_RE[countryCode] ? ZIP_RE[countryCode].test(zip) : /^[A-Za-z0-9][A-Za-z0-9 -]{1,10}$/.test(zip));
     if (street.length >= 3 && city.length >= 2 && COUNTRIES.includes(countryCode) && !zipOk)
       return json(400, { error: tr(L, 'Die Postleitzahl passt nicht zum gewählten Land.', 'The postcode does not match the selected country.') });
     if (street.length < 3 || !zipOk || city.length < 2 || !COUNTRIES.includes(countryCode) || (STATE_REQUIRED.includes(countryCode) && state.length < 2))
