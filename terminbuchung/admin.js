@@ -361,20 +361,24 @@ function openMove(b) {
 async function loadMoveDay() {
   const box = $('#moveSlots'); box.replaceChildren(); moveHour = null;
   const date = $('#moveDate').value; if (!date) return;
-  const { ok, data } = await api(`/api/admin/day?date=${date}`);
+  const { ok, data } = await api(`/api/admin/day?date=${date}&all=1`);
   if (!ok) return box.append(el('p', { className: 'muted', textContent: data.error }));
-  if (data.closed) return box.append(el('p', { className: 'muted', textContent: 'An diesem Tag ist geschlossen.' }));
+  // Admin: jede Stunde wählbar – auch außerhalb der Öffnungszeiten, im Vorlauf, an geschlossenen Tagen oder auf eine eigene Sperre
+  if (data.closed) box.append(el('p', { className: 'muted', textContent: 'Für Kunden geschlossen – du kannst trotzdem verschieben.' }));
+  const TITLES = { free: 'frei', extra: 'außerhalb der buchbaren Zeiten – nur für dich', blocked: 'gesperrt – die Sperre wird für diese Stunde aufgehoben', booked: 'bereits belegt', past: 'vorbei' };
   data.slots.forEach((s) => {
     const current = date === moveBooking.date && s.hour === moveBooking.hour;
-    const b = el('button', { type: 'button', textContent: `${pad(s.hour)}:00`, disabled: current || s.status !== 'free' });
-    b.title = current ? 'aktueller Termin' : s.status === 'free' ? 'frei' : s.status === 'booked' ? 'bereits belegt' : 'vorbei';
+    const b = el('button', { type: 'button', className: s.status === 'extra' || s.status === 'blocked' ? 'extra' : '', textContent: `${pad(s.hour)}:00` + (s.status === 'blocked' ? ' 🔒' : ''),
+      disabled: current || s.status === 'booked' || s.status === 'past' });
+    b.title = current ? 'aktueller Termin' : TITLES[s.status] || '';
     b.addEventListener('click', () => { box.querySelectorAll('button.on').forEach((x) => x.classList.remove('on')); b.classList.add('on'); moveHour = s.hour; });
     box.append(b);
   });
+  box.append(el('p', { className: 'muted', textContent: 'Gestrichelt = für Kunden nicht buchbar, du kannst trotzdem dorthin verschieben.' }));
 }
 async function saveMove() {
   const btn = $('#moveSave'); if (!moveBooking || btn.disabled) return;
-  if (moveHour === null) return toast('Bitte einen freien Slot wählen.', true);
+  if (moveHour === null) return toast('Bitte eine Uhrzeit wählen.', true);
   btn.disabled = true; btn.classList.add('loading');
   const r = await api(`/api/admin/bookings/${moveBooking.code}/move`, { method: 'POST',
     body: JSON.stringify({ date: $('#moveDate').value, hour: moveHour, notify: $('#moveNotify').checked, reason: $('#moveReason').value }) });
