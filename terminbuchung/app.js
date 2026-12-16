@@ -421,6 +421,7 @@ function updateFormState() {
   const loc = checked('location');
   $('#payMethods').hidden = loc !== 'vorort' || !state.config.payEnabled;
   $('#requirements').hidden = loc !== 'remote';
+  $('#siteInfo').hidden = loc !== 'vorort';
   $('#bindingPrice').textContent = svc ? ` · ${svc.price} €` : '';
   const prepay = prepayChosen() || (!loc && state.config.payEnabled);
   const dep = depositChosen();
