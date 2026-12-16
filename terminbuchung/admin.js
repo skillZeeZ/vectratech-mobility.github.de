@@ -801,7 +801,8 @@ function stPeriod() {
     from = new Date(a); from.setDate(a.getDate() - ((a.getDay() + 6) % 7)); to = new Date(from); to.setDate(from.getDate() + 6); group = 'day';
     label = `${from.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })} – ${to.toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' })}`;
   } else if (stState.range === 'month') { from = new Date(a.getFullYear(), a.getMonth(), 1); to = new Date(a.getFullYear(), a.getMonth() + 1, 0); group = 'day'; label = a.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }); }
-  else { from = new Date(a.getFullYear(), 0, 1); to = new Date(a.getFullYear(), 11, 31); group = 'month'; label = String(a.getFullYear()); }
+  else if (stState.range === 'year') { from = new Date(a.getFullYear(), 0, 1); to = new Date(a.getFullYear(), 11, 31); group = 'month'; label = String(a.getFullYear()); }
+  else { const t0 = fromYMD((state.info && state.info.today) || toYMD(new Date())); return { from: 'auto', to: 'auto', group: 'month', label: 'Gesamt (alle Aufträge)', a: t0 }; }
   return { from: ymdLocal(from), to: ymdLocal(to), group, label, a };
 }
 function stShift(dir) {
@@ -900,21 +901,22 @@ function renderStats2(d) {
     parts.push(el('div', { className: 'st-grid' }, c1, c2));
   }
   parts.push(el('p', { className: 'st-note', textContent: 'Zuordnung nach Termindatum. Umsatz = tatsächlich eingegangene Zahlungen (Anzahlungen zählen, sobald bezahlt). Stornos und verfallene Reservierungen werden erst seit dem 16.12.2026 erfasst; unbezahlte Reservierungen zählen nicht als Auftrag.' }));
-  $('#stBody').replaceChildren(...parts);
+  $('#sxBody').replaceChildren(...parts);
 }
 async function loadStats() {
   const per = stPeriod();
-  $('#stLabel').textContent = per.label;
+  $('#sxLabel').textContent = per.label;
+  ['#sxPrev', '#sxNext', '#sxNow'].forEach((s) => { $(s).hidden = stState.range === 'all'; });
   document.querySelectorAll('#statsDlg [data-range]').forEach((b) => b.classList.toggle('active', b.dataset.range === stState.range));
   const r = await api(`/api/admin/stats?from=${per.from}&to=${per.to}&group=${per.group}`);
-  if (!r.ok) { $('#stBody').replaceChildren(el('p', { className: 'muted', textContent: r.data.error || 'Statistik konnte nicht geladen werden.' })); return; }
+  if (!r.ok) { $('#sxBody').replaceChildren(el('p', { className: 'muted', textContent: r.data.error || 'Statistik konnte nicht geladen werden.' })); return; }
   renderStats2(r.data);
 }
 $('#statsBtn').addEventListener('click', () => { stState.anchor = null; $('#statsDlg').showModal(); loadStats(); });
 document.querySelectorAll('#statsDlg [data-range]').forEach((b) => b.addEventListener('click', () => { stState.range = b.dataset.range; loadStats(); }));
-$('#stPrev').addEventListener('click', () => stShift(-1));
-$('#stNext').addEventListener('click', () => stShift(1));
-$('#stNow').addEventListener('click', () => { stState.anchor = null; loadStats(); });
+$('#sxPrev').addEventListener('click', () => stShift(-1));
+$('#sxNext').addEventListener('click', () => stShift(1));
+$('#sxNow').addEventListener('click', () => { stState.anchor = null; loadStats(); });
 
 // ───────── Bewertungen moderieren ─────────
 const rvState = { filter: 'neu', urls: [] };

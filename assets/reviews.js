@@ -160,6 +160,7 @@
         $('#rvFormBody').hidden = true; $('#rvDone').hidden = false;
         $('#rvDoneMail').hidden = Boolean(linkKey || res.d.verified);
         form.reset(); files = []; linkKey = null;
+        $('#rvEmailWrap').hidden = false; $('#rvEmail').required = true; $('#rvLinked').hidden = true;
       })
       .catch(function () { btn.disabled = false; err.textContent = S('rv_err'); });
   });
@@ -170,10 +171,13 @@
     var f = $('#rvFlash'); f.textContent = S(key); f.classList.toggle('bad', Boolean(bad)); f.hidden = false;
     setTimeout(function () { sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 300);
   };
-  var state = qs.get('bewertung');
-  if (state === 'bestaetigt') flash('rv_confirmed');
-  else if (state === 'doppelt') flash('rv_already');
-  else if (state === 'ungueltig') flash('rv_invalid', true);
+  var state = qs.get('bestaetigen');
+  if (state) {
+    fetch(API + '/api/reviews/confirm', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ k: state }) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { flash(d.state === 'bestaetigt' ? 'rv_confirmed' : d.state === 'doppelt' ? 'rv_already' : 'rv_invalid', d.state !== 'bestaetigt' && d.state !== 'doppelt'); })
+      .catch(function () { flash('rv_err', true); });
+  }
   var k = qs.get('bewerten');
   if (k && /^[A-F0-9]{8}\.[a-f0-9]{32}$/.test(k)) {
     fetch(API + '/api/reviews/link?k=' + encodeURIComponent(k)).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
@@ -191,7 +195,7 @@
     }).catch(function () {});
   }
   if (state || k) { // Parameter aus der Adresszeile entfernen (kein erneutes Auslösen beim Neuladen)
-    qs.delete('bewertung'); qs.delete('bewerten');
+    qs.delete('bestaetigen'); qs.delete('bewerten');
     try { history.replaceState(null, '', location.pathname + (qs.toString() ? '?' + qs : '') + location.hash); } catch (e) {}
   }
   load();

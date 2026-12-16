@@ -1250,7 +1250,8 @@ async function handle(req, env, ctx) {
     const id = ins.meta.last_row_id;
     for (const im of images) await env.DB.prepare('INSERT INTO review_images (review_id, mime, data, size, created_at) VALUES (?, ?, ?, ?, ?)').bind(id, im.mime, im.data, im.size, now).run();
     if (match) {
-      const confirmUrl = `${url.origin}/api/reviews/confirm?id=${id}&t=${await reviewConfirmToken(env, id)}`;
+      // Der Link öffnet nur die Website; bestätigt wird erst per POST von der Seite (Link-Scanner in Mailprogrammen lösen so nichts aus)
+      const confirmUrl = `${siteUrl(env) || url.origin}?bestaetigen=${id}.${await reviewConfirmToken(env, id)}#bewertungen`;
       ctx.waitUntil(notifyReviewConfirm(env, match, confirmUrl).then((r) => r.ok && env.DB.prepare('UPDATE reviews SET confirm_sent_at = ? WHERE id = ?').bind(new Date().toISOString(), id).run())
         .catch((e) => console.error('Bestätigungsmail fehlgeschlagen:', e?.message || e)));
     }
@@ -1258,9 +1259,13 @@ async function handle(req, env, ctx) {
     return json(200, { ok: true, verified: Boolean(linked) });
   }
   // Bestätigungslink aus der Mail: Bewertung gilt als verifiziert (außer der Admin hat den Status selbst gesetzt)
-  if (p === '/api/reviews/confirm' && req.method === 'GET') {
-    const id = Number(url.searchParams.get('id')), t = url.searchParams.get('t') || '';
-    const back = (s) => Response.redirect(`${siteUrl(env) || url.origin}?bewertung=${s}#bewertungen`, 302);
+  if (p === '/api/reviews/confirm' && req.method === 'POST') {
+    if (await limited(env, `review-confirm:${ip}`, 20, 3_600_000)) return json(429, TOO_MANY);
+    let body;
+    try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+    const mm = String(body.k || '').match(/^(\d{1,9})\.([a-f0-9]{32})$/);
+    const id = mm ? Number(mm[1]) : NaN, t = mm ? mm[2] : '';
+    const back = (s) => json(200, { state: s });
     if (!Number.isInteger(id) || !(await safeEqual(t, await reviewConfirmToken(env, id)))) return back('ungueltig');
     const r = await env.DB.prepare('SELECT * FROM reviews WHERE id = ?').bind(id).first();
     if (!r) return back('ungueltig');
@@ -1435,7 +1440,12 @@ async function handle(req, env, ctx) {
 
     // Statistik: Aufträge und Umsatz (tatsächlich eingegangen) im Zeitraum, zugeordnet nach Termindatum
     if (p === '/api/admin/stats' && req.method === 'GET') {
-      const from = url.searchParams.get('from') || '', to = url.searchParams.get('to') || '';
+      let from = url.searchParams.get('from') || '', to = url.searchParams.get('to') || '';
+      if (from === 'auto') { // „Gesamt“: vom ersten bis zum letzten Auftrag (auch künftige, schon bezahlte Termine)
+        const r = await env.DB.prepare("SELECT MIN(date) AS a, MAX(date) AS z FROM bookings WHERE status NOT IN ('blockiert', 'reserviert')").first();
+        const today = todayYMD(), a = r?.a && r.a < today ? r.a : today, z = r?.z && r.z > today ? r.z : today;
+        from = a.slice(0, 8) + '01'; to = fmtYMD(new Date(Date.UTC(+z.slice(0, 4), +z.slice(5, 7), 0)));
+      }
       const group = ['day', 'week', 'month'].includes(url.searchParams.get('group')) ? url.searchParams.get('group') : 'day';
       if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) return json(400, { error: 'Ungültiger Zeitraum.' });
       if ((ymdUTC(to) - ymdUTC(from)) / 86_400_000 > 3660) return json(400, { error: 'Zeitraum zu lang.' });

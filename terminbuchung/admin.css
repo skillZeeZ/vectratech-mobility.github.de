@@ -180,6 +180,7 @@ input[type="date"] { color-scheme: dark; }
 .rv-acts .danger { color: var(--bad); }
 /* Statistik */
 #statsDlg { width: min(980px, 96vw); max-height: 92vh; overflow: auto; }
+#statsDlg [hidden] { display: none !important; }
 .st-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin: 6px 0 18px; }
 .st-nav { display: flex; align-items: center; gap: 10px; }
 .st-nav strong { min-width: 190px; text-align: center; }

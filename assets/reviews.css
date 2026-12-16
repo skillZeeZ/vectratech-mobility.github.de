@@ -60,7 +60,7 @@
 .rv-linked{padding:12px 14px;border-radius:10px;background:#e3f5ec;border:1px solid #b9e4cf;color:#17603f;font-size:14px}
 .rv-done{text-align:center;padding:10px 0 4px}
 .rv-done p{margin-top:10px;color:var(--muted)}
-.rv-zoom{max-width:min(92vw,1200px);max-height:92dvh;padding:0;border:0;border-radius:12px;background:#000}
+.rv-zoom{margin:auto;max-width:min(92vw,1200px);max-height:92dvh;padding:0;border:0;border-radius:12px;background:#000}
 .rv-zoom img{max-width:min(92vw,1200px);max-height:92dvh;object-fit:contain}
 .rv-zoom::backdrop{background:rgba(5,7,11,.85)}
 @media (max-width:640px){
