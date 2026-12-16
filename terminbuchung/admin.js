@@ -187,6 +187,8 @@ function renderRow(b, i) {
     const paid = b.payment_status === 'bezahlt';
     const pending = b.status === 'reserviert';
     who.append(el('span', { className: 'pay-tag' + (paid ? ' paid' : ''), textContent: pending ? '⏳ reserviert – Zahlung ausstehend' : paid ? '✓ bezahlt' : b.payment_status === 'angezahlt' ? `◐ ${depositText(b)}` : b.pay_method === 'vorort' ? 'zahlt vor Ort mit Karte' : 'unbezahlt' }));
+    const pd = payDetail(b);
+    if (pd) who.append(el('span', { className: 'pay-tag', textContent: pd }));
     if (b.location) who.append(el('span', { className: 'pay-tag', textContent: b.location === 'vorort' ? '📍 vor Ort' : '💻 remote' }));
     if (b.lang === 'en') who.append(el('span', { className: 'pay-tag', textContent: 'EN' }));
     if (b.vin) who.append(el('span', { className: 'pay-tag', textContent: `VIN ${b.vin}` }));
@@ -285,6 +287,11 @@ function renderRow(b, i) {
 // Die SumUp-App ruft danach diese Seite mit smp-status/smp-tx-code auf; der Worker prüft die Transaktion bei SumUp.
 // Doku: github.com/sumup/sumup-ios-url-scheme. Der Affiliate-Schlüssel muss für com.apple.mobilesafari freigegeben sein.
 const TAP_KEY = 'vt_tap_pending';
+// Woher das Geld kam: „30 € Stripe online + 59 € vor Ort · TX …“
+const payDetail = (b) => [
+  b.onlinePaid ? `${b.onlinePaid} € ${b.onlineProvider || ''} online`.replace('  ', ' ') : '',
+  b.onsite_amount ? `${b.onsite_amount} € vor Ort${b.onsite_tx ? ` · TX ${b.onsite_tx}` : ''}` : '',
+].filter(Boolean).join(' + ');
 function tapPayBtn(b) {
   const amount = Number(b.openDue).toFixed(2);
   const btn = el('button', { type: 'button', className: 'lc-btn primary tap-pay', textContent: `💳 ${b.payment_status === 'angezahlt' ? 'Rest ' : ''}${b.openDue} € kassieren` });

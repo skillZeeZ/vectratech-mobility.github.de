@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS bookings (
   country TEXT,
   tz TEXT,
   reminder_sent TEXT,
+  onsite_amount REAL,
+  onsite_tx TEXT,
   UNIQUE (date, hour)
 );
 
