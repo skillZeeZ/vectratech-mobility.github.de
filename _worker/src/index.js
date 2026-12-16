@@ -783,6 +783,7 @@ async function markExtraPaid(env, c) {
   if (res.meta?.changes) {
     const b = await byCode(env, x.booking_code);
     if (b) await addAdminLog(env, b, `💶 Zahlungslink ${euro(x.amount)} bezahlt (${c.provider})${x.title ? ': ' + x.title : ''}`).catch(() => {});
+    await pushOwner(env, { title: '💶 Zahlungslink bezahlt: ' + (b?.name || x.booking_code), body: `${euro(x.amount)} ${c.provider}${x.title ? ' · ' + x.title : ''}`, tag: 'x-' + x.id }).catch(() => {});
   }
   return { ...x, status: 'bezahlt' };
 }
@@ -1481,7 +1482,12 @@ async function handle(req, env, ctx) {
         const u = await env.DB.prepare("SELECT booking_code, COUNT(*) AS n FROM messages WHERE direction = 'in' AND read_at IS NULL AND booking_code IS NOT NULL GROUP BY booking_code").all();
         for (const r of u.results) unread[r.booking_code] = r.n;
       } catch { /* Tabelle noch nicht angelegt */ }
-      const rows = await Promise.all(results.map(async (b) => ({ ...b, serviceLabel: serviceLabel(b.service), price: servicePrice(b.service), openDue: b.status === 'blockiert' ? 0 : openOnSite(b), onlinePaid: onlinePaid(b), onlineProvider: b.checkout_id ? providerName(b.checkout_id) : null, unread: unread[b.code] || 0, ...(await lcInfo(env, b)) })));
+      const extra = {}; // Zahlungslinks mit eigenem Betrag: bezahlt / offen je Buchung
+      try {
+        const xs = await env.DB.prepare("SELECT booking_code, status, SUM(amount) AS sum FROM extra_payments WHERE status IN ('bezahlt', 'offen') GROUP BY booking_code, status").all();
+        for (const r of xs.results) (extra[r.booking_code] ||= { extraPaid: 0, extraOpen: 0 })[r.status === 'bezahlt' ? 'extraPaid' : 'extraOpen'] = Math.round(r.sum * 100) / 100;
+      } catch { /* Tabelle noch nicht angelegt */ }
+      const rows = await Promise.all(results.map(async (b) => ({ ...b, ...(extra[b.code] || {}), serviceLabel: serviceLabel(b.service), price: servicePrice(b.service), openDue: b.status === 'blockiert' ? 0 : openOnSite(b), onlinePaid: onlinePaid(b), onlineProvider: b.checkout_id ? providerName(b.checkout_id) : null, unread: unread[b.code] || 0, ...(await lcInfo(env, b)) })));
       return json(200, { bookings: rows });
     }
 

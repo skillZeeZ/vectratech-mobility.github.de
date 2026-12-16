@@ -304,7 +304,8 @@ const TAP_KEY = 'vt_tap_pending';
 const payDetail = (b) => [
   b.onlinePaid ? `${b.onlinePaid} € ${b.onlineProvider || ''} online`.replace('  ', ' ') : '',
   b.onsite_amount ? `${b.onsite_amount} € vor Ort${b.onsite_tx ? ` · TX ${b.onsite_tx}` : ''}` : '',
-].filter(Boolean).join(' + ');
+  b.extraPaid ? `${String(b.extraPaid).replace('.', ',')} € Zahlungslink ✓` : '',
+].filter(Boolean).join(' + ') + (b.extraOpen ? `${b.onlinePaid || b.onsite_amount || b.extraPaid ? ' · ' : ''}${String(b.extraOpen).replace('.', ',')} € Link offen` : '');
 const canTapPay = (b) => b.openDue > 0 && !['reserviert', 'nicht_erschienen', 'blockiert'].includes(b.status) && (b.location === 'vorort' || b.pay_method === 'vorort' || b.payment_status === 'angezahlt');
 function tapPayBtn(b, className = 'lc-btn primary tap-pay') {
   const amount = Number(b.openDue).toFixed(2);
@@ -470,6 +471,7 @@ function openPay(b) {
   $('#payHint').textContent = 'Der Link bleibt gültig, bis er bezahlt oder zurückgezogen ist. Anbieter wie bei Buchungen: Stripe nur im EWR ab 26 €, sonst SumUp.';
   $('#payDlg').showModal();
   loadPayList();
+  $('#payDlg').addEventListener('close', () => load(), { once: true }); // bezahlt-Status am Auftrag aktualisieren
 }
 async function loadPayList() {
   const box = $('#payList'); box.replaceChildren();
@@ -510,7 +512,7 @@ async function loadPayList() {
         if (del.dataset.sure !== '1') { del.dataset.sure = '1'; del.textContent = 'Wirklich zurückziehen?'; return; }
         const r = await api(`/api/admin/extra/${x.id}`, { method: 'DELETE' });
         if (!r.ok) return toast(r.data.error || 'Fehler', true);
-        toast('Link zurückgezogen'); loadPayList();
+        toast('Link zurückgezogen'); loadPayList(); load();
       });
       acts.append(del);
       row.append(acts);
@@ -528,7 +530,7 @@ async function savePay() {
   if (!r.ok) return toast(r.data.error || 'Fehler', true);
   $('#payAmount').value = ''; $('#payTitle').value = '';
   try { await navigator.clipboard.writeText(r.data.url); toast(`Link über ${fmtEur(r.data.amount)} erstellt und kopiert ✓ (${r.data.provider})`); } catch { toast(`Link erstellt ✓ (${r.data.provider})`); }
-  loadPayList();
+  loadPayList(); load();
 }
 $('#paySave').addEventListener('click', savePay);
 
@@ -1161,6 +1163,8 @@ function liveTags(b) {
   const t = [];
   const paid = b.payment_status === 'bezahlt';
   t.push(el('span', { className: paid ? 'paid' : 'warn', textContent: paid ? '✓ bezahlt' : b.payment_status === 'angezahlt' ? `◐ ${depositText(b)}` : b.pay_method === 'vorort' ? 'zahlt vor Ort mit Karte' : 'unbezahlt' }));
+  if (b.extraPaid) t.push(el('span', { className: 'paid', textContent: `+${String(b.extraPaid).replace('.', ',')} € Zahlungslink ✓` }));
+  if (b.extraOpen) t.push(el('span', { className: 'warn', textContent: `${String(b.extraOpen).replace('.', ',')} € Link offen` }));
   if (b.location) t.push(el('span', { textContent: b.location === 'vorort' ? '📍 vor Ort' : '💻 remote' }));
   if (b.lang && b.lang !== 'de') t.push(el('span', { textContent: b.lang.toUpperCase() }));
   if (b.vin) t.push(el('span', { textContent: `VIN ${b.vin}` }));
