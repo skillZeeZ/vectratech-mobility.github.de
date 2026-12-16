@@ -629,6 +629,8 @@ const amountDue = (b) => (isDeposit(b) ? Math.min(DEPOSIT_EUR, servicePrice(b.se
 const restDue = (b) => Math.max(0, servicePrice(b.service) - amountDue(b));
 // Was beim Termin noch zu kassieren ist (Admin: Knopf „Rest kassieren“ → SumUp-App / Tap to Pay)
 const openOnSite = (b) => (b.payment_status === 'bezahlt' ? 0 : b.payment_status === 'angezahlt' ? restDue(b) : servicePrice(b.service));
+// Online bezahlter Anteil (Stripe/SumUp-Checkout): Anzahlung bzw. voller Preis
+const onlinePaid = (b) => (b.checkout_id && isSettled(b) ? (isDeposit(b) ? amountDue(b) : servicePrice(b.service)) : 0);
 const isSettled = (b) => b.payment_status === 'bezahlt' || b.payment_status === 'angezahlt';
 function payProvider(env, b) {
   // b.country ist der deutsche Ländername (z. B. „Vereinigte Staaten“), ältere/Admin-Daten evtl. der Code
@@ -1189,15 +1191,16 @@ async function handle(req, env, ctx) {
         const u = await env.DB.prepare("SELECT booking_code, COUNT(*) AS n FROM messages WHERE direction = 'in' AND read_at IS NULL AND booking_code IS NOT NULL GROUP BY booking_code").all();
         for (const r of u.results) unread[r.booking_code] = r.n;
       } catch { /* Tabelle noch nicht angelegt */ }
-      const rows = await Promise.all(results.map(async (b) => ({ ...b, serviceLabel: serviceLabel(b.service), price: servicePrice(b.service), openDue: b.status === 'blockiert' ? 0 : openOnSite(b), unread: unread[b.code] || 0, ...(await lcInfo(env, b)) })));
+      const rows = await Promise.all(results.map(async (b) => ({ ...b, serviceLabel: serviceLabel(b.service), price: servicePrice(b.service), openDue: b.status === 'blockiert' ? 0 : openOnSite(b), onlinePaid: onlinePaid(b), onlineProvider: b.checkout_id ? providerName(b.checkout_id) : null, unread: unread[b.code] || 0, ...(await lcInfo(env, b)) })));
       return json(200, { bookings: rows });
     }
 
     if (p === '/api/admin/export.csv' && req.method === 'GET') {
       const { results } = await env.DB.prepare('SELECT * FROM bookings ORDER BY date, hour').all();
-      const header = ['Code', 'Datum', 'Von', 'Bis', 'Status', 'Leistung', 'Preis', 'Bezahlt', 'Ort', 'Zahlweise', 'VIN', 'Sprache', 'Name', 'Straße', 'PLZ', 'Ort', 'Bundesstaat', 'Land', 'E-Mail', 'Telefon', 'Anmerkung', 'Interne Notiz', 'Gebucht am'];
+      const header = ['Code', 'Datum', 'Von', 'Bis', 'Status', 'Leistung', 'Preis', 'Bezahlt', 'Ort', 'Zahlweise', 'Online bezahlt (€)', 'Online-Anbieter', 'Online-Referenz', 'Vor Ort kassiert (€)', 'SumUp TX vor Ort', 'VIN', 'Sprache', 'Name', 'Straße', 'PLZ', 'Ort', 'Bundesstaat', 'Land', 'E-Mail', 'Telefon', 'Anmerkung', 'Interne Notiz', 'Gebucht am'];
       const rows = results.map((b) => [b.code, fmtDE(b.date), `${pad(b.hour)}:00`, `${pad(b.hour + 1)}:00`, b.status,
-        serviceLabel(b.service), servicePrice(b.service), b.payment_status === 'bezahlt' ? 'ja' : b.payment_status === 'angezahlt' ? `angezahlt (${amountDue(b)} €)` : 'nein', b.location === 'vorort' ? 'vor Ort' : b.location === 'remote' ? 'remote' : '', b.pay_method === 'vorort' ? 'bar/Karte vor Ort' : b.pay_method === 'anzahlung' ? `Anzahlung ${DEPOSIT_EUR} € + Rest vor Ort` : b.pay_method === 'online' ? 'online' : '', b.vin, b.lang, b.name, b.street, b.zip, b.city, b.state, b.country, b.email, b.phone, b.note, b.admin_note, b.created_at]);
+        serviceLabel(b.service), servicePrice(b.service), b.payment_status === 'bezahlt' ? 'ja' : b.payment_status === 'angezahlt' ? `angezahlt (${amountDue(b)} €)` : 'nein', b.location === 'vorort' ? 'vor Ort' : b.location === 'remote' ? 'remote' : '', b.pay_method === 'vorort' ? 'bar/Karte vor Ort' : b.pay_method === 'anzahlung' ? `Anzahlung ${DEPOSIT_EUR} € + Rest vor Ort` : b.pay_method === 'online' ? 'online' : '',
+        onlinePaid(b) || '', onlinePaid(b) ? providerName(b.checkout_id) : '', onlinePaid(b) ? b.checkout_id : '', b.onsite_amount ?? '', b.onsite_tx || '', b.vin, b.lang, b.name, b.street, b.zip, b.city, b.state, b.country, b.email, b.phone, b.note, b.admin_note, b.created_at]);
       const csv = '\uFEFF' + [header, ...rows].map((r) => r.map(csvCell).join(';')).join('\r\n');
       return file(csv, 'text/csv; charset=utf-8', `vectratech-buchungen-${todayYMD()}.csv`);
     }
@@ -1266,9 +1269,9 @@ async function handle(req, env, ctx) {
       let body;
       try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
       const nb = { ...b, status: 'erledigt' };
-      if (body.paidOnSite && b.payment_status !== 'bezahlt') { nb.payment_status = 'bezahlt'; nb.paid_at = new Date().toISOString(); }
-      await env.DB.prepare('UPDATE bookings SET status = ?, payment_status = ?, paid_at = ? WHERE code = ?')
-        .bind('erledigt', nb.payment_status || null, nb.paid_at || null, b.code).run();
+      if (body.paidOnSite && b.payment_status !== 'bezahlt') { nb.payment_status = 'bezahlt'; nb.paid_at = new Date().toISOString(); nb.onsite_amount = openOnSite(b); }
+      await env.DB.prepare('UPDATE bookings SET status = ?, payment_status = ?, paid_at = ?, onsite_amount = ? WHERE code = ?')
+        .bind('erledigt', nb.payment_status || null, nb.paid_at || null, nb.onsite_amount ?? null, b.code).run();
       let mailed = false;
       if (body.notify && b.email && mailEnabled(env)) mailed = (await notifyCompleted(env, nb)).ok;
       const note = await addAdminLog(env, nb, '✓ Auftrag abgeschlossen' + (nb.payment_status === 'bezahlt' && b.payment_status !== 'bezahlt' ? (b.payment_status === 'angezahlt' ? `, Restzahlung ${euro(restDue(b))} vor Ort erhalten` : ', Kartenzahlung vor Ort erhalten') : '') + (mailed ? ', Bestätigung per Mail gesendet' : body.notify ? ', Bestätigungsmail FEHLGESCHLAGEN' : ''));
@@ -1302,12 +1305,13 @@ async function handle(req, env, ctx) {
         checked = true;
       }
       const nb = { ...b, payment_status: 'bezahlt', paid_at: new Date().toISOString() };
-      await env.DB.prepare('UPDATE bookings SET payment_status = ?, paid_at = ? WHERE code = ?').bind('bezahlt', nb.paid_at, b.code).run();
+      await env.DB.prepare('UPDATE bookings SET payment_status = ?, paid_at = ?, onsite_amount = ?, onsite_tx = ? WHERE code = ?')
+        .bind('bezahlt', nb.paid_at, due, tx, b.code).run();
       const note = await addAdminLog(env, nb, `💳 ${b.payment_status === 'angezahlt' ? 'Restzahlung' : 'Zahlung'} ${euro(due)} vor Ort per SumUp erhalten (TX ${tx}${checked ? '' : ', nicht geprüft – SUMUP_API_KEY fehlt'})`);
       let lc = null;
       if (lcEligible(nb) && !nb.lc_approved_at) lc = await lcApprove(env, { ...nb, admin_note: note }, 'Zahlung vor Ort');
       const after = await byCode(env, b.code);
-      return json(200, { ok: true, checked, lc, booking: { ...after, serviceLabel: serviceLabel(after.service), price: servicePrice(after.service), openDue: 0, ...(await lcInfo(env, after)) } });
+      return json(200, { ok: true, checked, lc, booking: { ...after, serviceLabel: serviceLabel(after.service), price: servicePrice(after.service), openDue: 0, onlinePaid: onlinePaid(after), onlineProvider: after.checkout_id ? providerName(after.checkout_id) : null, ...(await lcInfo(env, after)) } });
     }
 
     // Termin durch den Admin verschieben (auch kurzfristig), optional mit Mail an den Kunden
