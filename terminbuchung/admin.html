@@ -217,6 +217,36 @@
   </dialog>
 
   <!-- Verschieben -->
+  <dialog id="editDlg">
+    <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
+    <h2>Kundendaten bearbeiten</h2>
+    <p class="muted" id="editInfo"></p>
+    <div class="field select-field"><select id="editService"></select><label for="editService">Leistung</label></div>
+    <div class="seg" role="group" aria-label="Ort">
+      <button type="button" class="seg-btn" data-loc="remote">💻 Remote</button>
+      <button type="button" class="seg-btn" data-loc="vorort">📍 Vor Ort</button>
+    </div>
+    <div class="field"><input id="editName" maxlength="80" autocomplete="off" placeholder=" " required><label for="editName">Name</label></div>
+    <div class="field-row new-two">
+      <div class="field"><input id="editEmail" type="email" maxlength="120" autocomplete="off" placeholder=" "><label for="editEmail">E-Mail</label></div>
+      <div class="field"><input id="editPhone" type="tel" maxlength="40" autocomplete="off" placeholder=" "><label for="editPhone">Telefon</label></div>
+    </div>
+    <div class="field"><input id="editVin" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder=" "><label for="editVin">FIN / VIN</label></div>
+    <div class="field"><input id="editStreet" maxlength="120" autocomplete="off" placeholder=" "><label for="editStreet">Straße und Hausnummer</label></div>
+    <div class="field-row new-two">
+      <div class="field"><input id="editZip" maxlength="12" autocomplete="off" placeholder=" "><label for="editZip">PLZ</label></div>
+      <div class="field"><input id="editCity" maxlength="80" autocomplete="off" placeholder=" "><label for="editCity">Ort</label></div>
+    </div>
+    <div class="field-row new-two">
+      <div class="field select-field"><select id="editCountry"></select><label for="editCountry">Land</label></div>
+      <div class="field"><input id="editState" maxlength="60" autocomplete="off" placeholder=" "><label for="editState">Bundesstaat (optional)</label></div>
+    </div>
+    <div class="field select-field"><select id="editLang"></select><label for="editLang">Sprache für Mails</label></div>
+    <div class="field"><textarea id="editNote" rows="2" maxlength="500" placeholder=" "></textarea><label for="editNote">Anmerkung des Kunden</label></div>
+    <p class="muted small-text">Der Kunde wird nicht benachrichtigt. Die Änderung wird in der internen Notiz vermerkt.</p>
+    <button class="primary" type="button" id="editSave"><span class="label">Speichern</span></button>
+  </dialog>
+
   <dialog id="moveDlg">
     <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
     <h2>Termin verschieben</h2>
@@ -255,6 +285,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="config.js"></script>
-  <script src="admin.js?v=20261216g"></script>
+  <script src="admin.js?v=20261216h"></script>
 </body>
 </html>

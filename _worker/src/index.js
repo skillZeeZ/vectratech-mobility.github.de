@@ -1727,6 +1727,37 @@ async function handle(req, env, ctx) {
         }
         if (body.adminNote !== undefined)
           await env.DB.prepare('UPDATE bookings SET admin_note = ? WHERE code = ?').bind(str(body.adminNote, 1000) || null, b.code).run();
+        if (body.customer && typeof body.customer === 'object' && b.status !== 'blockiert') {
+          // Kundendaten bearbeiten: nur übergebene Felder, jede Änderung landet in der internen Notiz
+          const c = body.customer, next = {};
+          if (c.name !== undefined) { next.name = str(c.name, 80); if (next.name.length < 2) return json(400, { error: 'Bitte einen Namen angeben.' }); }
+          if (c.email !== undefined) { next.email = str(c.email, 120); if (next.email && !EMAIL_RE.test(next.email)) return json(400, { error: 'Die E-Mail-Adresse ist ungültig.' }); }
+          if (c.phone !== undefined) next.phone = str(c.phone, 40) || null;
+          if (c.street !== undefined) next.street = str(c.street, 120) || null;
+          if (c.zip !== undefined) next.zip = str(c.zip, 12).toUpperCase() || null;
+          if (c.city !== undefined) next.city = str(c.city, 80) || null;
+          if (c.state !== undefined) next.state = str(c.state, 60) || null;
+          if (c.country !== undefined) {
+            const cc = str(c.country, 2).toUpperCase();
+            if (cc && !COUNTRIES.includes(cc)) return json(400, { error: 'Unbekanntes Land.' });
+            next.country = cc ? countryName(cc) : null;
+          }
+          if (c.vin !== undefined) {
+            next.vin = str(c.vin, 30).toUpperCase().replace(/[\s-]/g, '') || null;
+            if (next.vin && !VIN_RE.test(next.vin)) return json(400, { error: 'Die FIN ist ungültig (17 Zeichen, ohne I, O, Q).' });
+          }
+          if (c.note !== undefined) next.note = str(c.note, 500) || null;
+          if (c.service !== undefined) { next.service = str(c.service, 40); if (!serviceLabel(next.service)) return json(400, { error: 'Unbekannte Leistung.' }); }
+          if (c.location !== undefined) { if (!['remote', 'vorort'].includes(c.location)) return json(400, { error: 'Bitte remote oder vor Ort wählen.' }); next.location = c.location; }
+          if (c.lang !== undefined) { if (!LANGS.includes(c.lang)) return json(400, { error: 'Unbekannte Sprache.' }); next.lang = c.lang; }
+          const LABELS = { name: 'Name', email: 'E-Mail', phone: 'Telefon', street: 'Straße', zip: 'PLZ', city: 'Ort', state: 'Bundesstaat', country: 'Land', vin: 'FIN', note: 'Anmerkung', service: 'Leistung', location: 'Ort (remote/vor Ort)', lang: 'Sprache' };
+          const changed = Object.keys(next).filter((k) => (next[k] ?? '') !== (b[k] ?? ''));
+          if (changed.length) {
+            await env.DB.prepare(`UPDATE bookings SET ${changed.map((k) => `${k} = ?`).join(', ')} WHERE code = ?`).bind(...changed.map((k) => next[k]), b.code).run();
+            const svcNote = changed.includes('service') ? ` (${serviceLabel(b.service)} → ${serviceLabel(next.service)}, ${servicePrice(next.service)} €)` : '';
+            await addAdminLog(env, b, `✎ Daten geändert: ${changed.map((k) => LABELS[k]).join(', ')}${svcNote}`);
+          }
+        }
         return json(200, await byCode(env, b.code));
       }
       if (req.method === 'DELETE') {

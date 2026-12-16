@@ -272,6 +272,12 @@ function renderRow(b, i) {
     vb.addEventListener('click', () => openMove(b));
     delWrap.append(vb);
   }
+  if (!blocked) {
+    const eb = el('button', { className: 'del move', type: 'button', textContent: '✎' });
+    eb.title = 'Kundendaten bearbeiten'; eb.setAttribute('aria-label', eb.title);
+    eb.addEventListener('click', () => openEdit(b));
+    delWrap.append(eb);
+  }
   if (!blocked && b.email && state.mailEnabled) {
     const mb = el('button', { className: 'del msg', type: 'button', textContent: '✉' });
     mb.title = 'Nachricht an Kunden'; mb.setAttribute('aria-label', mb.title);
@@ -411,6 +417,42 @@ async function saveDone() {
   liveSetStatus(doneBooking.code, doneBooking.status);
 }
 $('#doneSave').addEventListener('click', saveDone);
+
+// ───────── Kundendaten bearbeiten ─────────
+let editBooking = null, editLoc = 'remote';
+const EDIT_FIELDS = ['name', 'email', 'phone', 'vin', 'street', 'zip', 'city', 'state', 'note'];
+const byName = (a, b) => a[1].localeCompare(b[1], 'de');
+function setEditLoc(loc) {
+  editLoc = loc;
+  document.querySelectorAll('#editDlg .seg-btn').forEach((x) => x.classList.toggle('active', x.dataset.loc === loc));
+}
+function openEdit(b) {
+  editBooking = b;
+  const i = state.info;
+  $('#editInfo').textContent = `${b.code} · ${fmtD(b.date)} ${pad(b.hour)}:00`;
+  fillSelect($('#editService'), (i.services || []).map((s) => [s.id, `${s.label} · ${s.price} €`]), b.service);
+  const countries = (i.countries || []).map((c) => [c.code, c.name]).sort(byName);
+  const cc = (countries.find(([code, name]) => name === b.country || code === b.country) || [''])[0];
+  fillSelect($('#editCountry'), [['', '–'], ...countries], cc);
+  fillSelect($('#editLang'), (i.langs || [{ code: 'de', name: 'Deutsch' }]).map((l) => [l.code, l.name]), b.lang || 'de');
+  EDIT_FIELDS.forEach((f) => { $('#edit' + f[0].toUpperCase() + f.slice(1)).value = b[f] || ''; });
+  setEditLoc(b.location === 'vorort' ? 'vorort' : 'remote');
+  $('#editDlg').showModal();
+}
+async function saveEdit() {
+  const btn = $('#editSave'); if (!editBooking || btn.disabled) return;
+  const customer = Object.fromEntries(EDIT_FIELDS.map((f) => [f, $('#edit' + f[0].toUpperCase() + f.slice(1)).value]));
+  Object.assign(customer, { service: $('#editService').value, country: $('#editCountry').value, lang: $('#editLang').value, location: editLoc });
+  btn.disabled = true; btn.classList.add('loading');
+  const r = await api(`/api/admin/bookings/${editBooking.code}`, { method: 'PATCH', body: JSON.stringify({ customer }) });
+  btn.disabled = false; btn.classList.remove('loading');
+  if (!r.ok) return toast(r.data.error || 'Fehler', true);
+  $('#editDlg').close();
+  toast('Gespeichert ✓');
+  load();
+}
+document.querySelectorAll('#editDlg .seg-btn').forEach((x) => x.addEventListener('click', () => setEditLoc(x.dataset.loc)));
+$('#editSave').addEventListener('click', saveEdit);
 
 // ───────── Verschieben ─────────
 let moveBooking = null, moveHour = null;
@@ -642,7 +684,7 @@ function openNew() {
   const i = state.info;
   fillSelect($('#newService'), (i.services || []).map((s) => [s.id, `${s.label} · ${s.price} €`]), (i.services || [])[0]?.id);
   fillSelect($('#newHour'), Array.from({ length: 24 }, (_, h) => [String(h), `${pad(h)}:00 – ${pad((h + 1) % 24)}:00`]), '10');
-  fillSelect($('#newCountry'), [['', '–'], ...(i.countries || []).map((c) => [c.code, c.name])], '');
+  fillSelect($('#newCountry'), [['', '–'], ...(i.countries || []).map((c) => [c.code, c.name]).sort((a, b) => a[1].localeCompare(b[1], 'de'))], '');
   fillSelect($('#newLang'), (i.langs || [{ code: 'de', name: 'Deutsch' }]).map((l) => [l.code, l.name]), 'de');
   ['#newName', '#newEmail', '#newPhone', '#newVin', '#newStreet', '#newZip', '#newCity', '#newNote', '#newAdminNote'].forEach((s) => { $(s).value = ''; });
   $('#newDate').value = i.today; $('#newDate').removeAttribute('min');
@@ -1093,6 +1135,7 @@ function renderLive() {
   if (b.email) { const m = el('button', { className: 'ghost small', type: 'button', textContent: '✉ Nachricht' }); m.addEventListener('click', () => openMsg(b, null)); acts.append(m); }
   if (b.status !== 'erledigt') { const d = el('button', { className: 'ghost small', type: 'button', textContent: '✓ Abschließen' }); d.addEventListener('click', () => openDone(b)); acts.append(d); }
   if (!cur) { const v = el('button', { className: 'ghost small', type: 'button', textContent: '⇄ Verschieben' }); v.addEventListener('click', () => openMove(b)); acts.append(v); }
+  { const e = el('button', { className: 'ghost small', type: 'button', textContent: '✎ Bearbeiten' }); e.addEventListener('click', () => openEdit(b)); acts.append(e); }
   body.append(acts);
   box.replaceChildren(head, body);
 }
