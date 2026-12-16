@@ -620,6 +620,7 @@ const STRIPE_MIN_EUR = 42;
 // Die Anzahlung wird angerechnet und verfällt bei Nichterscheinen ohne Verschiebung.
 const DEPOSIT_EUR = 30;
 const isDeposit = (b) => b.pay_method === 'anzahlung';
+const depositWord = (lang) => m(normLang(lang), 'depositWord'); // eigener Name: in handle() ist `m` lokal das Regex-Ergebnis
 const amountDue = (b) => (isDeposit(b) ? Math.min(DEPOSIT_EUR, servicePrice(b.service)) : servicePrice(b.service));
 const restDue = (b) => Math.max(0, servicePrice(b.service) - amountDue(b));
 const isSettled = (b) => b.payment_status === 'bezahlt' || b.payment_status === 'angezahlt';
@@ -662,7 +663,7 @@ async function stripeCheckout(env, b, back, origin) {
     'line_items[0][quantity]': '1',
     'line_items[0][price_data][currency]': 'eur',
     'line_items[0][price_data][unit_amount]': String(Math.round(amountDue(b) * 100)),
-    'line_items[0][price_data][product_data][name]': `${isDeposit(b) ? m(normLang(b.lang), 'depositWord') + ': ' : ''}${serviceLabel(b.service, normLang(b.lang))} – ${fmtDE(b.date)}`,
+    'line_items[0][price_data][product_data][name]': `${isDeposit(b) ? depositWord(b.lang) + ': ' : ''}${serviceLabel(b.service, normLang(b.lang))} – ${fmtDE(b.date)}`,
     'line_items[0][price_data][product_data][description]': `${CONFIG.businessName}, Code ${b.code}`,
     client_reference_id: b.code,
     'metadata[code]': b.code,
@@ -994,7 +995,7 @@ async function handle(req, env, ctx) {
       const checkout = {
         checkout_reference: `${b.code}-${Date.now()}`,
         amount: amountDue(b), currency: 'EUR', merchant_code: await merchantCode(env),
-        description: `${CONFIG.businessName}: ${isDeposit(b) ? m(normLang(b.lang), 'depositWord') + ' ' : ''}${serviceLabel(b.service, normLang(b.lang))} (${fmtDE(b.date)}, Code ${b.code}). ${KU_NOTE[normLang(b.lang)] || KU_NOTE.de}`,
+        description: `${CONFIG.businessName}: ${isDeposit(b) ? depositWord(b.lang) + ' ' : ''}${serviceLabel(b.service, normLang(b.lang))} (${fmtDE(b.date)}, Code ${b.code}). ${KU_NOTE[normLang(b.lang)] || KU_NOTE.de}`,
         return_url: `${url.origin}/api/sumup/webhook`,
         redirect_url: `${back}&zahlung=zurueck`,
         hosted_checkout: { enabled: true },
