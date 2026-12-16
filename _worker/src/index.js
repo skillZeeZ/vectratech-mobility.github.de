@@ -138,7 +138,7 @@ const feedToken = async (env) => (await hmacHex(env.ADMIN_PASSWORD, 'vectratech-
 async function limited(env, key, max, windowMs) {
   const now = Date.now();
   const [, count] = await env.DB.batch([
-    env.DB.prepare('DELETE FROM hits WHERE ts < ?').bind(now - 3_600_000),
+    env.DB.prepare("DELETE FROM hits WHERE ts < ? OR (ts < ? AND key NOT LIKE 'review-mail:%')").bind(now - 86_400_000, now - 3_600_000),
     env.DB.prepare('SELECT COUNT(*) AS n FROM hits WHERE key = ? AND ts >= ?').bind(key, now - windowMs),
     env.DB.prepare('INSERT INTO hits (key, ts) VALUES (?, ?)').bind(key, now),
   ]);
