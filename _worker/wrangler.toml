@@ -27,6 +27,8 @@ REPLY_DOMAIN = "antwort.vectratech.de"  # Kundenantworten -> Resend-Empfang -> M
 #   npx wrangler secret put SMTP_PASS             (Passwort des IONOS-Postfachs terminbuchung@)
 #   npx wrangler secret put SUMUP_API_KEY         (SumUp-Dashboard > Entwickler > API-Schlüssel)
 #   npx wrangler secret put SUMUP_MERCHANT_CODE   (optional – wird sonst automatisch über den API-Schlüssel ermittelt)
+#   npx wrangler secret put SUMUP_AFFILIATE_KEY   (me.sumup.com/developers > Affiliate-Schlüssel, App-ID com.apple.mobilesafari;
+#                                                  aktiviert im Admin den Knopf „Rest kassieren“ → SumUp-App / Tap to Pay)
 # Fehlt SMTP_PASS, werden keine Mails verschickt; fehlt SumUp, wird kein Zahlungslink angezeigt.
 
 [[d1_databases]]

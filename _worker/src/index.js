@@ -603,7 +603,7 @@ function notifyOrphanPayment(env, c) {
 
 // ───────────────────────── Zahlung: Anbieter wählen (günstigster) ─────────────────────────
 // SumUp online: 2,5 %. Stripe: EWR-Karten 1,5 % + 0,25 € (Premium 1,9 % + 0,25 €), Nicht-EWR ca. 3,25 % + 0,25 €.
-// → Stripe nur für EU-Adressen und ab 42 € (darunter wäre Stripe bei Premiumkarten teurer), sonst SumUp.
+// → Stripe nur für EU-Adressen und ab 26 € (Erwartungswert, siehe STRIPE_MIN_EUR), sonst SumUp.
 // Bei Stripe nur Karten (inkl. Apple/Google Pay) – PayPal/Klarna kosten mehr.
 const sumupEnabled = (env) => Boolean(env.SUMUP_API_KEY);
 const stripeEnabled = (env) => Boolean(env.STRIPE_SECRET_KEY);
@@ -615,7 +615,11 @@ const payEnabled = (env) => sumupEnabled(env) || stripeEnabled(env);
 const EEA = ['AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'HU', 'IE', 'IT', 'LT', 'LU', 'LV',
   'MT', 'NL', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK', 'IS', 'LI', 'NO'];
 const NON_EU = COUNTRIES.filter((c) => !EEA.includes(c)); // für die Seite (payRouting.nonEu): alle wählbaren Nicht-EWR-Länder
-const STRIPE_MIN_EUR = 42;
+// Kartentyp ist vorher unbekannt → nach erwarteten Kosten wählen. Gleichstand bei Premiumanteil p:
+//   x = 0,25 € / (1 % − 0,4 % · p)  →  p = 0: 25 €, p = 10 %: 26 €, p = 100 %: 42 €.
+// Privatkunden zahlen ganz überwiegend mit Standardkarten (EU-Interchange-Deckel), daher 26 €.
+// Damit läuft auch die 30-€-Anzahlung bei EWR-Adressen über Stripe.
+const STRIPE_MIN_EUR = 26;
 // Vor Ort: 30 € Anzahlung online, Rest mit Karte beim Termin (pay_method 'anzahlung', danach payment_status 'angezahlt').
 // Die Anzahlung wird angerechnet und verfällt bei Nichterscheinen ohne Verschiebung.
 const DEPOSIT_EUR = 30;
@@ -623,6 +627,8 @@ const isDeposit = (b) => b.pay_method === 'anzahlung';
 const depositWord = (lang) => m(normLang(lang), 'depositWord'); // eigener Name: in handle() ist `m` lokal das Regex-Ergebnis
 const amountDue = (b) => (isDeposit(b) ? Math.min(DEPOSIT_EUR, servicePrice(b.service)) : servicePrice(b.service));
 const restDue = (b) => Math.max(0, servicePrice(b.service) - amountDue(b));
+// Was beim Termin noch zu kassieren ist (Admin: Knopf „Rest kassieren“ → SumUp-App / Tap to Pay)
+const openOnSite = (b) => (b.payment_status === 'bezahlt' ? 0 : b.payment_status === 'angezahlt' ? restDue(b) : servicePrice(b.service));
 const isSettled = (b) => b.payment_status === 'bezahlt' || b.payment_status === 'angezahlt';
 function payProvider(env, b) {
   // b.country ist der deutsche Ländername (z. B. „Vereinigte Staaten“), ältere/Admin-Daten evtl. der Code
@@ -1092,6 +1098,7 @@ async function handle(req, env, ctx) {
     if (p === '/api/admin/info' && req.method === 'GET') {
       return json(200, { businessName: CONFIG.businessName, mailEnabled: mailEnabled(env), payEnabled: payEnabled(env),
         feedUrl: `${url.origin}/api/admin/calendar.ics?token=${await feedToken(env)}`, today: todayYMD(),
+        sumupAffiliateKey: env.SUMUP_AFFILIATE_KEY || null,
         services: Object.entries(CONFIG.services).map(([id, s]) => ({ id, label: s.label, price: s.price, needsVin: Boolean(s.needsVin) })),
         countries: COUNTRIES.map((c) => ({ code: c, name: countryName(c) })), langs: LANGS.map((l) => ({ code: l, name: LANG_NAMES_DE[l] || l })) });
     }
@@ -1182,7 +1189,7 @@ async function handle(req, env, ctx) {
         const u = await env.DB.prepare("SELECT booking_code, COUNT(*) AS n FROM messages WHERE direction = 'in' AND read_at IS NULL AND booking_code IS NOT NULL GROUP BY booking_code").all();
         for (const r of u.results) unread[r.booking_code] = r.n;
       } catch { /* Tabelle noch nicht angelegt */ }
-      const rows = await Promise.all(results.map(async (b) => ({ ...b, serviceLabel: serviceLabel(b.service), price: servicePrice(b.service), unread: unread[b.code] || 0, ...(await lcInfo(env, b)) })));
+      const rows = await Promise.all(results.map(async (b) => ({ ...b, serviceLabel: serviceLabel(b.service), price: servicePrice(b.service), openDue: b.status === 'blockiert' ? 0 : openOnSite(b), unread: unread[b.code] || 0, ...(await lcInfo(env, b)) })));
       return json(200, { bookings: rows });
     }
 
@@ -1269,6 +1276,38 @@ async function handle(req, env, ctx) {
       if (nb.payment_status === 'bezahlt' && lcEligible(nb) && !nb.lc_approved_at) lc = await lcApprove(env, { ...nb, admin_note: note }, 'Zahlung vor Ort');
       const after = await byCode(env, b.code);
       return json(200, { ok: true, mailed, lc, booking: { ...nb, admin_note: after?.admin_note ?? note, lc_approved_at: after?.lc_approved_at || null, ...(await lcInfo(env, after || nb)) } });
+    }
+
+    // Vor Ort per SumUp-App (Tap to Pay) kassiert: die App ruft die Admin-Seite mit smp-tx-code zurück.
+    // Wir glauben dem Rückruf nicht, sondern fragen die Transaktion bei SumUp nach (Status + Betrag).
+    const tm = p.match(/^\/api\/admin\/bookings\/([A-F0-9]{8})\/tap-paid$/);
+    if (tm && req.method === 'POST') {
+      const b = await byCode(env, tm[1]);
+      if (!b || b.status === 'blockiert') return json(404, { error: 'Buchung nicht gefunden.' });
+      let body;
+      try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+      const tx = str(body.txCode, 64);
+      if (!/^[A-Z0-9]{4,64}$/i.test(tx)) return json(400, { error: 'Ungültiger Transaktionscode.' });
+      if (b.payment_status === 'bezahlt') return json(200, { ok: true, already: true, booking: b });
+      const due = openOnSite(b);
+      let checked = false;
+      if (sumupEnabled(env)) {
+        const r = await sumup(env, `/me/transactions?transaction_code=${encodeURIComponent(tx)}`);
+        const t = r.ok ? await r.json().catch(() => null) : null;
+        if (!t) return json(502, { error: `SumUp kennt die Transaktion ${tx} nicht (${r.status}). Bitte im SumUp-Konto prüfen.` });
+        if (t.status !== 'SUCCESSFUL') return json(400, { error: `Zahlung bei SumUp nicht erfolgreich (Status ${t.status}).` });
+        if (Number(t.amount) + 0.005 < due) return json(400, { error: `SumUp meldet nur ${t.amount} €, offen sind ${due} €.` });
+        if (t.foreign_transaction_id && !String(t.foreign_transaction_id).startsWith(b.code))
+          return json(400, { error: 'Diese Transaktion gehört zu einem anderen Auftrag.' });
+        checked = true;
+      }
+      const nb = { ...b, payment_status: 'bezahlt', paid_at: new Date().toISOString() };
+      await env.DB.prepare('UPDATE bookings SET payment_status = ?, paid_at = ? WHERE code = ?').bind('bezahlt', nb.paid_at, b.code).run();
+      const note = await addAdminLog(env, nb, `💳 ${b.payment_status === 'angezahlt' ? 'Restzahlung' : 'Zahlung'} ${euro(due)} vor Ort per SumUp erhalten (TX ${tx}${checked ? '' : ', nicht geprüft – SUMUP_API_KEY fehlt'})`);
+      let lc = null;
+      if (lcEligible(nb) && !nb.lc_approved_at) lc = await lcApprove(env, { ...nb, admin_note: note }, 'Zahlung vor Ort');
+      const after = await byCode(env, b.code);
+      return json(200, { ok: true, checked, lc, booking: { ...after, serviceLabel: serviceLabel(after.service), price: servicePrice(after.service), openDue: 0, ...(await lcInfo(env, after)) } });
     }
 
     // Termin durch den Admin verschieben (auch kurzfristig), optional mit Mail an den Kunden

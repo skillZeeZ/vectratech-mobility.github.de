@@ -102,6 +102,7 @@ async function start() {
   state.mailEnabled = info.data.mailEnabled;
   $('#loginView').hidden = true; $('#dashView').hidden = false; $('#logoutBtn').hidden = false; pushState();
   await load();
+  handleTapReturn();
 }
 
 async function load() {
@@ -191,6 +192,7 @@ function renderRow(b, i) {
     if (b.vin) who.append(el('span', { className: 'pay-tag', textContent: `VIN ${b.vin}` }));
     if (b.lcCode) who.append(lcBox(b));
     if (b.reschedules) who.append(el('span', { className: 'pay-tag', textContent: `${b.reschedules}× verschoben` }));
+    if (b.openDue > 0 && !['reserviert', 'nicht_erschienen'].includes(b.status) && (b.location === 'vorort' || b.pay_method === 'vorort' || b.payment_status === 'angezahlt')) who.append(tapPayBtn(b));
   }
   if (!blocked) {
     who.append(el('a', { href: `mailto:${b.email}`, textContent: b.email }));
@@ -277,6 +279,49 @@ function renderRow(b, i) {
   delWrap.append(del);
   row.append(time, who, noteWrap, statusWrap, delWrap);
   return row;
+}
+
+// ───────── Vor Ort kassieren: SumUp-App per URL-Schema öffnen (Tap to Pay / Kartenleser) ─────────
+// Die SumUp-App ruft danach diese Seite mit smp-status/smp-tx-code auf; der Worker prüft die Transaktion bei SumUp.
+// Doku: github.com/sumup/sumup-ios-url-scheme. Der Affiliate-Schlüssel muss für com.apple.mobilesafari freigegeben sein.
+const TAP_KEY = 'vt_tap_pending';
+function tapPayBtn(b) {
+  const amount = Number(b.openDue).toFixed(2);
+  const btn = el('button', { type: 'button', className: 'lc-btn primary tap-pay', textContent: `💳 ${b.payment_status === 'angezahlt' ? 'Rest ' : ''}${b.openDue} € kassieren` });
+  const key = state.info && state.info.sumupAffiliateKey;
+  if (!key) { btn.disabled = true; btn.title = 'SUMUP_AFFILIATE_KEY ist im Worker noch nicht gesetzt'; return btn; }
+  btn.title = 'Öffnet die SumUp-App mit dem Betrag – dort Tap to Pay wählen';
+  btn.addEventListener('click', () => {
+    const back = `${location.origin}${location.pathname}?tap=${b.code}`;
+    const q = new URLSearchParams({
+      amount, currency: 'EUR', 'affiliate-key': key,
+      title: `${b.serviceLabel || 'Auftrag'} · ${b.code}`.slice(0, 120),
+      'foreign-tx-id': `${b.code}-${Date.now().toString(36)}`,
+      callbacksuccess: back, callbackfail: back,
+      ...(b.email ? { 'receipt-email': b.email } : {}),
+    });
+    try { sessionStorage.setItem(TAP_KEY, b.code); } catch { /* egal */ }
+    location.href = `sumupmerchant://pay/1.0?${q.toString().replace(/\+/g, '%20')}`;
+  });
+  return btn;
+}
+// Rückkehr aus der SumUp-App auswerten (nach dem Login aufrufen)
+async function handleTapReturn() {
+  const href = location.href;
+  const get = (k) => { const m = href.match(new RegExp(`[?&]${k}=([^&#]*)`)); return m ? decodeURIComponent(m[1]) : ''; };
+  const status = get('smp-status');
+  if (!status) return;
+  let code = (get('tap').match(/^[A-F0-9]{8}/) || [])[0] || (get('foreign-tx-id').match(/^[A-F0-9]{8}/) || [])[0] || '';
+  try { if (!code) code = sessionStorage.getItem(TAP_KEY) || ''; sessionStorage.removeItem(TAP_KEY); } catch { /* egal */ }
+  history.replaceState(null, '', location.pathname);
+  if (status === 'invalidstate') return toast('SumUp-App war nicht bereit – App öffnen, anmelden und nochmal versuchen', true);
+  if (status !== 'success') return toast('Zahlung abgebrochen oder fehlgeschlagen', true);
+  const tx = get('smp-tx-code');
+  if (!code || !tx) return toast(`Zahlung erfolgreich, aber Auftrag/Transaktion unbekannt – bitte manuell als bezahlt abschließen${tx ? ` (TX ${tx})` : ''}`, true);
+  const r = await api(`/api/admin/bookings/${code}/tap-paid`, { method: 'POST', body: JSON.stringify({ txCode: tx }) });
+  if (!r.ok) return toast(r.data.error || 'Zahlung konnte nicht verbucht werden', true);
+  toast(r.data.checked ? 'Zahlung bei SumUp bestätigt und verbucht ✓' : 'Zahlung verbucht ✓ (nicht bei SumUp geprüft)');
+  await load();
 }
 
 // ───────── Auftrag abschließen ─────────
@@ -741,7 +786,7 @@ $('#feedCopy').addEventListener('click', async () => {
 (async () => {
   if (!getToken()) { showLogin(); return; }
   const r = await api('/api/admin/info');
-  if (r.ok) { state.info = r.data; state.mailEnabled = r.data.mailEnabled; $('#dashView').hidden = false; $('#logoutBtn').hidden = false; pushState(); load(); }
+  if (r.ok) { state.info = r.data; state.mailEnabled = r.data.mailEnabled; $('#dashView').hidden = false; $('#logoutBtn').hidden = false; pushState(); await load(); handleTapReturn(); }
   else if (r.status === 503) { $('#loginView').hidden = false; $('#loginError').textContent = r.data.error; }
 })();
 
