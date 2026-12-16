@@ -16,7 +16,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self' https://vectratech-termine.vectratech.workers.dev http://localhost:8787; base-uri 'none'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
   <link rel="stylesheet" href="styles.css?v=20261216">
-  <link rel="stylesheet" href="admin.css?v=20261216e">
+  <link rel="stylesheet" href="admin.css?v=20261216f">
 </head>
 <body>
   <div class="bg" aria-hidden="true">
@@ -72,6 +72,7 @@
           <a class="ghost" href="#" id="csvBtn">⬇ CSV-Export</a>
           <button class="ghost" id="feedBtn" type="button">📅 Kalender-Abo</button>
           <button class="ghost" id="statsBtn" type="button">📊 Statistik</button>
+          <button class="ghost" id="revBtn" type="button">⭐ Bewertungen <span class="rv-badge" id="revBadge" hidden></span></button>
         </div>
       </div>
 
@@ -188,6 +189,20 @@
     <div id="stBody" aria-live="polite"><p class="muted">Lade …</p></div>
   </dialog>
 
+  <!-- Bewertungen moderieren -->
+  <dialog id="revDlg" aria-labelledby="revTitle">
+    <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
+    <h2 id="revTitle">Bewertungen</h2>
+    <p class="muted small-text">Neue Bewertungen erscheinen erst nach deiner Freigabe. „Verifiziert“ wird automatisch gesetzt, wenn der Kunde über den Link aus seiner Abschluss-Mail bewertet oder den Bestätigungslink an seine Buchungs-E-Mail anklickt. Du kannst es jederzeit selbst umschalten.</p>
+    <div class="tabs rv-tabs" role="tablist" aria-label="Filter">
+      <button class="tab active" type="button" data-rv="neu">Neu</button>
+      <button class="tab" type="button" data-rv="freigegeben">Veröffentlicht</button>
+      <button class="tab" type="button" data-rv="ausgeblendet">Ausgeblendet</button>
+      <button class="tab" type="button" data-rv="">Alle</button>
+    </div>
+    <div id="revList" class="rv-list" aria-live="polite"></div>
+  </dialog>
+
   <!-- Auftrag abschließen -->
   <dialog id="doneDlg">
     <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
@@ -239,6 +254,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="config.js"></script>
-  <script src="admin.js?v=20261216e"></script>
+  <script src="admin.js?v=20261216f"></script>
 </body>
 </html>

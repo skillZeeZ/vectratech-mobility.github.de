@@ -100,6 +100,7 @@ async function start() {
   }
   state.info = info.data;
   state.mailEnabled = info.data.mailEnabled;
+  setRevBadge(info.data.reviewsNew);
   $('#loginView').hidden = true; $('#dashView').hidden = false; $('#logoutBtn').hidden = false; pushState();
   await load();
   handleTapReturn();
@@ -915,6 +916,65 @@ $('#stPrev').addEventListener('click', () => stShift(-1));
 $('#stNext').addEventListener('click', () => stShift(1));
 $('#stNow').addEventListener('click', () => { stState.anchor = null; loadStats(); });
 
+// ───────── Bewertungen moderieren ─────────
+const rvState = { filter: 'neu', urls: [] };
+const starsEl = (n) => el('span', { className: 'rv-stars', ariaLabel: `${n} von 5 Sternen` }, '★'.repeat(n), el('span', { className: 'off', textContent: '★'.repeat(5 - n) }));
+const rvSourceText = (r) => (!r.verified_source ? '' : r.verified_source === 'link' ? 'über Bewertungslink der Abschluss-Mail'
+  : r.verified_source === 'mail' ? 'per Bestätigungslink an die Buchungs-E-Mail' : 'manuell gesetzt');
+function setRevBadge(n) { const b = $('#revBadge'); b.textContent = String(n || 0); b.hidden = !n; }
+async function adminImg(id) { // Bilder nicht freigegebener Bewertungen gibt es nur mit Login
+  try { const res = await rawFetch(`/api/admin/reviews/img/${id}`); if (!res.ok) return ''; const u = URL.createObjectURL(await res.blob()); rvState.urls.push(u); return u; } catch { return ''; }
+}
+function revItem(r) {
+  const tags = el('span', {},
+    el('span', { className: `rv-tag st-${r.status}`, textContent: r.status === 'freigegeben' ? 'veröffentlicht' : r.status }), ' ',
+    el('span', { className: `rv-tag ${r.verified ? 'ok' : ''}`, textContent: r.verified ? '✓ verifiziert' : 'nicht verifiziert' }));
+  const meta = [new Date(r.created_at).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }), r.email || '', r.booking_code ? `Auftrag ${r.booking_code}` : (r.match_code ? `passt zu ${r.match_code} (Bestätigung offen)` : 'keine Buchung zur E-Mail'),
+    r.verified ? rvSourceText(r) : ''].filter(Boolean).join(' · ');
+  const imgs = el('div', { className: 'rv-imgs' });
+  r.images.forEach(async (id) => {
+    const im = el('img', { alt: 'Foto zur Bewertung', loading: 'lazy' });
+    imgs.append(im);
+    im.src = await adminImg(id);
+    im.addEventListener('click', () => window.open(im.src, '_blank'));
+  });
+  const act = (label, patch, cls = 'ghost small') => { const b = el('button', { className: cls, type: 'button', textContent: label }); b.addEventListener('click', () => revPatch(r.id, patch)); return b; };
+  const del = el('button', { className: 'ghost small danger', type: 'button', textContent: '🗑 Löschen' });
+  del.addEventListener('click', async () => {
+    if (del.dataset.sure !== '1') { del.dataset.sure = '1'; del.textContent = 'Wirklich löschen?'; setTimeout(() => { del.dataset.sure = ''; del.textContent = '🗑 Löschen'; }, 4000); return; }
+    const res = await api(`/api/admin/reviews/${r.id}`, { method: 'DELETE' });
+    if (!res.ok) return toast(res.data.error || 'Löschen fehlgeschlagen.', true);
+    toast('Bewertung gelöscht'); loadReviews();
+  });
+  const acts = el('div', { className: 'rv-acts' },
+    ...(r.status !== 'freigegeben' ? [act('✓ Freigeben', { status: 'freigegeben' }, 'primary small')] : []),
+    ...(r.status !== 'ausgeblendet' ? [act('Ausblenden', { status: 'ausgeblendet' })] : []),
+    act(r.verified ? 'Verifiziert entfernen' : '✓ Als verifiziert markieren', { verified: !r.verified }), del);
+  return el('article', { className: `rv-item ${r.status}` },
+    el('div', { className: 'rv-head' }, starsEl(r.rating), el('strong', { textContent: r.name }), el('span', { className: 'rv-meta', textContent: `öffentlich: „${r.displayName}“` }), tags),
+    el('div', { className: 'rv-meta', textContent: meta }),
+    el('p', { className: 'rv-text', textContent: r.text }),
+    ...(r.images.length ? [imgs] : []), acts);
+}
+async function revPatch(id, patch) {
+  const res = await api(`/api/admin/reviews/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
+  if (!res.ok) return toast(res.data.error || 'Speichern fehlgeschlagen.', true);
+  toast(patch.status === 'freigegeben' ? 'Veröffentlicht ✓' : patch.status === 'ausgeblendet' ? 'Ausgeblendet' : res.data.verified ? 'Als verifiziert markiert ✓' : 'Verifiziert entfernt');
+  loadReviews();
+}
+async function loadReviews() {
+  rvState.urls.forEach((u) => URL.revokeObjectURL(u)); rvState.urls = [];
+  document.querySelectorAll('#revDlg [data-rv]').forEach((b) => b.classList.toggle('active', b.dataset.rv === rvState.filter));
+  const res = await api(`/api/admin/reviews${rvState.filter ? `?status=${rvState.filter}` : ''}`);
+  if (!res.ok) { $('#revList').replaceChildren(el('p', { className: 'muted', textContent: res.data.error || 'Bewertungen konnten nicht geladen werden.' })); return; }
+  setRevBadge(res.data.counts.neu || 0);
+  document.querySelectorAll('#revDlg [data-rv]').forEach((b) => { const n = b.dataset.rv ? res.data.counts[b.dataset.rv] || 0 : Object.values(res.data.counts).reduce((a, c) => a + c, 0); b.textContent = `${b.textContent.replace(/ \(\d+\)$/, '')} (${n})`; });
+  $('#revList').replaceChildren(...(res.data.reviews.length ? res.data.reviews.map(revItem) : [el('p', { className: 'muted', textContent: 'Keine Bewertungen in dieser Ansicht.' })]));
+}
+$('#revBtn').addEventListener('click', () => { $('#revDlg').showModal(); loadReviews(); });
+$('#revDlg').addEventListener('close', () => { rvState.urls.forEach((u) => URL.revokeObjectURL(u)); rvState.urls = []; });
+document.querySelectorAll('#revDlg [data-rv]').forEach((b) => b.addEventListener('click', () => { rvState.filter = b.dataset.rv; loadReviews(); }));
+
 $('#feedBtn').addEventListener('click', () => {
   $('#feedUrl').textContent = state.info.feedUrl;
   $('#mailState').textContent = state.info.mailEnabled
@@ -931,7 +991,7 @@ $('#feedCopy').addEventListener('click', async () => {
 (async () => {
   if (!getToken()) { showLogin(); return; }
   const r = await api('/api/admin/info');
-  if (r.ok) { state.info = r.data; state.mailEnabled = r.data.mailEnabled; $('#dashView').hidden = false; $('#logoutBtn').hidden = false; pushState(); await load(); handleTapReturn(); }
+  if (r.ok) { state.info = r.data; state.mailEnabled = r.data.mailEnabled; setRevBadge(r.data.reviewsNew); $('#dashView').hidden = false; $('#logoutBtn').hidden = false; pushState(); await load(); handleTapReturn(); }
   else if (r.status === 503) { $('#loginView').hidden = false; $('#loginError').textContent = r.data.error; }
 })();
 
