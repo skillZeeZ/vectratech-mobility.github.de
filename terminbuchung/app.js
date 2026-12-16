@@ -394,8 +394,11 @@ function renderServices() {
 
 // Zeigt/versteckt VIN, Zahlweise und Voraussetzungen passend zur Auswahl
 function prepayChosen() {
-  return state.config?.payEnabled && (checked('location') === 'remote' || (checked('location') === 'vorort' && checked('payMethod') === 'online'));
+  return state.config?.payEnabled && (checked('location') === 'remote' || (checked('location') === 'vorort' && ['online', 'anzahlung'].includes(checked('payMethod'))));
 }
+// Vor Ort mit Anzahlung: jetzt depositEur (30 €) online, Rest beim Termin mit Karte
+const depositChosen = () => checked('location') === 'vorort' && checked('payMethod') === 'anzahlung';
+const depositEur = (price) => Math.min(state.config?.depositEur || 30, price || 0);
 // Welcher Zahlungsdienst kassiert? (gleiche Regel wie im Worker: EU → Stripe, USA/Kanada/Australien → SumUp)
 function payProviderFor(country, price) {
   const r = state.config?.payRouting;
@@ -420,10 +423,12 @@ function updateFormState() {
   $('#requirements').hidden = loc !== 'remote';
   $('#bindingPrice').textContent = svc ? ` · ${svc.price} €` : '';
   const prepay = prepayChosen() || (!loc && state.config.payEnabled);
-  $('#bindingText').textContent = t(prepay ? 'bindingPrepay' : 'bindingOnSite',
-    { min: state.config.paymentHoldMinutes || 30, h: state.config.rescheduleCutoffHours });
-  $('#submitLabel').textContent = t(prepay ? 'submitPay' : 'submitSite');
-  setBrand($('#submitBrand'), prepay && loc ? payProviderFor($('#country').value, svc?.price || 0) : '');
+  const dep = depositChosen();
+  const depVars = { dep: depositEur(svc?.price || 99), rest: Math.max(0, (svc?.price || 0) - depositEur(svc?.price || 99)) };
+  $('#bindingText').textContent = t(dep ? 'bindingDeposit' : prepay ? 'bindingPrepay' : 'bindingOnSite',
+    { min: state.config.paymentHoldMinutes || 30, h: state.config.rescheduleCutoffHours, ...depVars });
+  $('#submitLabel').textContent = t(dep ? 'submitDeposit' : prepay ? 'submitPay' : 'submitSite', depVars);
+  setBrand($('#submitBrand'), prepay && loc ? payProviderFor($('#country').value, dep ? depVars.dep : svc?.price || 0) : '');
 }
 
 function shake(el) { el.classList.remove('invalid'); void el.offsetWidth; el.classList.add('invalid'); }
@@ -485,7 +490,7 @@ async function submit(e) {
     service: checked('service'),
     vin: $('#vin').value,
     location: loc,
-    payMethod: loc === 'vorort' ? checked('payMethod') || 'vorort' : 'online',
+    payMethod: loc === 'vorort' ? checked('payMethod') || 'anzahlung' : 'online',
     requirements: loc === 'remote' ? $('#reqOk').checked : undefined,
     firstName: $('#firstName').value.trim(),
     lastName: $('#lastName').value.trim(),
@@ -525,7 +530,7 @@ function success(b, { moved = false } = {}) {
   } else {
     $('#doneText').textContent = t('doneText', { name: b.name, date: fmtLong(date), time: timeText(b.hour), service: svc ? svcLabel(svc) : b.serviceLabel, price: `${b.price} €` })
       + (localFull(b.date, b.hour) ? ` ${localFull(b.date, b.hour)}.` : '')
-      + (b.paid ? t('donePaid') : b.payMethod === 'vorort' ? t('doneSite') : '');
+      + (b.paid ? t('donePaid') : b.deposit?.paid ? t('doneDeposit', { dep: b.deposit.amount, rest: b.deposit.rest }) : b.payMethod === 'vorort' ? t('doneSite') : '');
   }
   // Deutlicher Hinweis, ins Postfach zu schauen (Remote: dort steht auch der AnyDesk-Download)
   const mailOn = state.config.mailEnabled !== false;
@@ -594,7 +599,8 @@ async function lookup() {
     + (data.vin ? ` · ${t('vinLabel')}: ${data.vin}` : '');
   const status = document.createElement('p');
   status.className = 'pay-state' + (data.paid ? ' paid' : '');
-  status.textContent = data.pending ? t('pendingState') : data.paid ? t('paid') : data.payMethod === 'vorort' ? t('paySiteState') : t('notPaid');
+  status.textContent = data.pending ? t('pendingState') : data.paid ? t('paid') : data.deposit?.paid ? t('depositState', { dep: data.deposit.amount, rest: data.deposit.rest }) : data.payMethod === 'vorort' ? t('paySiteState') : t('notPaid');
+  if (data.deposit?.paid) status.classList.add('paid');
   out.append(p, status);
 
   if (data.payUrl && (data.pending || data.payMethod !== 'vorort')) {

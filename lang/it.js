@@ -85,7 +85,7 @@ window.LANDING_I18N.it = {
     "svc3": "Sblocco CarPlay Fullscreen View",
     "refund": "Rimborso se l'installazione sulla tua auto non funziona per motivi tecnici. <br>Nessun rimborso per problemi di compatibilità di singole app di terze parti.",
     "row2": "Pagamento anticipato alla prenotazione",
-    "row2v": "Online con carta, Apple Pay o Google Pay; di persona con carta",
+    "row2v": "Online con carta, Apple Pay o Google Pay; di persona 30 € di acconto, il resto con carta",
     "row3": "Verifica gratuita della compatibilità in anticipo",
     "row3v": "gratis",
     "vat": "IVA non applicata ai sensi del § 19 della legge tedesca sull'IVA (UStG, regime per piccole imprese).",

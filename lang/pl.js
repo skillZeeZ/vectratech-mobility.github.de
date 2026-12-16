@@ -85,7 +85,7 @@ window.LANDING_I18N.pl = {
     "svc3": "Odblokowanie CarPlay Fullscreen View",
     "refund": "Zwrot pieniędzy, jeśli instalacja w Twoim aucie nie zadziała z przyczyn technicznych. <br>Brak zwrotu w przypadku problemów z kompatybilnością poszczególnych aplikacji innych firm.",
     "row2": "Płatność z góry przy rezerwacji",
-    "row2v": "Online kartą, Apple Pay lub Google Pay; na miejscu kartą",
+    "row2v": "Online kartą, Apple Pay lub Google Pay; na miejscu 30 € zaliczki, reszta kartą",
     "row3": "Bezpłatne wstępne sprawdzenie kompatybilności",
     "row3v": "bezpłatnie",
     "vat": "Zgodnie z § 19 niemieckiej ustawy o VAT (mały przedsiębiorca) nie naliczamy podatku VAT.",

@@ -85,7 +85,7 @@ window.LANDING_I18N.sq = {
     "svc3": "Aktivizim i CarPlay Fullscreen View",
     "refund": "Paratë kthehen nëse instalimi nuk funksionon në makinën tënde. <br>Nuk ka rimbursim për probleme përputhshmërie të aplikacioneve të veçanta të palëve të treta.",
     "row2": "Pagesa paraprakisht gjatë rezervimit",
-    "row2v": "Online me kartë, Apple Pay ose Google Pay; në vend me kartë",
+    "row2v": "Online me kartë, Apple Pay ose Google Pay; në vend 30 € paradhënie, pjesa tjetër me kartë",
     "row3": "Kontroll falas i përputhshmërisë paraprakisht",
     "row3v": "falas",
     "vat": "Nuk aplikohet TVSH sipas § 19 të Ligjit gjerman për TVSH-në (biznes i vogël).",

@@ -85,7 +85,7 @@ window.LANDING_I18N.es = {
     "svc3": "Activación de CarPlay Fullscreen View",
     "refund": "Te devolvemos el dinero si la instalación no funciona técnicamente en tu coche. <br>No hay reembolso por problemas de compatibilidad de apps concretas de terceros.",
     "row2": "Pago por adelantado al reservar",
-    "row2v": "Online con tarjeta, Apple Pay o Google Pay; en persona con tarjeta",
+    "row2v": "Online con tarjeta, Apple Pay o Google Pay; en persona 30 € de anticipo, el resto con tarjeta",
     "row3": "Comprobación previa de compatibilidad gratuita",
     "row3v": "gratis",
     "vat": "No se aplica IVA según el § 19 de la ley alemana del IVA (UStG, régimen de pequeña empresa).",
