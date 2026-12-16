@@ -787,6 +787,134 @@ $('#blockBtn').addEventListener('click', () => {
 });
 $('#blockDate').addEventListener('change', loadBlockDay);
 $('#blockSave').addEventListener('click', saveBlock);
+// ───────── Statistik ─────────
+// Umsatz = tatsächlich eingegangen, nach Termindatum. Zwei getrennte Diagramme (Euro / Anzahl), keine Doppelachse.
+const stState = { range: 'month', anchor: null };
+const eur = (n) => `${Number(n || 0).toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} €`;
+const ymdLocal = (d) => toYMD(d);
+function stPeriod() {
+  const a = stState.anchor ? fromYMD(stState.anchor) : fromYMD((state.info && state.info.today) || toYMD(new Date()));
+  let from, to, group, label;
+  if (stState.range === 'day') { from = to = a; group = 'day'; label = a.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }); }
+  else if (stState.range === 'week') {
+    from = new Date(a); from.setDate(a.getDate() - ((a.getDay() + 6) % 7)); to = new Date(from); to.setDate(from.getDate() + 6); group = 'day';
+    label = `${from.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })} – ${to.toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  } else if (stState.range === 'month') { from = new Date(a.getFullYear(), a.getMonth(), 1); to = new Date(a.getFullYear(), a.getMonth() + 1, 0); group = 'day'; label = a.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }); }
+  else { from = new Date(a.getFullYear(), 0, 1); to = new Date(a.getFullYear(), 11, 31); group = 'month'; label = String(a.getFullYear()); }
+  return { from: ymdLocal(from), to: ymdLocal(to), group, label, a };
+}
+function stShift(dir) {
+  const a = stPeriod().a;
+  if (stState.range === 'day') a.setDate(a.getDate() + dir);
+  else if (stState.range === 'week') a.setDate(a.getDate() + 7 * dir);
+  else if (stState.range === 'month') a.setMonth(a.getMonth() + dir, 1);
+  else a.setFullYear(a.getFullYear() + dir, 0, 1);
+  stState.anchor = ymdLocal(a);
+  loadStats();
+}
+const stKeyLabel = (k, group, long) => {
+  if (group === 'month') { const [y, m] = k.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('de-DE', long ? { month: 'long', year: 'numeric' } : { month: 'short' }); }
+  const d = fromYMD(k);
+  return long ? d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' }) : String(d.getDate());
+};
+// Säulendiagramm (SVG): dünne Säulen, oben 4px gerundet, unten an der Nulllinie; Hover-Tooltip pro Säule
+function stBars(card, series, valueOf, fmt, group, tipOf, int = false) {
+  const W = 440, H = 170, L = 44, B = 22, T = 8, n = series.length;
+  const max = Math.max(1, ...series.map(valueOf));
+  const step = (() => { const raw = max / 4, p = 10 ** Math.floor(Math.log10(raw)); const s = [1, 2, 2.5, 5, 10].map((m) => m * p).find((x) => x >= raw); return int ? Math.max(1, Math.ceil(s)) : s; })();
+  const top = Math.ceil(max / step) * step, y = (v) => T + (H - T - B) * (1 - v / top);
+  const slot = (W - L) / n, bw = Math.max(2, Math.min(28, slot - 2));
+  const ns = 'http://www.w3.org/2000/svg', mk = (t, a) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const svg = mk('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img' });
+  const grid = mk('g', { class: 'grid' }), axis = mk('g', { class: 'axis' });
+  for (let v = 0; v <= top + 1e-9; v += step) {
+    grid.append(mk('line', { x1: L, x2: W, y1: y(v), y2: y(v) }));
+    const t = mk('text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end' }); t.textContent = fmt(v); axis.append(t);
+  }
+  const every = Math.ceil(n / 12);
+  series.forEach((s, i) => {
+    if (i % every) return;
+    const t = mk('text', { x: L + slot * i + slot / 2, y: H - 6, 'text-anchor': 'middle' }); t.textContent = stKeyLabel(s.key, group, false); axis.append(t);
+  });
+  svg.append(grid, axis);
+  const tip = el('div', { className: 'st-tip', hidden: true });
+  series.forEach((s, i) => {
+    const v = valueOf(s), x = L + slot * i + (slot - bw) / 2, yt = y(v), h = H - B - yt, r = Math.min(4, bw / 2, h);
+    const hit = mk('rect', { class: 'hit', x: L + slot * i, y: T, width: slot, height: H - T - B });
+    const bar = v > 0 ? mk('path', { class: 'bar', d: `M${x},${H - B}V${yt + r}Q${x},${yt} ${x + r},${yt}H${x + bw - r}Q${x + bw},${yt} ${x + bw},${yt + r}V${H - B}Z` }) : mk('g', {});
+    hit.addEventListener('mouseenter', () => {
+      tip.replaceChildren(el('b', { textContent: stKeyLabel(s.key, group, true) }), ...tipOf(s).map((l) => el('div', { textContent: l })));
+      tip.hidden = false;
+      const box = svg.getBoundingClientRect(), cb = card.getBoundingClientRect(), k = box.width / W;
+      tip.style.left = `${Math.min(box.left - cb.left + (L + slot * i + slot / 2) * k, cb.width - 150)}px`;
+      tip.style.top = `${box.top - cb.top + yt * k - 8}px`;
+      tip.style.transform = 'translate(-50%, -100%)';
+      if (bar.classList) bar.classList.add('on');
+    });
+    hit.addEventListener('mouseleave', () => { tip.hidden = true; if (bar.classList) bar.classList.remove('on'); });
+    svg.append(hit, bar);
+  });
+  card.append(svg, tip);
+}
+function renderStats2(d) {
+  const t = d.totals;
+  const tile = (label, value, sub, cls = '') => el('div', { className: `st-tile ${cls}` }, el('span', { textContent: label }), el('strong', { textContent: value }), ...(sub ? [el('small', { textContent: sub })] : []));
+  const tiles = el('div', { className: 'st-tiles' },
+    tile('Umsatz eingegangen', eur(t.revenue), t.total ? `Ø ${eur(t.revenue / t.total)} pro Auftrag` : '', 'hero'),
+    tile('Aufträge', String(t.total), `${t.vorort} vor Ort · ${t.remote} remote`),
+    tile('Abgeschlossen', String(t.erledigt), t.total ? `${Math.round((t.erledigt / t.total) * 100)} %` : ''),
+    tile('Noch offen', String(t.offen), t.open_amount ? `${eur(t.open_amount)} noch zu zahlen` : 'alles bezahlt'),
+    tile('Storniert', String(t.storniert), t.abgelaufen ? `+ ${t.abgelaufen} Reservierung(en) verfallen` : ''),
+    tile('Nicht erschienen', String(t.nicht_erschienen), t.missed_amount ? `${eur(t.missed_amount)} entgangen` : ''));
+  const money = el('div', { className: 'st-card' }, el('h3', { textContent: 'Umsatz nach Zahlungsweg' }));
+  const mt = el('table', { className: 'st-rows' });
+  mt.append(el('tr', {}, el('th', { textContent: 'Zahlungsweg' }), el('th', { textContent: 'Betrag' })));
+  [['Stripe (online)', t.online_stripe], ['SumUp (online)', t.online_sumup], ['Vor Ort (SumUp/Karte)', t.onsite], ['Ohne Zuordnung (manuell / vor 16.12.)', t.unassigned]]
+    .filter(([, v]) => v).forEach(([k, v]) => mt.append(el('tr', {}, el('td', { textContent: k }), el('td', { textContent: eur(v) }))));
+  mt.append(el('tr', {}, el('td', {}, el('b', { textContent: 'Gesamt' })), el('td', {}, el('b', { textContent: eur(t.revenue) }))));
+  money.append(mt);
+  if (t.open_amount) money.append(el('p', { className: 'st-note', textContent: `Noch offen (offene und erledigte Aufträge): ${eur(t.open_amount)}` }));
+  const svc = el('div', { className: 'st-card' }, el('h3', { textContent: 'Nach Leistung' }));
+  const stb = el('table', { className: 'st-rows' });
+  stb.append(el('tr', {}, el('th', { textContent: 'Leistung' }), el('th', { textContent: 'Aufträge' }), el('th', { textContent: 'erledigt' }), el('th', { textContent: 'Umsatz' })));
+  d.byService.forEach((x) => stb.append(el('tr', {}, el('td', { textContent: x.label }), el('td', { textContent: x.count }), el('td', { textContent: x.done }), el('td', { textContent: eur(x.revenue) }))));
+  if (!d.byService.length) stb.append(el('tr', {}, el('td', { textContent: 'Keine Aufträge im Zeitraum', colSpan: 4 })));
+  svc.append(stb);
+  const parts = [tiles, el('div', { className: 'st-grid' }, money, svc)];
+  if (d.series.length > 1) {
+    const per = d.group === 'month' ? 'Monat' : 'Tag';
+    const c1 = el('div', { className: 'st-card' }, el('h3', { textContent: `Umsatz pro ${per}` }));
+    const c2 = el('div', { className: 'st-card' }, el('h3', { textContent: `Aufträge pro ${per}` }));
+    stBars(c1, d.series, (s) => s.revenue, (v) => (v >= 1000 ? `${v / 1000}k` : String(v)), d.group, (s) => [`Umsatz: ${eur(s.revenue)}`]);
+    stBars(c2, d.series, (s) => s.erledigt + s.offen + s.nicht_erschienen, (v) => String(v), d.group,
+      (s) => [`Aufträge: ${s.erledigt + s.offen + s.nicht_erschienen}`, `erledigt ${s.erledigt} · offen ${s.offen}`, ...(s.nicht_erschienen ? [`nicht erschienen ${s.nicht_erschienen}`] : []), ...(s.storniert ? [`storniert ${s.storniert}`] : [])], true);
+    // Tabellenansicht (barrierefrei, zum Nachlesen der Werte)
+    const tbl = el('table', { className: 'st-rows' });
+    tbl.append(el('tr', {}, ...[per, 'Aufträge', 'erledigt', 'offen', 'n. ersch.', 'storniert', 'Umsatz'].map((h) => el('th', { textContent: h }))));
+    d.series.filter((s) => s.revenue || s.erledigt || s.offen || s.nicht_erschienen || s.storniert).forEach((s) => tbl.append(el('tr', {},
+      el('td', { textContent: stKeyLabel(s.key, d.group, true) }), el('td', { textContent: s.erledigt + s.offen + s.nicht_erschienen }), el('td', { textContent: s.erledigt }),
+      el('td', { textContent: s.offen }), el('td', { textContent: s.nicht_erschienen }), el('td', { textContent: s.storniert }), el('td', { textContent: eur(s.revenue) }))));
+    const det = el('details', {}, el('summary', { textContent: 'Als Tabelle anzeigen' }), tbl);
+    c2.append(det);
+    parts.push(el('div', { className: 'st-grid' }, c1, c2));
+  }
+  parts.push(el('p', { className: 'st-note', textContent: 'Zuordnung nach Termindatum. Umsatz = tatsächlich eingegangene Zahlungen (Anzahlungen zählen, sobald bezahlt). Stornos und verfallene Reservierungen werden erst seit dem 16.12.2026 erfasst; unbezahlte Reservierungen zählen nicht als Auftrag.' }));
+  $('#stBody').replaceChildren(...parts);
+}
+async function loadStats() {
+  const per = stPeriod();
+  $('#stLabel').textContent = per.label;
+  document.querySelectorAll('#statsDlg [data-range]').forEach((b) => b.classList.toggle('active', b.dataset.range === stState.range));
+  const r = await api(`/api/admin/stats?from=${per.from}&to=${per.to}&group=${per.group}`);
+  if (!r.ok) { $('#stBody').replaceChildren(el('p', { className: 'muted', textContent: r.data.error || 'Statistik konnte nicht geladen werden.' })); return; }
+  renderStats2(r.data);
+}
+$('#statsBtn').addEventListener('click', () => { stState.anchor = null; $('#statsDlg').showModal(); loadStats(); });
+document.querySelectorAll('#statsDlg [data-range]').forEach((b) => b.addEventListener('click', () => { stState.range = b.dataset.range; loadStats(); }));
+$('#stPrev').addEventListener('click', () => stShift(-1));
+$('#stNext').addEventListener('click', () => stShift(1));
+$('#stNow').addEventListener('click', () => { stState.anchor = null; loadStats(); });
+
 $('#feedBtn').addEventListener('click', () => {
   $('#feedUrl').textContent = state.info.feedUrl;
   $('#mailState').textContent = state.info.mailEnabled

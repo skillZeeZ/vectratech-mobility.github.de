@@ -154,6 +154,37 @@ input[type="date"] { color-scheme: dark; }
 .who .tap-pay { display: inline-block; margin: 0 0 6px 6px; padding: 6px 12px; font-size: 13px; }
 .live-acts .live-pay { -webkit-appearance: none; appearance: none; border-color: rgba(233,161,91,.7); background: rgba(233,161,91,.25); color: var(--text); font-weight: 700; }
 .live-acts .live-pay:disabled { opacity: .5; cursor: not-allowed; }
+/* Statistik */
+#statsDlg { width: min(980px, 96vw); max-height: 92vh; overflow: auto; }
+.st-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin: 6px 0 18px; }
+.st-nav { display: flex; align-items: center; gap: 10px; }
+.st-nav strong { min-width: 190px; text-align: center; }
+.st-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 18px; }
+.st-tile { padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid var(--card-border); }
+.st-tile span { display: block; font-size: 12px; color: var(--muted); }
+.st-tile strong { display: block; font-size: 1.5rem; font-weight: 800; letter-spacing: -.02em; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.st-tile small { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.st-tile.hero { grid-column: 1 / -1; background: rgba(233,161,91,.1); border-color: rgba(233,161,91,.35); }
+.st-tile.hero strong { font-size: 2.1rem; }
+.st-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+.st-card { padding: 14px 16px; border-radius: 14px; background: rgba(255,255,255,.03); border: 1px solid var(--card-border); position: relative; }
+.st-card h3 { margin: 0 0 10px; font-size: 14px; font-weight: 700; }
+.st-card svg { display: block; width: 100%; height: auto; overflow: visible; }
+.st-card .grid line { stroke: rgba(255,255,255,.08); }
+.st-card .axis text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.st-card .bar { fill: var(--accent); }
+.st-card .hit { fill: transparent; cursor: default; }
+.st-card .hit:hover + .bar, .st-card .bar.on { fill: var(--accent-2); }
+.st-tip { position: absolute; pointer-events: none; padding: 8px 10px; border-radius: 10px; background: #0E121A; border: 1px solid var(--card-border);
+  font-size: 12px; line-height: 1.45; white-space: nowrap; box-shadow: 0 10px 30px -10px rgba(0,0,0,.8); z-index: 2; }
+.st-tip b { display: block; margin-bottom: 2px; }
+.st-rows { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.st-rows th, .st-rows td { padding: 6px 4px; border-bottom: 1px solid var(--card-border); text-align: right; }
+.st-rows th:first-child, .st-rows td:first-child { text-align: left; }
+.st-rows th { color: var(--muted); font-weight: 600; }
+.st-card details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-top: 8px; }
+.st-note { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+@media (max-width: 720px) { .st-grid { grid-template-columns: 1fr; } }
 .lc-btn:disabled { opacity: .5; cursor: not-allowed; }
 
 /* zusammengefasste Blockaden */

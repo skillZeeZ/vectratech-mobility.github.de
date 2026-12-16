@@ -631,6 +631,8 @@ const restDue = (b) => Math.max(0, servicePrice(b.service) - amountDue(b));
 const openOnSite = (b) => (b.payment_status === 'bezahlt' ? 0 : b.payment_status === 'angezahlt' ? restDue(b) : servicePrice(b.service));
 // Online bezahlter Anteil (Stripe/SumUp-Checkout): Anzahlung bzw. voller Preis
 const onlinePaid = (b) => (b.checkout_id && isSettled(b) ? (isDeposit(b) ? amountDue(b) : servicePrice(b.service)) : 0);
+// Tatsächlich eingegangen: voller Preis (bezahlt) bzw. Anzahlung (angezahlt)
+const paidTotal = (b) => (b.payment_status === 'bezahlt' ? servicePrice(b.service) : b.payment_status === 'angezahlt' ? amountDue(b) : 0);
 const isSettled = (b) => b.payment_status === 'bezahlt' || b.payment_status === 'angezahlt';
 function payProvider(env, b) {
   // b.country ist der deutsche Ländername (z. B. „Vereinigte Staaten“), ältere/Admin-Daten evtl. der Code
@@ -763,16 +765,27 @@ async function markPaidIfPaid(env, ctx, checkoutId, origin) {
 }
 const holdExpired = (b) => b.status === 'reserviert' && Date.now() - Date.parse(b.created_at) > CONFIG.paymentHoldMinutes * 60_000;
 // Abgelaufene, unbezahlte Reservierungen freigeben (vorher sicherheitshalber bei SumUp nachfragen)
+// Gelöschte Aufträge für die Statistik festhalten (vor dem DELETE aufrufen; ein Fehler blockiert das Löschen nicht)
+async function archiveBooking(env, b, reason) {
+  if (!b || b.status === 'blockiert') return;
+  try {
+    await env.DB.prepare('INSERT INTO cancellations (code, date, hour, name, service, price, status_before, payment_status, pay_method, location, checkout_id, paid_amount, online_amount, reason, created_at, cancelled_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(b.code, b.date, b.hour, b.name || null, b.service || null, servicePrice(b.service), b.status || null, b.payment_status || null, b.pay_method || null,
+        b.location || null, b.checkout_id || null, paidTotal(b), onlinePaid(b), reason, b.created_at || null, new Date().toISOString()).run();
+  } catch (e) { console.error('Archiv fehlgeschlagen:', e?.message || e); }
+}
+
 async function purgeExpiredHolds(env, ctx) {
   const limit = new Date(Date.now() - CONFIG.paymentHoldMinutes * 60_000).toISOString();
-  const { results } = await env.DB.prepare("SELECT code, checkout_id FROM bookings WHERE status = 'reserviert' AND created_at < ?").bind(limit).all();
+  const { results } = await env.DB.prepare("SELECT * FROM bookings WHERE status = 'reserviert' AND created_at < ?").bind(limit).all();
   for (const row of results) {
     if (row.checkout_id && payEnabled(env)) {
       if (isStripeId(row.checkout_id) && stripeEnabled(env)) await stripeExpire(env, row.checkout_id); // erst schließen, dann final prüfen
       const paid = await markPaidIfPaid(env, ctx, row.checkout_id).catch(() => null);
       if (paid && isSettled(paid)) continue;
     }
-    await env.DB.prepare("DELETE FROM bookings WHERE code = ? AND status = 'reserviert'").bind(row.code).run();
+    const del = await env.DB.prepare("DELETE FROM bookings WHERE code = ? AND status = 'reserviert'").bind(row.code).run();
+    if (del.meta?.changes) await archiveBooking(env, row, 'abgelaufen');
   }
 }
 
@@ -822,6 +835,55 @@ const insertBooking = (env, b) => env.DB.prepare(
 ).bind(b.code, b.date, b.hour, b.name, b.email, b.phone || null, b.note || null, b.created_at || new Date().toISOString(), b.status,
   b.service || null, b.vin || null, b.lang || null, b.location || null, b.pay_method || null,
   b.street || null, b.zip || null, b.city || null, b.state || null, b.country || null, b.tz || null).run();
+// ───────────────────────── Statistik ─────────────────────────
+const ymdUTC = (s) => { const [y, mo, d] = s.split('-').map(Number); return new Date(Date.UTC(y, mo - 1, d)); };
+const fmtYMD = (d) => d.toISOString().slice(0, 10);
+function bucketOf(ymd, group) {
+  if (group === 'month') return ymd.slice(0, 7);
+  if (group === 'week') { const d = ymdUTC(ymd); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return fmtYMD(d); } // Montag der Woche
+  return ymd;
+}
+// Umsatz = tatsächlich eingegangen (online + vor Ort), zugeordnet nach Termindatum. Bezahlte Aufträge ohne
+// Zahlungsquelle (manuell angelegt, vor Ort vor dem 16.12.2026 abgehakt) zählen als „ohne Zuordnung“.
+function buildStats(rows, cancels, from, to, group, today) {
+  const keys = [];
+  for (let d = ymdUTC(from), end = ymdUTC(to); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
+    const k = bucketOf(fmtYMD(d), group);
+    if (keys[keys.length - 1] !== k) keys.push(k);
+  }
+  const blank = () => ({ erledigt: 0, offen: 0, nicht_erschienen: 0, reserviert: 0, storniert: 0, abgelaufen: 0, revenue: 0 });
+  const series = Object.fromEntries(keys.map((k) => [k, blank()]));
+  const t = { ...blank(), total: 0, open_amount: 0, missed_amount: 0, online_stripe: 0, online_sumup: 0, onsite: 0, unassigned: 0,
+    cancelled_paid: 0, vorort: 0, remote: 0 };
+  const bySvc = {};
+  for (const b of rows) {
+    const st = STATUSES.includes(b.status) ? b.status : 'offen';
+    const s = series[bucketOf(b.date, group)];
+    if (st === 'reserviert') { t.reserviert++; if (s) s.reserviert++; continue; } // unbezahlte Reservierung: noch kein Auftrag
+    const price = servicePrice(b.service), paid = paidTotal(b), online = Math.min(onlinePaid(b), paid);
+    const onsite = Math.min(Number(b.onsite_amount) || 0, paid - online);
+    t[st]++; t.total++; t.revenue += paid;
+    if (s) { s[st]++; s.revenue += paid; }
+    if (online) t[providerName(b.checkout_id) === 'Stripe' ? 'online_stripe' : 'online_sumup'] += online;
+    t.onsite += onsite; t.unassigned += paid - online - onsite;
+    if (st === 'nicht_erschienen') t.missed_amount += price - paid; else t.open_amount += price - paid;
+    const sv = (bySvc[b.service || '–'] ||= { label: serviceLabel(b.service) || 'ohne Leistung', count: 0, done: 0, revenue: 0 });
+    sv.count++; if (st === 'erledigt') sv.done++; sv.revenue += paid;
+    if (b.location === 'vorort' || b.location === 'remote') t[b.location]++;
+  }
+  for (const c of cancels) {
+    const k = c.reason === 'abgelaufen' ? 'abgelaufen' : 'storniert';
+    t[k]++;
+    const s = series[bucketOf(c.date, group)]; if (s) s[k]++;
+    if (k === 'storniert') t.cancelled_paid += Number(c.paid_amount) || 0;
+  }
+  const r2 = (n) => Math.round(n * 100) / 100;
+  for (const k of ['revenue', 'open_amount', 'missed_amount', 'online_stripe', 'online_sumup', 'onsite', 'unassigned', 'cancelled_paid']) t[k] = r2(t[k]);
+  return { from, to, group, today, totals: t,
+    byService: Object.values(bySvc).sort((a, c) => c.revenue - a.revenue).map((x) => ({ ...x, revenue: r2(x.revenue) })),
+    series: keys.map((k) => ({ key: k, ...series[k], revenue: r2(series[k].revenue) })) };
+}
+
 let apiOrigin = ''; // Origin des Workers (für Links in Mails, die aus Webhooks heraus verschickt werden)
 
 // ───────────────────────── Routen ─────────────────────────
@@ -978,7 +1040,8 @@ async function handle(req, env, ctx) {
     if (holdExpired(b)) { // Reservierung abgelaufen: letzte Chance, dass doch bezahlt wurde
       if (b.checkout_id && payEnabled(env)) b = (await markPaidIfPaid(env, ctx, b.checkout_id, url.origin)) || b;
       if (holdExpired(b)) {
-        await env.DB.prepare("DELETE FROM bookings WHERE code = ? AND status = 'reserviert'").bind(b.code).run();
+        const del = await env.DB.prepare("DELETE FROM bookings WHERE code = ? AND status = 'reserviert'").bind(b.code).run();
+        if (del.meta?.changes) await archiveBooking(env, b, 'abgelaufen');
         if (m[2] === '/pay') return Response.redirect(`${back}&zahlung=abgelaufen`, 302);
         return json(404, { error: tr(b.lang, 'Die Reservierung ist abgelaufen, weil nicht rechtzeitig bezahlt wurde. Bitte buche neu.', 'The reservation has expired because payment was not completed in time. Please book again.'), expired: true });
       }
@@ -1193,6 +1256,19 @@ async function handle(req, env, ctx) {
       } catch { /* Tabelle noch nicht angelegt */ }
       const rows = await Promise.all(results.map(async (b) => ({ ...b, serviceLabel: serviceLabel(b.service), price: servicePrice(b.service), openDue: b.status === 'blockiert' ? 0 : openOnSite(b), onlinePaid: onlinePaid(b), onlineProvider: b.checkout_id ? providerName(b.checkout_id) : null, unread: unread[b.code] || 0, ...(await lcInfo(env, b)) })));
       return json(200, { bookings: rows });
+    }
+
+    // Statistik: Aufträge und Umsatz (tatsächlich eingegangen) im Zeitraum, zugeordnet nach Termindatum
+    if (p === '/api/admin/stats' && req.method === 'GET') {
+      const from = url.searchParams.get('from') || '', to = url.searchParams.get('to') || '';
+      const group = ['day', 'week', 'month'].includes(url.searchParams.get('group')) ? url.searchParams.get('group') : 'day';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) return json(400, { error: 'Ungültiger Zeitraum.' });
+      if ((ymdUTC(to) - ymdUTC(from)) / 86_400_000 > 3660) return json(400, { error: 'Zeitraum zu lang.' });
+      const [bk, cx] = await Promise.all([
+        env.DB.prepare("SELECT * FROM bookings WHERE date >= ? AND date <= ? AND status != 'blockiert'").bind(from, to).all(),
+        env.DB.prepare('SELECT * FROM cancellations WHERE date >= ? AND date <= ?').bind(from, to).all().catch(() => ({ results: [] })),
+      ]);
+      return json(200, buildStats(bk.results, cx.results, from, to, group, todayYMD()));
     }
 
     if (p === '/api/admin/export.csv' && req.method === 'GET') {
@@ -1462,6 +1538,7 @@ async function handle(req, env, ctx) {
         return json(200, await byCode(env, b.code));
       }
       if (req.method === 'DELETE') {
+        await archiveBooking(env, b, 'storniert');
         await env.DB.prepare('DELETE FROM bookings WHERE code = ?').bind(b.code).run();
         if (url.searchParams.get('notify') === '1') ctx.waitUntil(notifyCancelled(env, b, true));
         return json(200, { ok: true });
