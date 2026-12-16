@@ -150,8 +150,9 @@ input[type="date"] { color-scheme: dark; }
 .lc-hint { color: var(--muted); font-size: 12px; }
 .lc-btn { padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); color: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .lc-btn.primary { background: rgba(233,161,91,.2); border-color: rgba(233,161,91,.6); }
+.who .tap-pay { -webkit-appearance: none; appearance: none; color: var(--text); }
 .who .tap-pay { display: inline-block; margin: 0 0 6px 6px; padding: 6px 12px; font-size: 13px; }
-.live-acts .live-pay { padding: 8px 14px; border-radius: 10px; border: 1px solid rgba(233,161,91,.7); background: rgba(233,161,91,.25); color: inherit; font-weight: 700; cursor: pointer; }
+.live-acts .live-pay { -webkit-appearance: none; appearance: none; border-color: rgba(233,161,91,.7); background: rgba(233,161,91,.25); color: var(--text); font-weight: 700; }
 .live-acts .live-pay:disabled { opacity: .5; cursor: not-allowed; }
 .lc-btn:disabled { opacity: .5; cursor: not-allowed; }
 

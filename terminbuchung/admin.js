@@ -869,7 +869,7 @@ function renderLive() {
   const body = el('div', { className: 'live-body' }, info, cnt);
   if (cur) { const bar = el('div', { className: 'live-bar' }, el('i')); bar.firstChild.style.width = `${pct.toFixed(1)}%`; body.append(bar); }
   const acts = el('div', { className: 'live-acts' });
-  if (canTapPay(b)) acts.append(tapPayBtn(b, 'small live-pay'));
+  if (canTapPay(b)) acts.append(tapPayBtn(b, 'ghost small live-pay'));
   if (b.phone) acts.append(el('a', { className: 'ghost small', href: `tel:${b.phone.replace(/[^\d+]/g, '')}`, textContent: `📞 ${b.phone}` }));
   const wa = b.phone && b.phone.replace(/[^\d]/g, '');
   if (wa) acts.append(el('a', { className: 'ghost small', href: `https://wa.me/${wa}`, target: '_blank', rel: 'noopener', textContent: '💬 WhatsApp' }));
