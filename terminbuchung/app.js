@@ -75,6 +75,7 @@ function applyLang(next, { persist = true } = {}) {
   renderServices();
   updateFormState();
   renderCountries();
+  renderPhoneCc();
   if (state.selectedDate && document.querySelector('#panel-pick.active')) selectDate(state.selectedDate);
   if (state.selectedSlot && document.querySelector('#panel-form.active')) renderSummary();
 }
@@ -337,6 +338,35 @@ function renderCountries() {
   sel.value = keep;
   updateStateField();
 }
+// Telefon: Ländervorwahl per Auswahl (Pflicht); folgt dem gewählten Land, bis der Kunde sie selbst ändert
+const PHONE_CC = { DE: '49', AT: '43', CH: '41', LI: '423', BE: '32', BG: '359', CY: '357', CZ: '420', DK: '45', EE: '372', ES: '34',
+  FI: '358', FR: '33', GR: '30', HR: '385', HU: '36', IE: '353', IT: '39', LT: '370', LU: '352', LV: '371', MT: '356', NL: '31',
+  PL: '48', PT: '351', RO: '40', SE: '46', SI: '386', SK: '421', NO: '47', IS: '354', GB: '44', BA: '387', RS: '381', ME: '382',
+  MK: '389', AL: '355', XK: '383', TR: '90', UA: '380', US: '1', CA: '1', AU: '61' };
+const LANG_CC = { de: 'DE', hr: 'HR', pl: 'PL', it: 'IT', es: 'ES', sq: 'AL' };
+let phoneCcTouched = false;
+const flag = (c) => String.fromCodePoint(...[...c].map((ch) => 0x1F1E6 + ch.charCodeAt(0) - 65));
+function renderPhoneCc() {
+  const sel = $('#phoneCc');
+  const keep = sel.value || (PHONE_CC[$('#country').value] ? $('#country').value : LANG_CC[lang] || '');
+  let names; try { names = new Intl.DisplayNames([lang], { type: 'region' }); } catch { names = { of: (c) => c }; }
+  const list = Object.keys(PHONE_CC).map((c) => ({ c, n: names.of(c) || c })).sort((a, b) => a.n.localeCompare(b.n, locale()));
+  sel.replaceChildren(Object.assign(document.createElement('option'), { value: '', textContent: '+ …' }),
+    ...list.map(({ c, n }) => Object.assign(document.createElement('option'), { value: c, textContent: `${flag(c)} +${PHONE_CC[c]} ${n}` })));
+  sel.value = keep;
+}
+function followCountryCc() {
+  const c = $('#country').value;
+  if (!phoneCcTouched && PHONE_CC[c]) $('#phoneCc').value = c;
+}
+// "+49 1701234567": eine selbst eingegebene internationale Nummer (+… oder 00…) hat Vorrang vor der Auswahl
+function phoneValue() {
+  const raw = $('#phone').value.trim();
+  if (/^(\+|00)/.test(raw)) { const d = raw.replace(/^00/, '').replace(/\D/g, ''); return d ? '+' + d : ''; }
+  const cc = PHONE_CC[$('#phoneCc').value];
+  const nat = raw.replace(/\D/g, '').replace(/^0+/, '');
+  return cc && nat ? `+${cc} ${nat}` : '';
+}
 function updateStateField() {
   const need = (state.config?.stateRequired || []).includes($('#country').value);
   $('#stateField').hidden = !need;
@@ -427,6 +457,11 @@ function validate() {
   for (const el of [first, last]) if (!/\p{L}/u.test(el.value)) { el.parentElement.classList.add('invalid'); badNM.push(el); }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.value.trim())) { email.parentElement.classList.add('invalid'); badNM.push(email); }
   if (badNM.length) return err('errNameMail', null, badNM);
+  const ph = $('#phone'), cc = $('#phoneCc');
+  [ph, cc].forEach((el) => el.parentElement.classList.remove('invalid'));
+  const digits = phoneValue().replace(/\D/g, '');
+  if (!/^(\+|00)/.test(ph.value.trim()) && !cc.value) { cc.parentElement.classList.add('invalid'); return err('errPhone', null, [cc]); }
+  if (digits.length < 8 || digits.length > 15) { ph.parentElement.classList.add('invalid'); return err('errPhone', null, [ph]); }
   const addr = [['street', 3], ['zip', 3], ['city', 2], ['country', 2], ...(!$('#stateField').hidden ? [['state', 2]] : [])];
   addr.forEach(([id]) => $('#' + id).parentElement.classList.remove('invalid'));
   const bad = addr.filter(([id, min]) => $('#' + id).value.trim().length < min);
@@ -456,7 +491,7 @@ async function submit(e) {
     lastName: $('#lastName').value.trim(),
     name: `${$('#firstName').value.trim()} ${$('#lastName').value.trim()}`.trim(),
     email: $('#email').value,
-    phone: $('#phone').value,
+    phone: phoneValue(),
     street: $('#street').value,
     zip: $('#zip').value,
     city: $('#city').value,
@@ -476,7 +511,7 @@ async function submit(e) {
     return;
   }
   btn.disabled = false; btn.classList.remove('loading');
-  if (ok) { $('#form').reset(); $('#country').value = t('countryDefault'); updateStateField(); updateFormState(); return success(data); }
+  if (ok) { $('#form').reset(); $('#country').value = t('countryDefault'); phoneCcTouched = false; renderPhoneCc(); updateStateField(); updateFormState(); return success(data); }
   if (status === 409) { toast(t('errTaken'), true); goBack(); return; }
   $('#formError').textContent = data.error || t('errBooking');
 }
@@ -692,7 +727,8 @@ async function init() {
   $('#nextMonth').addEventListener('click', () => changeMonth(1));
   $('#form').addEventListener('submit', submit);
   $('#form').addEventListener('change', updateFormState);
-  $('#country').addEventListener('change', () => { updateStateField(); updateFormState(); });
+  $('#country').addEventListener('change', () => { updateStateField(); followCountryCc(); updateFormState(); });
+  $('#phoneCc').addEventListener('change', () => { phoneCcTouched = true; });
   $('#vin').addEventListener('input', () => { $('#vin').value = $('#vin').value.toUpperCase(); });
   $('#backBtn').addEventListener('click', goBack);
   $('#againBtn').addEventListener('click', restart);

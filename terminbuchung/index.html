@@ -162,9 +162,15 @@
             <input id="email" name="email" type="email" required maxlength="120" autocomplete="email" placeholder=" ">
             <label for="email" data-t="email">E-Mail *</label>
           </div>
-          <div class="field">
-            <input id="phone" name="phone" type="tel" maxlength="40" autocomplete="tel" placeholder=" ">
-            <label for="phone" data-t="phone">Telefon (optional)</label>
+          <div class="field-row phone-row">
+            <div class="field select-field">
+              <select id="phoneCc" name="phoneCc" required autocomplete="tel-country-code"></select>
+              <label for="phoneCc" data-t="phoneCc">Vorwahl *</label>
+            </div>
+            <div class="field">
+              <input id="phone" name="phone" type="tel" required maxlength="30" autocomplete="tel-national" inputmode="tel" placeholder=" ">
+              <label for="phone" data-t="phone">Telefon *</label>
+            </div>
           </div>
           <p class="group-label" data-t="addressTitle">Rechnungsadresse *</p>
           <div class="field">
