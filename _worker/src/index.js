@@ -1129,6 +1129,20 @@ async function handle(req, env, ctx) {
     return json(201, { ...publicBooking(booking, env, url.origin), label: slot.label, mailEnabled: mailEnabled(env) });
   }
 
+  // Termin im Buchungsformular ausgewählt (noch nicht gebucht): Push an den Admin, ohne Angaben zur Person
+  if (p === '/api/interest' && req.method === 'POST') {
+    let body = {};
+    try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+    const date = str(body.date, 10), hour = Number(body.hour);
+    if (!parseYMD(date) || !Number.isInteger(hour) || hour < 0 || hour > 23) return json(400, { error: 'Ungültige Anfrage.' });
+    // gegen Push-Flut: je Besucher 3 pro 10 Min., insgesamt 40 pro Stunde (Antwort bleibt immer gleich)
+    if (await limited(env, `interest:${ip}`, 3, 600_000) || await limited(env, 'interest', 40, 3_600_000)) return json(200, { ok: true });
+    const svc = serviceLabel(str(body.service, 40)), L = LANGS.includes(body.lang) ? body.lang : 'de';
+    ctx.waitUntil(pushOwner(env, { title: '👀 Termin ausgewählt (noch nicht gebucht)',
+      body: [whenText({ date, hour }), svc, L !== 'de' ? L.toUpperCase() : ''].filter(Boolean).join(' · '), tag: `i-${date}-${hour}` }).catch(() => {}));
+    return json(200, { ok: true });
+  }
+
   // Zahlungslink mit eigenem Betrag: frischen Checkout anlegen und weiterleiten (bzw. Status zeigen)
   const xm = p.match(/^\/api\/extra\/(\d+)\.([a-f0-9]{32})$/);
   if (xm && req.method === 'GET') {
