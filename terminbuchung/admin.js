@@ -293,6 +293,15 @@ function openDone(b) {
   $('#doneDlg').showModal();
 }
 // LiveCockpit: Freigabecode + persönliche MGU-Store-Adresse
+// Einfügezeile für ein SSH-Fenster am Auto: trägt die Quelle direkt im MGU Store ein (Updater-Socket source-add).
+// Das Skript ist eine Kopie aus livecockpit tools/gate/add-source.js (ON_CAR) – bei Änderungen beide anpassen.
+const LC_ADD_B64 = 'dmFyIGZzID0gcmVxdWlyZSgnZnMnKSwgbmV0ID0gcmVxdWlyZSgnbmV0JyksIHVybCA9IHByb2Nlc3MuYXJndltwcm9jZXNzLmFyZ3YubGVuZ3RoIC0gMV0sIE9BUCA9ICcvdmFyL29wdC9wdWJsaWMvb2FwJywgc2VjcmV0ID0gJyc7CnRyeSB7IGZzLnJlYWRkaXJTeW5jKE9BUCkuZm9yRWFjaChmdW5jdGlvbiAoZCkgeyBpZiAoc2VjcmV0KSByZXR1cm47IHRyeSB7IHNlY3JldCA9IGZzLnJlYWRGaWxlU3luYyhPQVAgKyAnLycgKyBkICsgJy9kYXRhL3VwZGF0ZXItc2VjcmV0JywgJ3V0ZjgnKS50cmltKCk7IH0gY2F0Y2ggKGUpIHt9IH0pOyB9IGNhdGNoIChlKSB7fQppZiAoIXNlY3JldCkgeyBjb25zb2xlLmxvZygnRkVITEVSOiBrZWluIE1HVSBTdG9yZSBnZWZ1bmRlbiAodXBkYXRlci1zZWNyZXQgZmVobHQpJyk7IHByb2Nlc3MuZXhpdCgyKTsgfQp2YXIgcyA9IG5ldC5jcmVhdGVDb25uZWN0aW9uKCcvZGV2L3NobS9tZ3UtdXBkYXRlci91cGRhdGVyLnNvY2snKSwgYnVmID0gJyc7CnZhciB0ID0gc2V0VGltZW91dChmdW5jdGlvbiAoKSB7IGNvbnNvbGUubG9nKCdGRUhMRVI6IGRlciBNR1UgU3RvcmUgYW50d29ydGV0IG5pY2h0Jyk7IHByb2Nlc3MuZXhpdCgzKTsgfSwgMzAwMDApOwpzLm9uKCdlcnJvcicsIGZ1bmN0aW9uIChlKSB7IGNvbnNvbGUubG9nKCdGRUhMRVI6ICcgKyBlLm1lc3NhZ2UpOyBwcm9jZXNzLmV4aXQoNCk7IH0pOwpzLm9uKCdjb25uZWN0JywgZnVuY3Rpb24gKCkgeyBzLndyaXRlKEpTT04uc3RyaW5naWZ5KHsgb3A6ICdzb3VyY2UtYWRkJywgdHlwZTogJ2h0dHBzJywgdXJsOiB1cmwsIHNlY3JldDogc2VjcmV0LCByaWQ6ICdsYy1hZGQnIH0pICsgJ1xuJyk7IH0pOwpzLm9uKCdkYXRhJywgZnVuY3Rpb24gKGQpIHsgYnVmICs9IGQ7IHZhciBpOyB3aGlsZSAoKGkgPSBidWYuaW5kZXhPZignXG4nKSkgPj0gMCkgeyB2YXIgbGluZSA9IGJ1Zi5zbGljZSgwLCBpKSwgbSA9IG51bGw7IGJ1ZiA9IGJ1Zi5zbGljZShpICsgMSk7CiAgdHJ5IHsgbSA9IEpTT04ucGFyc2UobGluZSk7IH0gY2F0Y2ggKGUpIHsgY29udGludWU7IH0gaWYgKCFtIHx8IG0ucmlkICE9PSAnbGMtYWRkJykgY29udGludWU7IGNsZWFyVGltZW91dCh0KTsKICBpZiAobS50eXBlID09PSAnZXJyb3InKSB7IHZhciB3aHkgPSBTdHJpbmcobS5lcnJvciB8fCAnYWJnZWxlaG50Jyk7IGNvbnNvbGUubG9nKC9hbHJlYWR5fGV4aXN0c3xzY2hvbi9pLnRlc3Qod2h5KSA/ICdPSzogZGllIFF1ZWxsZSBpc3Qgc2Nob24gZWluZ2V0cmFnZW4nIDogJ0ZFSExFUjogJyArIHdoeSk7IHByb2Nlc3MuZXhpdCgvYWxyZWFkeXxleGlzdHN8c2Nob24vaS50ZXN0KHdoeSkgPyAwIDogNSk7IH0KICB2YXIgc3JjID0gKG0uc291cmNlcyB8fCBbXSkuZmlsdGVyKGZ1bmN0aW9uICh4KSB7IHJldHVybiB4ICYmICh4LnVybCA9PT0gdXJsIHx8IHgubGFiZWwgPT09IHVybCk7IH0pWzBdOwogIGNvbnNvbGUubG9nKCdPSzogUXVlbGxlIGVpbmdldHJhZ2VuJyArIChzcmMgPyAnICgnICsgc3JjLmlkICsgJyknIDogJycpICsgJyAtIGRlciBTdG9yZSBsaWVzdCBzaWUgamV0enQgZWluJyk7IHByb2Nlc3MuZXhpdCgwKTsgfSB9KTs=';
+const lcSshLine = (url) => `node -e "eval(Buffer.from('${LC_ADD_B64}','base64').toString())" '${url}'`;
+function lcSshBtn(url) {
+  const b = el('button', { type: 'button', className: 'lc-btn', textContent: 'SSH-Befehl kopieren', title: 'Im SSH-Fenster am Auto einfügen: trägt die Quelle direkt im MGU Store ein' });
+  b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(lcSshLine(url)); toast('SSH-Befehl kopiert ✓ – im SSH-Fenster am Auto einfügen'); } catch { toast('Kopieren nicht möglich', true); } });
+  return b;
+}
 function lcBox(b) {
   const box = el('div', { className: 'lc-box' + (b.lcApproved ? ' ok' : '') });
   box.append(el('span', { className: 'lc-title', textContent: b.lcApproved ? '🔓 LiveCockpit freigeschaltet' : '🔒 LiveCockpit noch nicht freigeschaltet' }));
@@ -303,7 +312,7 @@ function lcBox(b) {
     copy.addEventListener('click', async () => {
       try { await navigator.clipboard.writeText(b.lcUrl); toast('Link kopiert ✓'); } catch { toast('Kopieren nicht möglich – bitte markieren', true); }
     });
-    box.append(link, copy);
+    box.append(link, copy, lcSshBtn(b.lcUrl));
   } else box.append(el('span', { className: 'lc-hint', textContent: 'Link erscheint, sobald CATALOG_PEPPER im Worker gesetzt ist.' }));
   if (!b.lcApproved) {
     const go = el('button', { type: 'button', className: 'lc-btn primary', textContent: 'Jetzt freischalten' });
@@ -626,7 +635,7 @@ function showLc(d, approved) {
   if (d.lcUrl) {
     const copy = el('button', { type: 'button', className: 'lc-btn', textContent: 'Link kopieren' });
     copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText(d.lcUrl); toast('Link kopiert ✓'); } catch { toast('Kopieren nicht möglich – bitte markieren', true); } });
-    out.append(copy);
+    out.append(copy, lcSshBtn(d.lcUrl));
   }
   if (approved) out.append(el('p', { className: 'lc-ok', textContent: '🔓 Freigeschaltet – der Link funktioniert in ca. 2–3 Minuten.' }));
   out.hidden = false;
