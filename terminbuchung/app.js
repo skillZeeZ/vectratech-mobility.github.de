@@ -311,8 +311,18 @@ function renderSlots(data) {
   });
 }
 
+// Admin bekommt eine Push-Nachricht, wenn ein Termin ausgewählt wird (nur Datum, Uhrzeit, Leistung, Sprache)
+const interestSent = new Set();
+function notifyInterest(date, hour) {
+  const k = `${date} ${hour}`;
+  if (interestSent.has(k) || interestSent.size >= 3) return;
+  interestSent.add(k);
+  fetch(API + '/api/interest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+    body: JSON.stringify({ date, hour, service: checked('service'), lang }) }).catch(() => {});
+}
 function chooseSlot(slot, el) {
   state.selectedSlot = slot;
+  if (!state.move) notifyInterest(state.selectedDate, slot.hour);
   el.classList.add('chosen');
   setTimeout(() => {
     if (state.move) { renderSummary($('#moveSummary')); $('#moveError').textContent = ''; showPanel('panel-move'); return; }
