@@ -16,7 +16,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self' https://vectratech-termine.vectratech.workers.dev http://localhost:8787; base-uri 'none'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
   <link rel="stylesheet" href="styles.css?v=20261217">
-  <link rel="stylesheet" href="admin.css?v=20261217v">
+  <link rel="stylesheet" href="admin.css?v=20261217x">
 </head>
 <body>
   <div class="bg" aria-hidden="true">
@@ -264,6 +264,17 @@
     <div id="payList" class="pay-list"></div>
   </dialog>
 
+  <dialog id="vinDlg">
+    <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
+    <h2>Fahrzeug prüfen</h2>
+    <p class="muted" id="vinInfo"></p>
+    <h3 class="vin-h">Fahrzeugdaten – sofort, ohne Limit</h3>
+    <div class="vin-links" id="vinBase"></div>
+    <h3 class="vin-h">Ausstattung (SA-Codes)</h3>
+    <div class="vin-links" id="vinLinks"></div>
+    <p class="muted small-text">Tageslimit bei einem Decoder? Den nächsten nehmen – oder WLAN/mobile Daten wechseln (das Limit hängt an der Internetverbindung).</p>
+  </dialog>
+
   <dialog id="moveDlg">
     <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
     <h2>Termin verschieben</h2>
@@ -302,6 +313,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="config.js"></script>
-  <script src="admin.js?v=20261217v"></script>
+  <script src="admin.js?v=20261217x"></script>
 </body>
 </html>
