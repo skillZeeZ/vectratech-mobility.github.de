@@ -373,14 +373,14 @@ function openDone(b) {
 }
 // LiveCockpit: Freigabecode + persönliche MGU-Store-Adresse
 // Befehl für PowerShell am Laptop (per ENET-Kabel am Auto): lädt das Install-Skript aus dem livecockpit-Repo,
-// installiert LiveCockpit mit allen Paketen, trägt die Quelle im MGU Store ein und startet die Headunit neu.
+// installiert LiveCockpit mit allen Paketen, trägt die Quelle im MGU Store ein und fragt am Ende, ob die Headunit neu starten soll.
 // Die MGU-IP sucht das Skript selbst; der SSH-Schlüssel liegt unter C:\MGU\ssh\data\enrollments\<FIN>\id_rsa.
 const LC_INSTALL_JS = 'https://raw.githubusercontent.com/skillZeeZ/livecockpit/mask-cutouts/tools/gate/add-source.js';
-const lcSshLine = (url, vin) => `irm ${LC_INSTALL_JS} -OutFile lc-install.js; if ($?) { node lc-install.js install ${url} --identity "C:\\MGU\\ssh\\data\\enrollments\\${vin}\\id_rsa" --neustart }`;
+const lcSshLine = (url, vin) => `irm ${LC_INSTALL_JS} -OutFile lc-install.js; if ($?) { node lc-install.js install ${url} --identity "C:\\MGU\\ssh\\data\\enrollments\\${vin}\\id_rsa" }`;
 function lcSshBtn(url, vinRaw) {
   const vin = vinClean(vinRaw);
   const b = el('button', { type: 'button', className: 'lc-btn', textContent: 'SSH-Befehl kopieren',
-    title: vin ? 'In PowerShell am Laptop einfügen (ENET-Kabel am Auto): installiert LiveCockpit, trägt die Quelle ein, startet neu' : 'Keine FIN hinterlegt' });
+    title: vin ? 'In PowerShell am Laptop einfügen (ENET-Kabel am Auto): installiert LiveCockpit, trägt die Quelle ein, fragt am Ende nach Neustart' : 'Keine FIN hinterlegt' });
   if (vin.length !== 17) { b.disabled = true; b.title = 'Keine vollständige FIN hinterlegt'; return b; }
   b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(lcSshLine(url, vin)); toast('SSH-Befehl kopiert ✓ – in PowerShell am Laptop einfügen (ENET-Kabel am Auto)'); } catch { toast('Kopieren nicht möglich', true); } });
   return b;
