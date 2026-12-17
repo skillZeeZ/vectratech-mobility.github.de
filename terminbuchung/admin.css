@@ -301,3 +301,8 @@ input[type="date"] { color-scheme: dark; }
 #payProv { margin: 4px 0 8px; }
 a.pay-tag.vin-link { text-decoration: none; color: inherit; cursor: pointer; }
 a.pay-tag.vin-link:hover { border-color: rgba(233,161,91,.6); }
+
+.vin-h { font-size: .95rem; margin: 1rem 0 .5rem; }
+.vin-links { display: grid; gap: 6px; }
+.vin-links .ghost.small { width: auto; text-align: left; text-decoration: none; display: flex; flex-direction: column; gap: 2px; }
+button.pay-tag.vin-link { background: none; font: inherit; font-size: 12px; }

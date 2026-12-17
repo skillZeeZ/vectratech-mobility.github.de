@@ -1204,17 +1204,36 @@ async function liveFetch() {
 }
 // VIN gegenprüfen: mdecoder.com (kostenlos, BMW/MINI, Direktlink mit VIN); bimmer.work hat keinen Direktlink → VIN kopieren
 const vinClean = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-const vinUrl = (v) => `https://www.mdecoder.com/decode/${encodeURIComponent(vinClean(v))}`;
+// Decoder für Ausstattungscodes; copy: VIN muss dort eingefügt werden (kein Direktlink möglich)
+// base: BMW-Teilekatalog (ETK) über die letzten 7 Stellen – Baureihe, Modell, Motor, Baudatum, Getriebe; kein Captcha, kein Limit
+const VIN_BASE = [
+  { name: 'bmwfans.info', note: 'Baureihe · Modell · Motor · Baudatum · Markt', url: (v) => `https://bmwfans.info/vin/decoder?vin=${v.slice(-7)}` },
+  { name: 'bimmercat.com', note: 'dazu Getriebe & Füllmengen · deutsch', url: (v) => `https://bimmercat.com/bmw/de/search/vin_search?vin=${v.slice(-7)}` },
+];
+const VIN_DECODERS = [
+  { name: 'bimmer.work', note: 'alle SA-Codes + Fahrzeugbilder · VIN wird kopiert, dort einfügen', url: () => 'https://bimmer.work/', copy: true },
+  { name: 'mdecoder.com', note: 'SA-Codes, Farbe, Polster · mit Tageslimit', url: (v) => `https://www.mdecoder.com/decode/${v}` },
+];
 function vinLink(b, cls, text) {
-  return el('a', { className: cls, href: vinUrl(b.vin), target: '_blank', rel: 'noopener noreferrer', title: 'Ausstattung bei mdecoder.com prüfen', textContent: text });
+  const a = el('button', { className: cls, type: 'button', title: 'Fahrzeugdaten prüfen', textContent: text });
+  a.addEventListener('click', () => openVin(b));
+  return a;
 }
-function bimmerWorkBtn(b) {
-  const x = el('button', { className: 'ghost small', type: 'button', textContent: '🔍 bimmer.work' });
-  x.addEventListener('click', () => {
-    navigator.clipboard?.writeText(vinClean(b.vin)).then(() => toast('VIN kopiert – bei bimmer.work einfügen'), () => {});
-    window.open('https://bimmer.work/', '_blank', 'noopener');
-  });
-  return x;
+function openVin(b) {
+  const vin = vinClean(b.vin);
+  $('#vinInfo').textContent = `${vin} · ${b.name || ''} · ${b.code}`;
+  const mk = (d) => {
+    const a = el('a', { className: 'ghost small vin-dec', href: d.url(vin), target: '_blank', rel: 'noopener noreferrer' });
+    a.append(el('strong', { textContent: d.name + ' ↗' }), el('span', { className: 'muted small-text', textContent: d.note }));
+    if (d.copy) a.addEventListener('click', () => { navigator.clipboard?.writeText(vin).then(() => toast('VIN kopiert ✓'), () => {}); });
+    return a;
+  };
+  $('#vinBase').replaceChildren(...(vin.length >= 7 ? VIN_BASE.map(mk) : [el('p', { className: 'muted small-text', textContent: 'VIN zu kurz.' })]));
+  const links = $('#vinLinks'); links.replaceChildren(...VIN_DECODERS.map(mk));
+  const cp = el('button', { className: 'ghost small', type: 'button', textContent: '📋 VIN kopieren' });
+  cp.addEventListener('click', () => navigator.clipboard?.writeText(vin).then(() => toast('VIN kopiert ✓'), () => prompt('VIN:', vin)));
+  links.append(cp);
+  $('#vinDlg').showModal();
 }
 function liveTags(b) {
   const t = [];
@@ -1274,7 +1293,7 @@ function renderLive() {
   if (b.email) { const m = el('button', { className: 'ghost small', type: 'button', textContent: '✉ Nachricht' }); m.addEventListener('click', () => openMsg(b, null)); acts.append(m); }
   if (b.status !== 'erledigt') { const d = el('button', { className: 'ghost small', type: 'button', textContent: '✓ Abschließen' }); d.addEventListener('click', () => openDone(b)); acts.append(d); }
   if (!cur) { const v = el('button', { className: 'ghost small', type: 'button', textContent: '⇄ Verschieben' }); v.addEventListener('click', () => openMove(b)); acts.append(v); }
-  if (b.vin) acts.append(vinLink(b, 'ghost small', '🔍 VIN prüfen'), bimmerWorkBtn(b));
+  if (b.vin) acts.append(vinLink(b, 'ghost small', '🔍 VIN prüfen'));
   { const e = el('button', { className: 'ghost small', type: 'button', textContent: '✎ Bearbeiten' }); e.addEventListener('click', () => openEdit(b)); acts.append(e); }
   if (b.status !== 'reserviert') { const z = el('button', { className: 'ghost small', type: 'button', textContent: '💶 Zahlungslink' }); z.addEventListener('click', () => openPay(b)); acts.append(z); }
   body.append(acts);
