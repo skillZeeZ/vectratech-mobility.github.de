@@ -1205,20 +1205,50 @@ async function liveFetch() {
 // VIN gegenprüfen: mdecoder.com (kostenlos, BMW/MINI, Direktlink mit VIN); bimmer.work hat keinen Direktlink → VIN kopieren
 const vinClean = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 // Decoder für Ausstattungscodes; copy: VIN muss dort eingefügt werden (kein Direktlink möglich)
-// base: BMW-Teilekatalog (ETK) über die letzten 7 Stellen – Baureihe, Modell, Motor, Baudatum, Getriebe; kein Captcha, kein Limit
-const VIN_BASE = [
-  { name: 'bmwfans.info', note: 'Baureihe · Modell · Motor · Baudatum · Markt', url: (v) => `https://bmwfans.info/vin/decoder?vin=${v.slice(-7)}` },
-  { name: 'bimmercat.com', note: 'dazu Getriebe & Füllmengen · deutsch', url: (v) => `https://bimmercat.com/bmw/de/search/vin_search?vin=${v.slice(-7)}` },
-];
+// Nur Decoder, die die volle VIN auswerten: Seiten mit „letzten 7 Stellen“ (ETK-Kataloge) kennen neue G-/U-Modelle
+// oft nicht und liefern dann ein falsches, älteres Fahrzeug mit gleicher Seriennummer.
 const VIN_DECODERS = [
-  { name: 'bimmer.work', note: 'alle SA-Codes + Fahrzeugbilder · VIN wird kopiert, dort einfügen', url: () => 'https://bimmer.work/', copy: true },
-  { name: 'mdecoder.com', note: 'SA-Codes, Farbe, Polster · mit Tageslimit', url: (v) => `https://www.mdecoder.com/decode/${v}` },
+  { name: 'bimmer.work', note: 'Empfohlen · Modell, Baudatum, alle SA-Codes, Bilder · VIN wird kopiert, dort einfügen', url: () => 'https://bimmer.work/', copy: true },
+  { name: 'mdecoder.com', note: 'Modell, Farbe, Polster, SA-Codes · Tageslimit je Internetverbindung', url: (v) => `https://www.mdecoder.com/decode/${v}` },
+  { name: 'outvin.com', note: 'kostenpflichtig (Credits) · wenn beide oben nicht gehen · VIN wird kopiert', url: () => 'https://www.outvin.com/', copy: true },
 ];
 function vinLink(b, cls, text) {
   const a = el('button', { className: cls, type: 'button', title: 'Fahrzeugdaten prüfen', textContent: text });
   a.addEventListener('click', () => openVin(b));
   return a;
 }
+// ───────── Um Bewertung bitten (einmalig je Kunde) ─────────
+async function openInvites() {
+  const box = $('#invList'), btn = $('#invSend');
+  box.replaceChildren(el('p', { className: 'muted small-text', textContent: 'Lädt …' }));
+  btn.hidden = true; $('#invDlg').showModal();
+  const { ok, data } = await api('/api/admin/review-invites');
+  if (!ok) return box.replaceChildren(el('p', { className: 'muted', textContent: data.error || 'Fehler' }));
+  if (!data.candidates.length) return box.replaceChildren(el('p', { className: 'muted', textContent: 'Niemand offen – alle abgeschlossenen Kunden haben schon bewertet oder wurden bereits angefragt.' }));
+  if (!data.mailEnabled) return box.replaceChildren(el('p', { className: 'muted', textContent: 'E-Mail-Versand ist nicht eingerichtet.' }));
+  box.replaceChildren(...data.candidates.map((c) => {
+    const lab = el('label', { className: 'inv-row' });
+    const cb = el('input', { type: 'checkbox', checked: true }); cb.dataset.code = c.code;
+    lab.append(cb, el('span', { textContent: `${c.name} · ${fmtD(c.date)} · ${c.service}${c.lang !== 'de' ? ' · ' + c.lang.toUpperCase() : ''}` }));
+    return lab;
+  }));
+  const upd = () => { const n = box.querySelectorAll('input:checked').length; btn.querySelector('.label').textContent = `An ${n} Kunde${n === 1 ? 'n' : 'n'} senden`; btn.disabled = !n; delete btn.dataset.sure; };
+  box.querySelectorAll('input').forEach((x) => x.addEventListener('change', upd));
+  btn.hidden = false; upd();
+}
+async function sendInvites() {
+  const btn = $('#invSend'); if (btn.disabled) return;
+  const codes = [...$('#invList').querySelectorAll('input:checked')].map((x) => x.dataset.code);
+  if (btn.dataset.sure !== '1') { btn.dataset.sure = '1'; btn.querySelector('.label').textContent = `Wirklich ${codes.length} Mail${codes.length === 1 ? '' : 's'} senden?`; return; }
+  btn.disabled = true; btn.classList.add('loading');
+  const r = await api('/api/admin/review-invites', { method: 'POST', body: JSON.stringify({ codes }) });
+  btn.disabled = false; btn.classList.remove('loading');
+  if (!r.ok) return toast(r.data.error || 'Fehler', true);
+  toast(`✓ ${r.data.sent} gesendet${r.data.failed ? `, ${r.data.failed} fehlgeschlagen` : ''}${r.data.skipped ? `, ${r.data.skipped} übersprungen` : ''}`, r.data.failed > 0);
+  openInvites(); load();
+}
+$('#invBtn').addEventListener('click', openInvites);
+$('#invSend').addEventListener('click', sendInvites);
 function openVin(b) {
   const vin = vinClean(b.vin);
   $('#vinInfo').textContent = `${vin} · ${b.name || ''} · ${b.code}`;
@@ -1228,8 +1258,8 @@ function openVin(b) {
     if (d.copy) a.addEventListener('click', () => { navigator.clipboard?.writeText(vin).then(() => toast('VIN kopiert ✓'), () => {}); });
     return a;
   };
-  $('#vinBase').replaceChildren(...(vin.length >= 7 ? VIN_BASE.map(mk) : [el('p', { className: 'muted small-text', textContent: 'VIN zu kurz.' })]));
-  const links = $('#vinLinks'); links.replaceChildren(...VIN_DECODERS.map(mk));
+  const links = $('#vinLinks');
+  links.replaceChildren(...(vin.length === 17 ? VIN_DECODERS.map(mk) : [el('p', { className: 'muted small-text', textContent: `VIN hat ${vin.length} statt 17 Zeichen – bitte im Auftrag korrigieren (✎ Bearbeiten).` })]));
   const cp = el('button', { className: 'ghost small', type: 'button', textContent: '📋 VIN kopieren' });
   cp.addEventListener('click', () => navigator.clipboard?.writeText(vin).then(() => toast('VIN kopiert ✓'), () => prompt('VIN:', vin)));
   links.append(cp);

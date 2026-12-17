@@ -306,3 +306,7 @@ a.pay-tag.vin-link:hover { border-color: rgba(233,161,91,.6); }
 .vin-links { display: grid; gap: 6px; }
 .vin-links .ghost.small { width: auto; text-align: left; text-decoration: none; display: flex; flex-direction: column; gap: 2px; }
 button.pay-tag.vin-link { background: none; font: inherit; font-size: 12px; }
+#invDlg [hidden] { display: none !important; }
+.inv-list { display: grid; gap: 6px; margin: 12px 0 16px; max-height: 50vh; overflow: auto; }
+.inv-row { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--card-border); border-radius: 10px; font-size: 14px; cursor: pointer; }
+.inv-row input { width: auto; margin: 0; }

@@ -410,6 +410,24 @@ async function notifyCompleted(env, b) {
   return sendOne(env, customerMail(env, b, bilingual(b, (L) => m(L, 'subjDone'),
     (L) => `${greet(b, L)}\n\n${m(L, 'introDone')}\n\n${details(L)}${ask(L)}\n\n${m(L, 'outroDone')}\n\n${bye(L)}`)));
 }
+// Nachträgliche Bitte um eine Bewertung (einmalig, vom Admin ausgelöst)
+async function sendReviewInvite(env, b) {
+  const url = await reviewUrl(env, b).catch(() => '');
+  if (!url) return { ok: false };
+  return sendOne(env, customerMail(env, b, bilingual(b, (L) => m(L, 'subjInvite'),
+    (L) => `${greet(b, L)}\n\n${m(L, 'invite1', { service: serviceLabel(b.service, L) })}\n\n${m(L, 'invite2')}\n\n⭐ ${m(L, 'inviteLink')}:\n${url}\n\n${m(L, 'inviteHonest')}\n\n${bye(L)}\n\n${m(L, 'inviteOptOut')}`)));
+}
+// Wer darf (noch) um eine Bewertung gebeten werden: abgeschlossen, E-Mail vorhanden, noch nicht bewertet, noch nicht angefragt;
+// pro E-Mail-Adresse nur die jüngste Buchung
+async function reviewInviteCandidates(env) {
+  const { results } = await env.DB.prepare(`SELECT b.* FROM bookings b WHERE b.status = 'erledigt' AND COALESCE(b.email, '') != ''
+    AND b.review_invited_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.booking_code = b.code OR lower(r.email) = lower(b.email))
+    AND NOT EXISTS (SELECT 1 FROM bookings o WHERE lower(o.email) = lower(b.email) AND o.review_invited_at IS NOT NULL)
+    ORDER BY b.date DESC, b.hour DESC`).all();
+  const seen = new Set();
+  return results.filter((b) => { const k = b.email.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+}
 // Vom Admin verschoben: nur der Kunde bekommt eine Mail
 function notifyMovedByAdmin(env, oldB, b, origin, reason = '') {
   // Die Begründung steht im Abschnitt in der Sprache der Buchung (sie ist ja nur in einer Sprache geschrieben)
@@ -1864,6 +1882,30 @@ async function handle(req, env, ctx) {
           extras: await Promise.all(results.map(async (x) => ({ id: x.id, amount: x.amount, title: x.title, status: x.status, provider: extraProvider(env, b, x), cheaper: autoProviderName(env, b, x.amount),
           createdAt: x.created_at, paidAt: x.paid_at, url: x.status === 'offen' ? await extraUrl(env, url.origin, x.id) : null }))) });
       }
+    }
+    // Bewertungsanfragen: Liste der Kandidaten bzw. Versand an ausgewählte Buchungen
+    if (p === '/api/admin/review-invites' && req.method === 'GET') {
+      const list = await reviewInviteCandidates(env);
+      return json(200, { mailEnabled: mailEnabled(env), candidates: list.map((b) => ({ code: b.code, name: b.name, date: b.date, lang: b.lang || 'de', service: serviceLabel(b.service) })) });
+    }
+    if (p === '/api/admin/review-invites' && req.method === 'POST') {
+      let body;
+      try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+      const codes = Array.isArray(body.codes) ? [...new Set(body.codes.map((c) => String(c).toUpperCase()).filter((c) => /^[A-F0-9]{8}$/.test(c)))].slice(0, 100) : [];
+      if (!codes.length) return json(400, { error: 'Keine Buchung ausgewählt.' });
+      if (!mailEnabled(env)) return json(503, { error: 'E-Mail-Versand ist nicht eingerichtet.' });
+      const allowed = new Map((await reviewInviteCandidates(env)).map((b) => [b.code, b]));
+      let sent = 0, failed = 0, skipped = 0;
+      for (const code of codes) {
+        const b = allowed.get(code);
+        if (!b) { skipped++; continue; }
+        const r = await sendReviewInvite(env, b).catch(() => ({ ok: false }));
+        if (!r.ok) { failed++; continue; }
+        sent++;
+        await env.DB.prepare('UPDATE bookings SET review_invited_at = ? WHERE code = ?').bind(new Date().toISOString(), b.code).run();
+        await addAdminLog(env, b, '⭐ Bewertungsanfrage per Mail gesendet');
+      }
+      return json(200, { sent, failed, skipped });
     }
     const xd = p.match(/^\/api\/admin\/extra\/(\d+)$/);
     // Anbieter wechseln oder zurückgezogenen Link wiederherstellen

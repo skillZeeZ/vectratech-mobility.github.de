@@ -6,6 +6,12 @@ export const LANG_NAMES_DE = { de: 'Deutsch', en: 'Englisch', pl: 'Polnisch', ru
 
 export const MAIL = {
   de: {
+    subjInvite: "Wie zufrieden warst du mit uns?",
+    invite1: "vor Kurzem haben wir „{service}“ für dich erledigt – nochmal vielen Dank für dein Vertrauen!",
+    invite2: "Wenn du zufrieden warst, würden wir uns riesig über ein paar nette Worte freuen. Damit hilfst du anderen BMW-Fahrern bei ihrer Entscheidung – und uns als kleinem Betrieb sehr.",
+    inviteLink: "Hier geht’s zur Bewertung (dauert nur eine Minute)",
+    inviteHonest: "Hat etwas nicht gepasst? Dann antworte einfach auf diese Mail – ehrliches Feedback hilft uns genauso.",
+    inviteOptOut: "Du möchtest keine solchen Mails von uns bekommen? Eine kurze Antwort genügt.",
     version: 'Deutsche Version',
     subjBooked: 'Terminbestätigung',
     subjRescheduled: 'Termin verschoben',
@@ -69,6 +75,12 @@ export const MAIL = {
     noteMguStore: 'Voraussetzung: MGU-Store ist bereits installiert',
   },
   en: {
+    subjInvite: "How happy were you with us?",
+    invite1: "we recently completed “{service}” for you – thank you again for your trust!",
+    invite2: "If you were happy, we would be thrilled about a few kind words. It helps other BMW drivers decide – and helps us as a small business a lot.",
+    inviteLink: "Leave your review here (takes just a minute)",
+    inviteHonest: "Something not quite right? Just reply to this email – honest feedback helps us just as much.",
+    inviteOptOut: "Don’t want emails like this from us? A short reply is enough.",
     version: 'English version',
     subjBooked: 'Booking confirmation',
     subjRescheduled: 'Appointment rescheduled',
@@ -132,6 +144,12 @@ export const MAIL = {
     noteMguStore: 'Requires MGU-Store to be installed already',
   },
   pl: {
+    subjInvite: "Jak bardzo jesteś z nas zadowolony?",
+    invite1: "niedawno wykonaliśmy dla Ciebie „{service}” – jeszcze raz dziękujemy za zaufanie!",
+    invite2: "Jeśli jesteś zadowolony, bardzo ucieszy nas kilka miłych słów. Pomożesz w ten sposób innym kierowcom BMW w podjęciu decyzji – a nam jako małej firmie bardzo.",
+    inviteLink: "Tutaj możesz wystawić opinię (zajmie tylko minutę)",
+    inviteHonest: "Coś było nie tak? Po prostu odpowiedz na tego maila – szczera opinia pomaga nam tak samo.",
+    inviteOptOut: "Nie chcesz otrzymywać takich wiadomości? Wystarczy krótka odpowiedź.",
     "version": "Wersja polska",
     "subjBooked": "Potwierdzenie rezerwacji",
     "subjRescheduled": "Termin przełożony",
@@ -195,6 +213,12 @@ export const MAIL = {
     "noteMguStore": "Wymaga wcześniej zainstalowanego MGU-Store"
   },
   ru: {
+    subjInvite: "Насколько вы довольны нашей работой?",
+    invite1: "недавно мы выполнили для вас «{service}» – ещё раз спасибо за доверие!",
+    invite2: "Если вы довольны, мы будем очень рады нескольким добрым словам. Это поможет другим владельцам BMW принять решение – а нам, небольшой компании, очень поможет.",
+    inviteLink: "Оставить отзыв можно здесь (займёт всего минуту)",
+    inviteHonest: "Что-то было не так? Просто ответьте на это письмо – честный отзыв помогает нам не меньше.",
+    inviteOptOut: "Не хотите получать такие письма? Достаточно короткого ответа.",
     "version": "Русская версия",
     "subjBooked": "Подтверждение записи",
     "subjRescheduled": "Запись перенесена",
@@ -258,6 +282,12 @@ export const MAIL = {
     "noteMguStore": "Требуется уже установленный MGU-Store"
   },
   hr: {
+    subjInvite: "Koliko si zadovoljan s nama?",
+    invite1: "nedavno smo za tebe obavili „{service}“ – još jednom hvala na povjerenju!",
+    invite2: "Ako si zadovoljan, jako bi nas razveselilo nekoliko lijepih riječi. Time pomažeš drugim vozačima BMW-a pri odluci – a nama kao maloj firmi jako puno.",
+    inviteLink: "Ovdje možeš ostaviti recenziju (traje samo minutu)",
+    inviteHonest: "Nešto nije bilo u redu? Samo odgovori na ovaj e-mail – iskrena povratna informacija nam jednako pomaže.",
+    inviteOptOut: "Ne želiš primati ovakve e-mailove? Dovoljan je kratak odgovor.",
     "version": "Bosanska/hrvatska/srpska verzija",
     "subjBooked": "Potvrda termina",
     "subjRescheduled": "Termin premješten",
@@ -321,6 +351,12 @@ export const MAIL = {
     "noteMguStore": "Potrebno je da MGU-Store već bude instaliran"
   },
   sq: {
+    subjInvite: "Sa i kënaqur ishe me ne?",
+    invite1: "së fundmi kryem për ty „{service}“ – edhe një herë faleminderit për besimin!",
+    invite2: "Nëse ishe i kënaqur, do të gëzoheshim shumë për disa fjalë të mira. Kështu ndihmon shoferë të tjerë të BMW-së të vendosin – dhe neve si biznes i vogël shumë.",
+    inviteLink: "Lëre vlerësimin këtu (zgjat vetëm një minutë)",
+    inviteHonest: "Diçka nuk shkoi mirë? Thjesht përgjigju këtij emaili – mendimi i sinqertë na ndihmon po aq.",
+    inviteOptOut: "Nuk dëshiron të marrësh email-e të tilla? Mjafton një përgjigje e shkurtër.",
     "version": "Versioni shqip",
     "subjBooked": "Konfirmim rezervimi",
     "subjRescheduled": "Takimi u zhvendos",
@@ -384,6 +420,12 @@ export const MAIL = {
     "noteMguStore": "Kërkon që MGU-Store të jetë i instaluar tashmë"
   },
   it: {
+    subjInvite: "Quanto sei soddisfatto di noi?",
+    invite1: "di recente abbiamo eseguito per te “{service}” – grazie ancora per la fiducia!",
+    invite2: "Se sei soddisfatto, ci farebbe davvero piacere qualche parola gentile. Aiuti altri automobilisti BMW a decidere – e noi, come piccola attività, moltissimo.",
+    inviteLink: "Lascia qui la tua recensione (richiede solo un minuto)",
+    inviteHonest: "Qualcosa non è andato bene? Rispondi semplicemente a questa e-mail – un feedback sincero ci aiuta allo stesso modo.",
+    inviteOptOut: "Non vuoi ricevere e-mail di questo tipo? Basta una breve risposta.",
     "version": "Versione italiana",
     "subjBooked": "Conferma dell'appuntamento",
     "subjRescheduled": "Appuntamento spostato",
@@ -447,6 +489,12 @@ export const MAIL = {
     "noteMguStore": "Requisito: MGU-Store già installato"
   },
   es: {
+    subjInvite: "¿Qué tan satisfecho quedaste con nosotros?",
+    invite1: "hace poco realizamos para ti «{service}» – ¡gracias de nuevo por tu confianza!",
+    invite2: "Si quedaste satisfecho, nos encantaría que nos dejaras unas palabras amables. Así ayudas a otros conductores de BMW a decidirse – y a nosotros, como pequeña empresa, muchísimo.",
+    inviteLink: "Deja tu reseña aquí (solo tarda un minuto)",
+    inviteHonest: "¿Algo no fue bien? Responde simplemente a este correo – una opinión sincera nos ayuda igual.",
+    inviteOptOut: "¿No quieres recibir correos como este? Basta con una breve respuesta.",
     "version": "Versión en español",
     "subjBooked": "Confirmación de cita",
     "subjRescheduled": "Cita cambiada",
