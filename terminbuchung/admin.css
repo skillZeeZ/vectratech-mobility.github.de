@@ -299,3 +299,5 @@ input[type="date"] { color-scheme: dark; }
 @media (prefers-reduced-motion: reduce) { .live, .live::before, .live-dot { animation: none !important; } }
 #payDlg [hidden] { display: none !important; }
 #payProv { margin: 4px 0 8px; }
+a.pay-tag.vin-link { text-decoration: none; color: inherit; cursor: pointer; }
+a.pay-tag.vin-link:hover { border-color: rgba(233,161,91,.6); }

@@ -192,7 +192,7 @@ function renderRow(b, i) {
     if (pd) who.append(el('span', { className: 'pay-tag', textContent: pd }));
     if (b.location) who.append(el('span', { className: 'pay-tag', textContent: b.location === 'vorort' ? '📍 vor Ort' : '💻 remote' }));
     if (b.lang === 'en') who.append(el('span', { className: 'pay-tag', textContent: 'EN' }));
-    if (b.vin) who.append(el('span', { className: 'pay-tag', textContent: `VIN ${b.vin}` }));
+    if (b.vin) who.append(vinLink(b, 'pay-tag vin-link', `VIN ${b.vin} 🔍`));
     if (b.lcCode) who.append(lcBox(b));
     if (b.reschedules) who.append(el('span', { className: 'pay-tag', textContent: `${b.reschedules}× verschoben` }));
     if (canTapPay(b)) who.append(tapPayBtn(b));
@@ -1202,6 +1202,20 @@ async function liveFetch() {
   const r = await api('/api/admin/bookings?scope=upcoming');
   if (r.ok) liveUpcoming = r.data.bookings;
 }
+// VIN gegenprüfen: mdecoder.com (kostenlos, BMW/MINI, Direktlink mit VIN); bimmer.work hat keinen Direktlink → VIN kopieren
+const vinClean = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const vinUrl = (v) => `https://www.mdecoder.com/decode/${encodeURIComponent(vinClean(v))}`;
+function vinLink(b, cls, text) {
+  return el('a', { className: cls, href: vinUrl(b.vin), target: '_blank', rel: 'noopener noreferrer', title: 'Ausstattung bei mdecoder.com prüfen', textContent: text });
+}
+function bimmerWorkBtn(b) {
+  const x = el('button', { className: 'ghost small', type: 'button', textContent: '🔍 bimmer.work' });
+  x.addEventListener('click', () => {
+    navigator.clipboard?.writeText(vinClean(b.vin)).then(() => toast('VIN kopiert – bei bimmer.work einfügen'), () => {});
+    window.open('https://bimmer.work/', '_blank', 'noopener');
+  });
+  return x;
+}
 function liveTags(b) {
   const t = [];
   const paid = b.payment_status === 'bezahlt';
@@ -1260,6 +1274,7 @@ function renderLive() {
   if (b.email) { const m = el('button', { className: 'ghost small', type: 'button', textContent: '✉ Nachricht' }); m.addEventListener('click', () => openMsg(b, null)); acts.append(m); }
   if (b.status !== 'erledigt') { const d = el('button', { className: 'ghost small', type: 'button', textContent: '✓ Abschließen' }); d.addEventListener('click', () => openDone(b)); acts.append(d); }
   if (!cur) { const v = el('button', { className: 'ghost small', type: 'button', textContent: '⇄ Verschieben' }); v.addEventListener('click', () => openMove(b)); acts.append(v); }
+  if (b.vin) acts.append(vinLink(b, 'ghost small', '🔍 VIN prüfen'), bimmerWorkBtn(b));
   { const e = el('button', { className: 'ghost small', type: 'button', textContent: '✎ Bearbeiten' }); e.addEventListener('click', () => openEdit(b)); acts.append(e); }
   if (b.status !== 'reserviert') { const z = el('button', { className: 'ghost small', type: 'button', textContent: '💶 Zahlungslink' }); z.addEventListener('click', () => openPay(b)); acts.append(z); }
   body.append(acts);
