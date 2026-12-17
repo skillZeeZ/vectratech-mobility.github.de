@@ -639,7 +639,9 @@ function notifyOrphanPayment(env, c) {
 // Bei Stripe nur Karten (inkl. Apple/Google Pay) – PayPal/Klarna kosten mehr.
 const sumupEnabled = (env) => Boolean(env.SUMUP_API_KEY);
 const stripeEnabled = (env) => Boolean(env.STRIPE_SECRET_KEY);
-const payEnabled = (env) => sumupEnabled(env) || stripeEnabled(env);
+// SUMUP_PAUSED="1" (wrangler.toml): keine neuen SumUp-Checkouts, alles über Stripe. Bestehende SumUp-Zahlungen werden weiter geprüft.
+const sumupNew = (env) => sumupEnabled(env) && String(env.SUMUP_PAUSED || '0') !== '1';
+const payEnabled = (env) => sumupNew(env) || stripeEnabled(env);
 // Günstigster Anbieter je Land (Stand 12/2026, Kartenland ≈ Rechnungsland):
 //   Stripe: EWR-Karten 1,5 % + 0,25 € (Premium 1,9 % + 0,25 €), UK 2,5 % + 0,25 €, Rest der Welt 3,25 % + 0,25 €
 //   SumUp online: pauschal 2,5 %
@@ -671,8 +673,8 @@ function payProvider(env, b, amount = amountDue(b)) {
   const c = String(b.country || 'DE').trim();
   const inEea = EEA.some((x) => x === c.toUpperCase() || countryName(x) === c);
   const stripeCheaper = inEea && amount >= STRIPE_MIN_EUR;
-  if (stripeEnabled(env) && (stripeCheaper || !sumupEnabled(env))) return 'stripe';
-  return sumupEnabled(env) ? 'sumup' : '';
+  if (stripeEnabled(env) && (stripeCheaper || !sumupNew(env))) return 'stripe';
+  return sumupNew(env) ? 'sumup' : '';
 }
 // Hinweis Kleinunternehmerregelung (§ 19 UStG) auf der Stripe-Bezahlseite
 const KU_NOTE = {
@@ -818,7 +820,7 @@ async function markExtraPaid(env, c) {
 }
 // Anbieter eines Zahlungslinks: im Admin gewählt (provider), sonst automatisch der günstigere
 const autoProviderName = (env, b, amount) => (payProvider(env, b || {}, Number(amount)) === 'stripe' ? 'Stripe' : 'SumUp');
-const providerOk = (env, name) => (name === 'Stripe' ? stripeEnabled(env) : name === 'SumUp' ? sumupEnabled(env) : false);
+const providerOk = (env, name) => (name === 'Stripe' ? stripeEnabled(env) : name === 'SumUp' ? sumupNew(env) : false);
 const extraProvider = (env, b, x) => (providerOk(env, x.provider) ? x.provider : autoProviderName(env, b, x.amount));
 async function extraCheckout(env, x, b, link, origin) {
   const L = normLang(b?.lang);
@@ -1064,7 +1066,7 @@ async function handle(req, env, ctx) {
         labels: Object.fromEntries(LANGS.map((l) => [l, serviceLabel(id, l)])), notes: s.note ? Object.fromEntries(LANGS.map((l) => [l, mailText(l, 'noteMguStore')])) : {} })),
       rescheduleCutoffHours: CONFIG.rescheduleCutoffHours, payEnabled: payEnabled(env), paymentHoldMinutes: CONFIG.paymentHoldMinutes, depositEur: DEPOSIT_EUR,
       countries: COUNTRIES, noZip: NO_ZIP, stateRequired: STATE_REQUIRED, maintenance: maintenanceOn(env),
-      payRouting: { stripe: stripeEnabled(env), sumup: sumupEnabled(env), nonEu: NON_EU, stripeMin: STRIPE_MIN_EUR } });
+      payRouting: { stripe: stripeEnabled(env), sumup: sumupNew(env), nonEu: NON_EU, stripeMin: STRIPE_MIN_EUR } });
   }
 
   // Monatsübersicht für die Kalenderfarben: pro Tag freie und belegte Slots
