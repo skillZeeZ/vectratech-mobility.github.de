@@ -313,13 +313,17 @@ function renderSlots(data) {
 
 // Admin bekommt eine Push-Nachricht, wenn ein Termin ausgewählt wird (nur Datum, Uhrzeit, Leistung, Sprache)
 const interestSent = new Set();
-function notifyInterest(date, hour) {
-  const k = `${date} ${hour}`;
-  if (interestSent.has(k) || interestSent.size >= 3) return;
+function notifyInterest(date, hour, stage = 'slot') {
+  const k = `${stage} ${date} ${hour}`;
+  if (interestSent.has(k) || [...interestSent].filter((x) => x.startsWith(stage + ' ')).length >= (stage === 'form' ? 2 : 3)) return;
   interestSent.add(k);
   fetch(API + '/api/interest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
-    body: JSON.stringify({ date, hour, service: checked('service'), lang }) }).catch(() => {});
+    body: JSON.stringify({ date, hour, stage, service: checked('service'), lang }) }).catch(() => {});
 }
+// Zweite Meldung, sobald jemand anfängt, seinen Namen einzugeben (nur das Ereignis, nicht der Name)
+['#firstName', '#lastName'].forEach((s) => $(s)?.addEventListener('input', (e) => {
+  if (!state.move && state.selectedSlot && state.selectedDate && e.target.value.trim()) notifyInterest(state.selectedDate, state.selectedSlot.hour, 'form');
+}));
 function chooseSlot(slot, el) {
   state.selectedSlot = slot;
   if (!state.move) notifyInterest(state.selectedDate, slot.hour);

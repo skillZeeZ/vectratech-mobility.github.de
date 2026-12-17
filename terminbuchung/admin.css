@@ -297,3 +297,5 @@ input[type="date"] { color-scheme: dark; }
   .live-time { margin-left: 0; width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .live, .live::before, .live-dot { animation: none !important; } }
+#payDlg [hidden] { display: none !important; }
+#payProv { margin: 4px 0 8px; }
