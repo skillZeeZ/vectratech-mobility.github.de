@@ -312,3 +312,4 @@ button.pay-tag.vin-link { background: none; font: inherit; font-size: 12px; }
 .inv-list { display: grid; gap: 6px; margin: 12px 0 16px; max-height: 50vh; overflow: auto; }
 .inv-row { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--card-border); border-radius: 10px; font-size: 14px; cursor: pointer; }
 .inv-row input { width: auto; margin: 0; }
+.who a.map-link { display: block; text-decoration: underline dotted; text-underline-offset: 3px; }

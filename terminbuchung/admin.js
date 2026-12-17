@@ -201,7 +201,12 @@ function renderRow(b, i) {
     who.append(el('a', { href: `mailto:${b.email}`, textContent: b.email }));
     if (b.phone) who.append(el('a', { href: `tel:${b.phone.replace(/[^\d+]/g, '')}`, textContent: b.phone }));
     const addr = [b.street, [b.zip, b.city].filter(Boolean).join(' '), b.country].filter(Boolean).join(', ');
-    if (addr) who.append(el('div', { className: 'note', textContent: `🏠 ${addr}` }));
+    if (addr) {
+      // Antippen öffnet die Adresse in Google Maps (App auf dem Handy, sonst Browser)
+      const q = [b.street, [b.zip, b.city].filter(Boolean).join(' '), b.state, b.country].filter(Boolean).join(', ');
+      who.append(el('a', { className: 'note map-link', href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`,
+        target: '_blank', rel: 'noopener noreferrer', title: 'In Google Maps öffnen', textContent: `🏠 ${addr} ↗` }));
+    }
     if (b.tz && b.tz !== 'Europe/Berlin') who.append(el('span', { className: 'pay-tag', textContent: `🕐 ${b.tz}` }));
   }
   if (b.note) who.append(el('div', { className: 'note', textContent: (blocked ? 'Grund: ' : '„') + b.note + (blocked ? '' : '“') }));
