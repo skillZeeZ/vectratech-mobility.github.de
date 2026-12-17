@@ -790,7 +790,8 @@ async function markExtraPaid(env, c) {
 async function extraCheckout(env, x, b, link, origin) {
   const L = normLang(b?.lang);
   const what = `${CONFIG.businessName}: ${x.title || (L === 'de' ? 'Zahlung' : 'Payment')} (Code ${x.booking_code})`;
-  if (payProvider(env, b || {}, Number(x.amount)) === 'stripe') {
+  // Anbieter fest auf Stripe gesetzt (z. B. wenn SumUp die Karte ablehnt) oder automatisch gewählt
+  if ((x.provider === 'Stripe' && stripeEnabled(env)) || payProvider(env, b || {}, Number(x.amount)) === 'stripe') {
     const params = {
       mode: 'payment', 'allowed_payment_method_types[0]': 'card', 'line_items[0][quantity]': '1',
       'line_items[0][price_data][currency]': 'eur', 'line_items[0][price_data][unit_amount]': String(Math.round(Number(x.amount) * 100)),
