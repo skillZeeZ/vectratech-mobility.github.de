@@ -19,7 +19,7 @@ VAPID_PUBLIC_KEY = "BG_GEsYVviy4wUv1kX7JQ2-26oMWwoVUhrgejwa2iwO6kZES5j-2i2klAACI
 # Wartung: "1" = keine neuen Buchungen (Seite zeigt Hinweis), "0" = normal. Nach Änderung: npx wrangler deploy
 MAINTENANCE = "0"
 # SumUp pausiert (Verifizierung offen): "1" = neue Zahlungen nur über Stripe, "0" = wieder automatisch den günstigeren. Danach: npx wrangler deploy
-SUMUP_PAUSED = "1"
+SUMUP_PAUSED = "0"
 REPLY_DOMAIN = "antwort.vectratech.de"  # Kundenantworten -> Resend-Empfang -> Mailverlauf im Admin
 # SMTP (IONOS) ist aus Workers nicht erreichbar – nur mit SMTP_ENABLED = "1" aktiv
 # SMTP_ENABLED = "1"
