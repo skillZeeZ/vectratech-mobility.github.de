@@ -16,7 +16,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self' https://vectratech-termine.vectratech.workers.dev http://localhost:8787; base-uri 'none'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
   <link rel="stylesheet" href="styles.css?v=20261217">
-  <link rel="stylesheet" href="admin.css?v=20261217z">
+  <link rel="stylesheet" href="admin.css?v=20261217ld">
 </head>
 <body>
   <div class="bg" aria-hidden="true">
@@ -74,6 +74,7 @@
           <button class="ghost" id="statsBtn" type="button">📊 Statistik</button>
           <button class="ghost" id="revBtn" type="button">⭐ Bewertungen <span class="rv-badge" id="revBadge" hidden></span></button>
           <button class="ghost" id="invBtn" type="button">✉ Um Bewertung bitten</button>
+          <button class="ghost" id="leadBtn" type="button">⏱ Vorlaufzeit</button>
         </div>
       </div>
 
@@ -273,6 +274,16 @@
     <button class="primary" type="button" id="invSend"><span class="label">Senden</span></button>
   </dialog>
 
+  <dialog id="leadDlg">
+    <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
+    <h2>Vorlaufzeit</h2>
+    <p class="muted small-text">So viel Zeit muss mindestens zwischen Buchung und Termin liegen. Frühere Slots sind für Kunden nicht buchbar. Gilt sofort für neue Buchungen; du selbst kannst im Admin weiterhin jederzeit Termine anlegen und verschieben.</p>
+    <p class="muted" id="leadNow"></p>
+    <div class="lead-chips" id="leadChips"></div>
+    <div class="field"><input id="leadHours" type="number" min="0" max="336" step="0.5" inputmode="decimal" placeholder=" "><label for="leadHours">Eigener Wert in Stunden (0 – 336)</label></div>
+    <button class="primary" type="button" id="leadSave"><span class="label">Speichern</span></button>
+  </dialog>
+
   <dialog id="vinDlg">
     <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
     <h2>Fahrzeug prüfen</h2>
@@ -320,6 +331,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="config.js"></script>
-  <script src="admin.js?v=20261217lc"></script>
+  <script src="admin.js?v=20261217ld"></script>
 </body>
 </html>

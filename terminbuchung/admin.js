@@ -1252,6 +1252,49 @@ async function sendInvites() {
   openInvites(); load();
 }
 $('#invBtn').addEventListener('click', openInvites);
+// ───────── Vorlaufzeit (frühester buchbarer Termin) ─────────
+const LEAD_PRESETS = [0, 60, 120, 180, 240, 360, 720, 1440, 2880, 4320];
+function fmtLead(min) {
+  if (!min) return 'keine (sofort buchbar)';
+  if (min % 1440 === 0) return `${min / 1440} Tag${min === 1440 ? '' : 'e'}`;
+  const h = min / 60;
+  return `${String(h).replace('.', ',')} Std.`;
+}
+function markLead(min) {
+  $('#leadChips').querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.min) === min));
+  $('#leadHours').value = String(min / 60);
+}
+async function openLead() {
+  $('#leadNow').textContent = 'Lädt …';
+  $('#leadDlg').showModal();
+  const { ok, data } = await api('/api/admin/settings');
+  if (!ok) { $('#leadNow').textContent = data.error || 'Fehler'; return; }
+  $('#leadNow').textContent = `Aktuell: ${fmtLead(data.leadMinutes)}${data.leadMinutes === data.leadDefault ? ' (Standard)' : ''}`;
+  $('#leadChips').replaceChildren(...LEAD_PRESETS.map((m) => {
+    const b = el('button', { type: 'button', className: 'seg-btn', textContent: m ? fmtLead(m) : 'Keine' });
+    b.dataset.min = m;
+    b.addEventListener('click', () => markLead(m));
+    return b;
+  }));
+  markLead(data.leadMinutes);
+}
+async function saveLead() {
+  const h = Number(String($('#leadHours').value).replace(',', '.'));
+  if (!Number.isFinite(h) || h < 0 || h > 336) return toast('Bitte 0 bis 336 Stunden eingeben.', true);
+  const min = Math.round(h * 60);
+  const btn = $('#leadSave'); btn.disabled = true; btn.classList.add('loading');
+  const r = await api('/api/admin/settings', { method: 'PUT', body: JSON.stringify({ leadMinutes: min }) });
+  btn.disabled = false; btn.classList.remove('loading');
+  if (!r.ok) return toast(r.data.error || 'Fehler', true);
+  toast(`✓ Vorlaufzeit: ${fmtLead(r.data.leadMinutes)}`);
+  $('#leadDlg').close();
+}
+$('#leadBtn').addEventListener('click', openLead);
+$('#leadSave').addEventListener('click', saveLead);
+$('#leadHours').addEventListener('input', () => {
+  const m = Math.round(Number(String($('#leadHours').value).replace(',', '.')) * 60);
+  $('#leadChips').querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.min) === m));
+});
 $('#invSend').addEventListener('click', sendInvites);
 function openVin(b) {
   const vin = vinClean(b.vin);
