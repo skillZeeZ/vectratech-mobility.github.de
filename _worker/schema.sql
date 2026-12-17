@@ -106,3 +106,9 @@ CREATE TABLE IF NOT EXISTS extra_payments (
 );
 CREATE INDEX IF NOT EXISTS idx_extra_booking ON extra_payments (booking_code);
 CREATE INDEX IF NOT EXISTS idx_extra_checkout ON extra_payments (checkout_id);
+
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TEXT
+);

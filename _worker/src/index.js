@@ -11,7 +11,7 @@ const CONFIG = {
   // Öffnungszeiten pro Wochentag (0 = Sonntag … 6 = Samstag): [ersteStunde, Ende)
   openingHours: { 0: [10, 22], 1: [9, 22], 2: [9, 22], 3: [9, 22], 4: [9, 22], 5: [9, 22], 6: [10, 22] },
   bookingHorizonDays: 60,
-  minLeadMinutes: 3 * 60, // frühester buchbarer Termin: 3 Stunden ab jetzt
+  minLeadMinutes: 3 * 60, // Standard-Vorlaufzeit (frühester buchbarer Termin ab jetzt); im Admin änderbar (Tabelle settings)
   timezone: 'Europe/Berlin',
   // Buchbare Leistungen (id -> Text + Preis in €). Die ids werden gespeichert, also nicht nachträglich umbenennen.
   services: {
@@ -92,6 +92,17 @@ function dayInfo(dateStr, { ignoreHorizon = false } = {}) {
   return { hours: CONFIG.openingHours[date.getUTCDay()] };
 }
 
+// Vorlaufzeit in Minuten: Admin-Einstellung aus D1, sonst CONFIG-Standard
+const LEAD_MAX_MIN = 14 * 24 * 60;
+async function leadMinutes(env) {
+  try {
+    const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'lead_minutes'").first();
+    const n = Number(r?.value);
+    if (r && Number.isInteger(n) && n >= 0 && n <= LEAD_MAX_MIN) return n;
+  } catch { /* Tabelle fehlt noch → Standard */ }
+  return CONFIG.minLeadMinutes;
+}
+
 async function slotsFor(env, dateStr, opts) {
   const info = dayInfo(dateStr, opts);
   if (info.error) return info;
@@ -99,7 +110,7 @@ async function slotsFor(env, dateStr, opts) {
   await purgeExpiredHolds(env, opts?.ctx);
   const { results } = await env.DB.prepare('SELECT hour FROM bookings WHERE date = ?').bind(dateStr).all();
   const taken = new Set(results.map((r) => r.hour));
-  const cutoff = Date.now() + CONFIG.minLeadMinutes * 60_000;
+  const cutoff = Date.now() + (await leadMinutes(env)) * 60_000;
   const slots = [];
   for (let h = info.hours[0]; h < info.hours[1]; h++) {
     const status = taken.has(h) ? 'booked' : berlinEpoch(dateStr, h) < cutoff ? 'past' : 'free';
@@ -1066,7 +1077,7 @@ async function handle(req, env, ctx) {
     const { results } = await env.DB.prepare('SELECT date, hour FROM bookings WHERE date BETWEEN ? AND ?').bind(from, to).all();
     const taken = new Map();
     for (const r of results) { if (!taken.has(r.date)) taken.set(r.date, new Set()); taken.get(r.date).add(r.hour); }
-    const cutoff = Date.now() + CONFIG.minLeadMinutes * 60_000;
+    const cutoff = Date.now() + (await leadMinutes(env)) * 60_000;
     const days = {};
     for (let d = from, i = 0; i < n; d = addDays(d, 1), i++) {
       const info = dayInfo(d);
@@ -1882,6 +1893,19 @@ async function handle(req, env, ctx) {
           extras: await Promise.all(results.map(async (x) => ({ id: x.id, amount: x.amount, title: x.title, status: x.status, provider: extraProvider(env, b, x), cheaper: autoProviderName(env, b, x.amount),
           createdAt: x.created_at, paidAt: x.paid_at, url: x.status === 'offen' ? await extraUrl(env, url.origin, x.id) : null }))) });
       }
+    }
+    // Einstellungen (Vorlaufzeit)
+    if (p === '/api/admin/settings' && req.method === 'GET') {
+      return json(200, { leadMinutes: await leadMinutes(env), leadDefault: CONFIG.minLeadMinutes, leadMax: LEAD_MAX_MIN });
+    }
+    if (p === '/api/admin/settings' && req.method === 'PUT') {
+      let body;
+      try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+      const n = Number(body.leadMinutes);
+      if (!Number.isInteger(n) || n < 0 || n > LEAD_MAX_MIN) return json(400, { error: 'Vorlaufzeit muss zwischen 0 Minuten und 14 Tagen liegen.' });
+      await env.DB.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('lead_minutes', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
+        .bind(String(n), new Date().toISOString()).run();
+      return json(200, { leadMinutes: n });
     }
     // Bewertungsanfragen: Liste der Kandidaten bzw. Versand an ausgewählte Buchungen
     if (p === '/api/admin/review-invites' && req.method === 'GET') {
