@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   reminder_sent TEXT,
   onsite_amount REAL,
   onsite_tx TEXT,
+  review_invited_at TEXT,
   UNIQUE (date, hour)
 );
 

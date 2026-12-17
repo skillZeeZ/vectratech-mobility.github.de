@@ -16,7 +16,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self' https://vectratech-termine.vectratech.workers.dev http://localhost:8787; base-uri 'none'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
   <link rel="stylesheet" href="styles.css?v=20261217">
-  <link rel="stylesheet" href="admin.css?v=20261217x">
+  <link rel="stylesheet" href="admin.css?v=20261217z">
 </head>
 <body>
   <div class="bg" aria-hidden="true">
@@ -73,6 +73,7 @@
           <button class="ghost" id="feedBtn" type="button">📅 Kalender-Abo</button>
           <button class="ghost" id="statsBtn" type="button">📊 Statistik</button>
           <button class="ghost" id="revBtn" type="button">⭐ Bewertungen <span class="rv-badge" id="revBadge" hidden></span></button>
+          <button class="ghost" id="invBtn" type="button">✉ Um Bewertung bitten</button>
         </div>
       </div>
 
@@ -264,13 +265,19 @@
     <div id="payList" class="pay-list"></div>
   </dialog>
 
+  <dialog id="invDlg">
+    <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
+    <h2>Kunden um Bewertung bitten</h2>
+    <p class="muted small-text">Abgeschlossene Aufträge mit E-Mail, die noch nicht bewertet haben und noch nie angefragt wurden (je Kunde nur einmal). Die Mail kommt in der Sprache der Buchung, mit persönlichem Bewertungslink und Hinweis, dass eine kurze Antwort genügt, um keine solchen Mails mehr zu bekommen.</p>
+    <div id="invList" class="inv-list"></div>
+    <button class="primary" type="button" id="invSend"><span class="label">Senden</span></button>
+  </dialog>
+
   <dialog id="vinDlg">
     <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
     <h2>Fahrzeug prüfen</h2>
     <p class="muted" id="vinInfo"></p>
-    <h3 class="vin-h">Fahrzeugdaten – sofort, ohne Limit</h3>
-    <div class="vin-links" id="vinBase"></div>
-    <h3 class="vin-h">Ausstattung (SA-Codes)</h3>
+    <h3 class="vin-h">Decoder mit voller 17-stelliger VIN</h3>
     <div class="vin-links" id="vinLinks"></div>
     <p class="muted small-text">Tageslimit bei einem Decoder? Den nächsten nehmen – oder WLAN/mobile Daten wechseln (das Limit hängt an der Internetverbindung).</p>
   </dialog>
@@ -313,6 +320,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="config.js"></script>
-  <script src="admin.js?v=20261217x"></script>
+  <script src="admin.js?v=20261217z"></script>
 </body>
 </html>
