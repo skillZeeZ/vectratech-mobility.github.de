@@ -787,11 +787,14 @@ async function markExtraPaid(env, c) {
   }
   return { ...x, status: 'bezahlt' };
 }
+// Anbieter eines Zahlungslinks: im Admin gewählt (provider), sonst automatisch der günstigere
+const autoProviderName = (env, b, amount) => (payProvider(env, b || {}, Number(amount)) === 'stripe' ? 'Stripe' : 'SumUp');
+const providerOk = (env, name) => (name === 'Stripe' ? stripeEnabled(env) : name === 'SumUp' ? sumupEnabled(env) : false);
+const extraProvider = (env, b, x) => (providerOk(env, x.provider) ? x.provider : autoProviderName(env, b, x.amount));
 async function extraCheckout(env, x, b, link, origin) {
   const L = normLang(b?.lang);
   const what = `${CONFIG.businessName}: ${x.title || (L === 'de' ? 'Zahlung' : 'Payment')} (Code ${x.booking_code})`;
-  // Anbieter fest auf Stripe gesetzt (z. B. wenn SumUp die Karte ablehnt) oder automatisch gewählt
-  if ((x.provider === 'Stripe' && stripeEnabled(env)) || payProvider(env, b || {}, Number(x.amount)) === 'stripe') {
+  if (extraProvider(env, b, x) === 'Stripe') {
     const params = {
       mode: 'payment', 'allowed_payment_method_types[0]': 'card', 'line_items[0][quantity]': '1',
       'line_items[0][price_data][currency]': 'eur', 'line_items[0][price_data][unit_amount]': String(Math.round(Number(x.amount) * 100)),
@@ -1136,11 +1139,13 @@ async function handle(req, env, ctx) {
     try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
     const date = str(body.date, 10), hour = Number(body.hour);
     if (!parseYMD(date) || !Number.isInteger(hour) || hour < 0 || hour > 23) return json(400, { error: 'Ungültige Anfrage.' });
-    // gegen Push-Flut: je Besucher 3 pro 10 Min., insgesamt 40 pro Stunde (Antwort bleibt immer gleich)
-    if (await limited(env, `interest:${ip}`, 3, 600_000) || await limited(env, 'interest', 40, 3_600_000)) return json(200, { ok: true });
+    // stage 'form': Besucher hat angefangen, seinen Namen einzugeben (der Name selbst wird nicht übertragen)
+    const form = body.stage === 'form';
+    // gegen Push-Flut: je Besucher 3 (bzw. 2 beim Formular) pro 10 Min., insgesamt 40 pro Stunde (Antwort bleibt immer gleich)
+    if (await limited(env, `interest${form ? '-form' : ''}:${ip}`, form ? 2 : 3, 600_000) || await limited(env, 'interest', 40, 3_600_000)) return json(200, { ok: true });
     const svc = serviceLabel(str(body.service, 40)), L = LANGS.includes(body.lang) ? body.lang : 'de';
-    ctx.waitUntil(pushOwner(env, { title: '👀 Termin ausgewählt (noch nicht gebucht)',
-      body: [whenText({ date, hour }), svc, L !== 'de' ? L.toUpperCase() : ''].filter(Boolean).join(' · '), tag: `i-${date}-${hour}` }).catch(() => {}));
+    ctx.waitUntil(pushOwner(env, { title: form ? '✍️ Gibt gerade Daten ein (noch nicht gebucht)' : '👀 Termin ausgewählt (noch nicht gebucht)',
+      body: [whenText({ date, hour }), svc, L !== 'de' ? L.toUpperCase() : ''].filter(Boolean).join(' · '), tag: `i${form ? 'f' : ''}-${date}-${hour}` }).catch(() => {}));
     return json(200, { ok: true });
   }
 
@@ -1840,11 +1845,12 @@ async function handle(req, env, ctx) {
         if (!Number.isFinite(amount) || amount < 1 || amount > 5000) return json(400, { error: 'Betrag zwischen 1 und 5000 € angeben.' });
         if (!payEnabled(env)) return json(503, { error: 'Online-Zahlung ist nicht eingerichtet.' });
         const title = str(body.title, 120);
-        const ins = await env.DB.prepare('INSERT INTO extra_payments (booking_code, date, amount, title, status, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-          .bind(b.code, b.date, amount, title || null, 'offen', new Date().toISOString()).run();
+        const provider = providerOk(env, body.provider) ? body.provider : autoProviderName(env, b, amount);
+        const ins = await env.DB.prepare('INSERT INTO extra_payments (booking_code, date, amount, title, status, provider, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+          .bind(b.code, b.date, amount, title || null, 'offen', provider, new Date().toISOString()).run();
         const id = ins.meta.last_row_id;
-        await addAdminLog(env, b, `💶 Zahlungslink über ${euro(amount)} erstellt${title ? ': ' + title : ''}`);
-        return json(201, { id, amount, title, status: 'offen', url: await extraUrl(env, url.origin, id), provider: payProvider(env, b, amount) === 'stripe' ? 'Stripe' : 'SumUp' });
+        await addAdminLog(env, b, `💶 Zahlungslink über ${euro(amount)} erstellt (${provider})${title ? ': ' + title : ''}`);
+        return json(201, { id, amount, title, status: 'offen', url: await extraUrl(env, url.origin, id), provider });
       }
       if (req.method === 'GET') {
         let { results } = await env.DB.prepare('SELECT * FROM extra_payments WHERE booking_code = ? ORDER BY id DESC').bind(b.code).all();
@@ -1854,11 +1860,41 @@ async function handle(req, env, ctx) {
           for (const x of open.slice(0, 3)) await markPaidIfPaid(env, ctx, x.checkout_id, url.origin).catch(() => null);
           results = (await env.DB.prepare('SELECT * FROM extra_payments WHERE booking_code = ? ORDER BY id DESC').bind(b.code).all()).results;
         }
-        return json(200, { extras: await Promise.all(results.map(async (x) => ({ id: x.id, amount: x.amount, title: x.title, status: x.status, provider: x.provider || (payProvider(env, b, x.amount) === 'stripe' ? 'Stripe' : 'SumUp'),
+        return json(200, { providers: ['SumUp', 'Stripe'].filter((n) => providerOk(env, n)), stripeFrom: payProvider(env, b, 1e6) === 'stripe' ? STRIPE_MIN_EUR : null,
+          extras: await Promise.all(results.map(async (x) => ({ id: x.id, amount: x.amount, title: x.title, status: x.status, provider: extraProvider(env, b, x), cheaper: autoProviderName(env, b, x.amount),
           createdAt: x.created_at, paidAt: x.paid_at, url: x.status === 'offen' ? await extraUrl(env, url.origin, x.id) : null }))) });
       }
     }
     const xd = p.match(/^\/api\/admin\/extra\/(\d+)$/);
+    // Anbieter wechseln oder zurückgezogenen Link wiederherstellen
+    if (xd && req.method === 'PATCH') {
+      let body;
+      try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+      const x = await env.DB.prepare('SELECT * FROM extra_payments WHERE id = ?').bind(Number(xd[1])).first();
+      if (!x) return json(404, { error: 'Nicht gefunden.' });
+      if (x.status === 'bezahlt') return json(409, { error: 'Schon bezahlt.' });
+      const b = await byCode(env, x.booking_code);
+      if (body.restore) {
+        if (x.status !== 'storniert' || x.paid_at) return json(409, { error: 'Link ist nicht zurückgezogen.' });
+        await env.DB.prepare("UPDATE extra_payments SET status = 'offen' WHERE id = ? AND status = 'storniert'").bind(x.id).run();
+        if (b) await addAdminLog(env, b, `💶 Zahlungslink über ${euro(x.amount)} wiederhergestellt`);
+        return json(200, { ok: true });
+      }
+      if (body.provider !== undefined) {
+        if (!providerOk(env, body.provider)) return json(400, { error: 'Anbieter nicht verfügbar.' });
+        if (x.status !== 'offen') return json(409, { error: 'Link ist nicht offen.' });
+        if (x.checkout_id && payEnabled(env)) { // vorher prüfen, ob über den alten Checkout schon bezahlt wurde
+          await markPaidIfPaid(env, ctx, x.checkout_id, url.origin).catch(() => null);
+          const now = await env.DB.prepare('SELECT status FROM extra_payments WHERE id = ?').bind(x.id).first();
+          if (now?.status === 'bezahlt') return json(409, { error: 'Wurde inzwischen bezahlt.' });
+        }
+        if (isStripeId(x.checkout_id) && body.provider !== 'Stripe') await stripeExpire(env, x.checkout_id);
+        await env.DB.prepare('UPDATE extra_payments SET provider = ? WHERE id = ?').bind(body.provider, x.id).run();
+        if (b && body.provider !== x.provider) await addAdminLog(env, b, `💶 Zahlungslink über ${euro(x.amount)}: Anbieter → ${body.provider}`);
+        return json(200, { ok: true, provider: body.provider });
+      }
+      return json(400, { error: 'Ungültige Anfrage.' });
+    }
     if (xd && req.method === 'DELETE') {
       const x = await env.DB.prepare('SELECT * FROM extra_payments WHERE id = ?').bind(Number(xd[1])).first();
       if (!x) return json(404, { error: 'Nicht gefunden.' });

@@ -462,13 +462,34 @@ document.querySelectorAll('#editDlg .seg-btn').forEach((x) => x.addEventListener
 $('#editSave').addEventListener('click', saveEdit);
 
 // ───────── Zahlungslink mit eigenem Betrag ─────────
-let payBooking = null;
+let payBooking = null, payMeta = { providers: [], stripeFrom: null }, payProvPick = null; // payProvPick: manuell gewählt, sonst günstigster
+const payCheaper = (amount) => {
+  const has = (n) => payMeta.providers.includes(n);
+  if (has('Stripe') && (!has('SumUp') || (payMeta.stripeFrom != null && Number(amount) >= payMeta.stripeFrom))) return 'Stripe';
+  return has('SumUp') ? 'SumUp' : '';
+};
+function renderPayProv() {
+  const amount = Number($('#payAmount').value.trim().replace(',', '.')) || 0, cheap = payCheaper(amount);
+  const pick = payProvPick && payMeta.providers.includes(payProvPick) ? payProvPick : cheap;
+  document.querySelectorAll('#payProv .seg-btn').forEach((x) => {
+    const n = x.dataset.prov;
+    x.hidden = !payMeta.providers.includes(n);
+    x.classList.toggle('active', n === pick);
+    x.textContent = n + (n === cheap && payMeta.providers.length > 1 ? ' · günstiger' : '');
+  });
+  $('#payProv').hidden = payMeta.providers.length < 2;
+  $('#payHint').textContent = 'Der Link bleibt gültig, bis er bezahlt oder zurückgezogen ist. Vorausgewählt ist immer der günstigere Anbieter'
+    + (payMeta.stripeFrom != null ? ` (hier: Stripe ab ${payMeta.stripeFrom} €, darunter SumUp).` : ' (hier: SumUp, Kunde außerhalb des EWR).')
+    + (pick !== cheap ? ' Achtung: gewählter Anbieter ist teurer.' : '');
+}
+document.querySelectorAll('#payProv .seg-btn').forEach((x) => x.addEventListener('click', () => { payProvPick = x.dataset.prov; renderPayProv(); }));
+$('#payAmount').addEventListener('input', renderPayProv);
 const fmtEur = (n) => `${Number(n).toLocaleString('de-DE', { minimumFractionDigits: Number.isInteger(Number(n)) ? 0 : 2, maximumFractionDigits: 2 })} €`;
 function openPay(b) {
   payBooking = b;
   $('#payInfo').textContent = `${b.name} · ${b.code} · ${fmtD(b.date)} ${pad(b.hour)}:00${b.country ? ' · ' + b.country : ''}`;
-  $('#payAmount').value = ''; $('#payTitle').value = '';
-  $('#payHint').textContent = 'Der Link bleibt gültig, bis er bezahlt oder zurückgezogen ist. Anbieter wie bei Buchungen: Stripe nur im EWR ab 26 €, sonst SumUp.';
+  $('#payAmount').value = ''; $('#payTitle').value = ''; payProvPick = null;
+  payMeta = { providers: [], stripeFrom: null }; renderPayProv();
   $('#payDlg').showModal();
   loadPayList();
   $('#payDlg').addEventListener('close', () => load(), { once: true }); // bezahlt-Status am Auftrag aktualisieren
@@ -477,18 +498,39 @@ async function loadPayList() {
   const box = $('#payList'); box.replaceChildren();
   const { ok, data } = await api(`/api/admin/bookings/${payBooking.code}/extra`);
   if (!ok) return box.append(el('p', { className: 'muted', textContent: data.error || 'Fehler' }));
+  payMeta = { providers: data.providers || [], stripeFrom: data.stripeFrom ?? null }; renderPayProv();
   if (!data.extras.length) return;
   box.append(el('h3', { textContent: 'Links zu diesem Auftrag' }));
   data.extras.forEach((x) => {
     const row = el('div', { className: 'pay-row ' + x.status });
     const st = x.status === 'bezahlt' ? `✓ bezahlt${x.paidAt ? ' am ' + new Date(x.paidAt).toLocaleDateString('de-DE') : ''}` : x.status === 'storniert' ? 'zurückgezogen' : 'offen';
     row.append(el('div', { className: 'pay-main', textContent: `${fmtEur(x.amount)}${x.title ? ' · ' + x.title : ''}` }),
-      el('div', { className: 'muted small-text', textContent: `${st} · ${x.provider}` }));
+      el('div', { className: 'muted small-text', textContent: `${st} · ${x.provider}${x.status === 'offen' && x.provider !== x.cheaper ? ` (${x.cheaper} wäre günstiger)` : ''}` }));
+    if (x.status === 'storniert') {
+      const acts = el('div', { className: 'pay-acts' });
+      const rs = el('button', { className: 'ghost small', type: 'button', textContent: '↺ Wiederherstellen' });
+      rs.addEventListener('click', async () => {
+        const r = await api(`/api/admin/extra/${x.id}`, { method: 'PATCH', body: JSON.stringify({ restore: true }) });
+        if (!r.ok) return toast(r.data.error || 'Fehler', true);
+        toast('Link wieder aktiv ✓'); loadPayList(); load();
+      });
+      acts.append(rs); row.append(acts);
+    }
     if (x.status === 'offen' && x.url) {
       const acts = el('div', { className: 'pay-acts' });
       const cp = el('button', { className: 'ghost small', type: 'button', textContent: '📋 Kopieren' });
       cp.addEventListener('click', async () => { try { await navigator.clipboard.writeText(x.url); toast('Link kopiert ✓'); } catch { prompt('Link:', x.url); } });
       acts.append(cp);
+      const other = payMeta.providers.find((n) => n !== x.provider);
+      if (other) {
+        const sw = el('button', { className: 'ghost small', type: 'button', textContent: `⇄ Zu ${other}${other === x.cheaper ? ' (günstiger)' : ''}` });
+        sw.addEventListener('click', async () => {
+          const r = await api(`/api/admin/extra/${x.id}`, { method: 'PATCH', body: JSON.stringify({ provider: other }) });
+          if (!r.ok) { toast(r.data.error || 'Fehler', true); return loadPayList(); }
+          toast(`Läuft jetzt über ${other} ✓ – gleicher Link`); loadPayList();
+        });
+        acts.append(sw);
+      }
       if (navigator.share) {
         const sh = el('button', { className: 'ghost small', type: 'button', textContent: '↗ Teilen' });
         sh.addEventListener('click', () => navigator.share({ title: 'Zahlungslink', text: `${x.title || 'Zahlung'} – ${fmtEur(x.amount)}`, url: x.url }).catch(() => {}));
@@ -525,10 +567,11 @@ async function savePay() {
   const amount = $('#payAmount').value.trim().replace(',', '.');
   if (!(Number(amount) >= 1)) return toast('Bitte einen Betrag angeben.', true);
   btn.disabled = true; btn.classList.add('loading');
-  const r = await api(`/api/admin/bookings/${payBooking.code}/extra`, { method: 'POST', body: JSON.stringify({ amount, title: $('#payTitle').value }) });
+  const provider = document.querySelector('#payProv .seg-btn.active')?.dataset.prov || '';
+  const r = await api(`/api/admin/bookings/${payBooking.code}/extra`, { method: 'POST', body: JSON.stringify({ amount, title: $('#payTitle').value, provider }) });
   btn.disabled = false; btn.classList.remove('loading');
   if (!r.ok) return toast(r.data.error || 'Fehler', true);
-  $('#payAmount').value = ''; $('#payTitle').value = '';
+  $('#payAmount').value = ''; $('#payTitle').value = ''; payProvPick = null; renderPayProv();
   try { await navigator.clipboard.writeText(r.data.url); toast(`Link über ${fmtEur(r.data.amount)} erstellt und kopiert ✓ (${r.data.provider})`); } catch { toast(`Link erstellt ✓ (${r.data.provider})`); }
   loadPayList(); load();
 }
