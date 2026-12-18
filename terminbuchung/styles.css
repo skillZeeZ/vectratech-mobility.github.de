@@ -580,3 +580,10 @@ html.warping .card { animation: warpShake .9s ease-in-out; }
 /* Treffpunkt-Link (Vor Ort): gut lesbar auf dunklem Kasten */
 #siteInfo a { color: var(--accent-2); font-weight: 600; text-underline-offset: 3px; }
 #siteInfo a:hover { color: var(--accent); }
+
+/* Gutscheincode */
+.coupon-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: start; }
+.coupon-row .ghost { min-height: 52px; margin-bottom: 16px; padding: 0 18px; border-radius: 12px; }
+.coupon-msg { margin: -8px 0 12px; font-size: 13px; color: var(--ok); }
+.coupon-msg:empty { display: none; }
+.coupon-msg.bad { color: var(--bad); }

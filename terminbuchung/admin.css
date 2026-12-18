@@ -313,3 +313,17 @@ button.pay-tag.vin-link { background: none; font: inherit; font-size: 12px; }
 .inv-row { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--card-border); border-radius: 10px; font-size: 14px; cursor: pointer; }
 .inv-row input { width: auto; margin: 0; }
 .who a.map-link { display: block; text-decoration: underline dotted; text-underline-offset: 3px; }
+
+/* Gutscheine */
+.cp-list { display: grid; gap: 8px; margin: 12px 0 18px; max-height: 45vh; overflow: auto; }
+.cp-row { padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); }
+.cp-row.off { opacity: .7; }
+.cp-row p { margin: 4px 0 8px; }
+.cp-main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cp-code { font-family: ui-monospace, Consolas, monospace; letter-spacing: .03em; }
+.cp-state { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.08); color: var(--muted); }
+.cp-state.cp-aktiv { background: rgba(52,211,153,.16); color: var(--ok, #34d399); }
+.cp-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.cp-actions .ghost.small { width: auto; }
+.cp-svcs { border: 0; padding: 0; margin: 0 0 14px; }
+.cp-svcs legend { font-size: 13px; color: var(--muted); margin-bottom: 6px; }

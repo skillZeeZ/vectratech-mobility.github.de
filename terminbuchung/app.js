@@ -81,6 +81,7 @@ function applyLang(next, { persist = true } = {}) {
   renderRvMini();
   $('#footPrivacy').href = lang === 'de' ? '../datenschutz.html' : '../privacy.html';
   $('#footWithdrawal').href = lang === 'de' ? '../widerrufsbelehrung.html' : '../widerrufsbelehrung.html#en';
+  $('#footTerms').href = lang === 'de' ? '../agb.html' : '../agb.html#en';
   document.querySelectorAll('.binding-link').forEach((l) => { l.href = $('#footWithdrawal').href; });
   if (persist) {
     try { const u = new URL(location.href); if (lang !== 'de') u.searchParams.set('lang', lang); else u.searchParams.delete('lang'); history.replaceState(null, '', u); } catch { /* egal */ }
@@ -104,7 +105,11 @@ const state = {
   selectedSlot: null,
   move: null,
   pending: null, // Buchung, die noch auf die Zahlung wartet
+  coupon: null, // eingelöster Gutschein { code, amount, services }
 };
+// Preis der gewählten Leistung abzüglich Gutschein (nur wenn er für diese Leistung gilt; der Server rechnet genauso)
+const couponFor = (svc) => (svc && state.coupon?.services.includes(svc.id) ? Math.min(state.coupon.amount, svc.price) : 0);
+const svcPrice = (svc) => (svc ? svc.price - couponFor(svc) : 0);
 
 // ───────── API ─────────
 async function api(path, opts = {}) {
@@ -448,14 +453,34 @@ function updateFormState() {
   $('#payMethods').hidden = loc !== 'vorort' || !state.config.payEnabled;
   $('#requirements').hidden = loc !== 'remote';
   $('#siteInfo').hidden = loc !== 'vorort';
-  $('#bindingPrice').textContent = svc ? ` · ${svc.price} €` : '';
+  const price = svcPrice(svc);
+  $('#bindingPrice').textContent = svc ? ` · ${price} €${couponFor(svc) ? ' ' + t('priceWas', { old: svc.price }) : ''}` : '';
+  couponMessage();
   const prepay = prepayChosen() || (!loc && state.config.payEnabled);
   const dep = depositChosen();
-  const depVars = { dep: depositEur(svc?.price || 99), rest: Math.max(0, (svc?.price || 0) - depositEur(svc?.price || 99)) };
+  const depVars = { dep: depositEur(svc ? price : 99), rest: Math.max(0, price - depositEur(svc ? price : 99)) };
   $('#bindingText').textContent = t(dep ? 'bindingDeposit' : prepay ? 'bindingPrepay' : 'bindingOnSite',
     { min: state.config.paymentHoldMinutes || 30, h: state.config.rescheduleCutoffHours, ...depVars });
   $('#submitLabel').textContent = t(dep ? 'submitDeposit' : prepay ? 'submitPay' : 'submitSite', depVars);
-  setBrand($('#submitBrand'), prepay && loc ? payProviderFor($('#country').value, dep ? depVars.dep : svc?.price || 0) : '');
+  setBrand($('#submitBrand'), prepay && loc ? payProviderFor($('#country').value, dep ? depVars.dep : price) : '');
+}
+function couponMessage() {
+  const msg = $('#couponMsg'), svc = svcById(checked('service')), c = state.coupon;
+  if (!c) return;
+  const applies = !svc || c.services.includes(svc.id);
+  msg.textContent = t(applies ? 'couponOk' : 'couponNotForSvc', { code: c.code, amount: c.amount });
+  msg.classList.toggle('bad', !applies);
+}
+async function applyCoupon() {
+  const inp = $('#coupon'), msg = $('#couponMsg'), code = inp.value.trim().toUpperCase().replace(/\s/g, '');
+  inp.value = code; inp.removeAttribute('aria-invalid'); msg.classList.remove('bad'); msg.textContent = '';
+  state.coupon = null;
+  if (code) {
+    const { ok, data } = await api(`/api/coupon?code=${encodeURIComponent(code)}&lang=${lang}`);
+    if (ok && data.code) state.coupon = data;
+    else { inp.setAttribute('aria-invalid', 'true'); msg.classList.add('bad'); msg.textContent = data.error && data.error !== t('errServer') ? t('couponInvalid') : data.error || t('couponInvalid'); }
+  }
+  updateFormState();
 }
 
 function shake(el) { el.classList.remove('invalid'); void el.offsetWidth; el.classList.add('invalid'); }
@@ -501,6 +526,7 @@ function validate() {
   if (bad.length) { bad.forEach(([id]) => $('#' + id).parentElement.classList.add('invalid')); return err('errAddress', null, bad.map(([id]) => $('#' + id))); }
   if (!$('#consent').checked) return err('errConsent', null, [$('#consent')]);
   if (!$('#earlyStart').checked) return err('errEarlyStart', null, [$('#earlyStart')]);
+  if (!$('#terms').checked) return err('errTerms', null, [$('#terms')]);
   return true;
 }
 
@@ -533,6 +559,8 @@ async function submit(e) {
     tz: USER_TZ,
     note: $('#note').value,
     consent: $('#consent').checked,
+    coupon: state.coupon?.code || $('#coupon').value.trim(),
+    terms: $('#terms').checked,
     lang,
   };
   const { ok, status, data } = await api('/api/bookings', { method: 'POST', body: JSON.stringify(payload) });
@@ -544,7 +572,7 @@ async function submit(e) {
     return;
   }
   btn.disabled = false; btn.classList.remove('loading');
-  if (ok) { $('#form').reset(); $('#country').value = t('countryDefault'); phoneCcTouched = false; renderPhoneCc(); updateStateField(); updateFormState(); return success(data); }
+  if (ok) { state.coupon = null; $('#couponMsg').textContent = ''; $('#form').reset(); $('#country').value = t('countryDefault'); phoneCcTouched = false; renderPhoneCc(); updateStateField(); updateFormState(); return success(data); }
   if (status === 409) { toast(t('errTaken'), true); goBack(); return; }
   $('#formError').textContent = data.error || t('errBooking');
 }
@@ -582,7 +610,7 @@ function showPending(b) {
   state.pending = b;
   const svc = svcById(b.service);
   const until = b.holdUntil ? new Date(b.holdUntil).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) : '–';
-  $('#payPendingText').textContent = t('payPendingText', { date: fmtLong(fromYMD(b.date)), time: `${pad(b.hour)}:00`, price: `${svc?.price ?? b.price} €`, until });
+  $('#payPendingText').textContent = t('payPendingText', { date: fmtLong(fromYMD(b.date)), time: `${pad(b.hour)}:00`, price: `${b.price ?? svc?.price} €`, until });
   $('#payPendingLink').href = b.payUrl || '#';
   $('#payPendingLink').hidden = !b.payUrl;
   setBrand($('#payPendingBrand'), b.payUrl ? b.payProvider : '');
@@ -763,6 +791,9 @@ async function init() {
   $('#form').addEventListener('change', updateFormState);
   $('#country').addEventListener('change', () => { updateStateField(); followCountryCc(); updateFormState(); });
   $('#phoneCc').addEventListener('change', () => { phoneCcTouched = true; });
+  $('#couponBtn').addEventListener('click', applyCoupon);
+  $('#coupon').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyCoupon(); } });
+  $('#coupon').addEventListener('input', () => { if (state.coupon) { state.coupon = null; $('#couponMsg').textContent = ''; updateFormState(); } });
   $('#vin').addEventListener('input', () => { $('#vin').value = $('#vin').value.toUpperCase(); });
   $('#backBtn').addEventListener('click', goBack);
   $('#againBtn').addEventListener('click', restart);

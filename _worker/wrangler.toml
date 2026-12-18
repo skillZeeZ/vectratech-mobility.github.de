@@ -33,6 +33,11 @@ REPLY_DOMAIN = "antwort.vectratech.de"  # Kundenantworten -> Resend-Empfang -> M
 #                                                  aktiviert im Admin den Knopf „Rest kassieren“ → SumUp-App / Tap to Pay)
 # Fehlt SMTP_PASS, werden keine Mails verschickt; fehlt SumUp, wird kein Zahlungslink angezeigt.
 
+# Workers AI: Übersetzung von Bewertungen (/api/reviews/:id/translate, Ergebnis in review_translations gecacht)
+[ai]
+binding = "AI"
+remote = true
+
 [[d1_databases]]
 binding = "DB"
 database_name = "vectratech-termine"

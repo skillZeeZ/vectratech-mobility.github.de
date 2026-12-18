@@ -1301,6 +1301,64 @@ $('#leadHours').addEventListener('input', () => {
   $('#leadChips').querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.min) === m));
 });
 $('#invSend').addEventListener('click', sendInvites);
+// ───────── Gutscheine ─────────
+const cpEuro = (n) => `${String(n).replace('.', ',')} €`;
+const cpDate = (ymd) => { const [y, m, d] = ymd.split('-'); return `${d}.${m}.${y}`; };
+async function loadCoupons() {
+  const { ok, data } = await api('/api/admin/coupons');
+  if (!ok) { $('#cpList').replaceChildren(el('p', { className: 'muted', textContent: data.error || 'Fehler' })); return; }
+  const svcName = Object.fromEntries(data.services.map((s) => [s.id, s.label]));
+  if (!$('#cpSvcs').childElementCount) {
+    $('#cpSvcs').replaceChildren(...data.services.map((s) => el('label', { className: 'consent' },
+      Object.assign(el('input', { type: 'checkbox', value: s.id }), { checked: s.id === 'fullscreen_only' }),
+      el('span', { className: 'box', ariaHidden: 'true' }), el('span', { textContent: `${s.label} (${s.price} €)` }))));
+  }
+  if (!data.coupons.length) { $('#cpList').replaceChildren(el('p', { className: 'muted', textContent: 'Noch keine Gutscheine.' })); return; }
+  $('#cpList').replaceChildren(...data.coupons.map((c) => {
+    const expired = c.validUntil && c.validUntil < data.today, full = c.maxUses != null && c.uses >= c.maxUses;
+    const state = !c.active ? 'pausiert' : expired ? 'abgelaufen' : full ? 'aufgebraucht' : 'aktiv';
+    const toggle = el('button', { type: 'button', className: 'ghost small', textContent: c.active ? 'Pausieren' : 'Aktivieren' });
+    toggle.addEventListener('click', async () => {
+      toggle.disabled = true;
+      const r = await api(`/api/admin/coupons/${encodeURIComponent(c.code)}`, { method: 'PATCH', body: JSON.stringify({ active: !c.active }) });
+      if (!r.ok) { toggle.disabled = false; return toast(r.data.error || 'Fehler', true); }
+      toast(c.active ? `${c.code} pausiert` : `✓ ${c.code} aktiv`); loadCoupons();
+    });
+    const del = el('button', { type: 'button', className: 'ghost small', textContent: 'Löschen' });
+    del.addEventListener('click', async () => {
+      if (!confirm(`Gutschein ${c.code} löschen? Bestehende Buchungen behalten ihren Rabatt.`)) return;
+      const r = await api(`/api/admin/coupons/${encodeURIComponent(c.code)}`, { method: 'DELETE' });
+      if (!r.ok) return toast(r.data.error || 'Fehler', true);
+      toast(`${c.code} gelöscht`); loadCoupons();
+    });
+    const meta = [`−${cpEuro(c.amount)}`, c.services.map((s) => svcName[s] || s).join(', '),
+      `${c.uses}× eingelöst${c.maxUses != null ? ` von ${c.maxUses}` : ''}`, ...(c.validUntil ? [`bis ${cpDate(c.validUntil)}`] : []), ...(c.note ? [c.note] : [])];
+    return el('div', { className: 'cp-row' + (state === 'aktiv' ? '' : ' off') },
+      el('div', { className: 'cp-main' }, el('strong', { className: 'cp-code', textContent: c.code }), el('span', { className: 'cp-state cp-' + state, textContent: state })),
+      el('p', { className: 'muted small-text', textContent: meta.join(' · ') }),
+      el('div', { className: 'cp-actions' }, toggle, del));
+  }));
+}
+async function openCoupons() {
+  $('#cpList').replaceChildren(el('p', { className: 'muted', textContent: 'Lädt …' }));
+  $('#cpDlg').showModal();
+  loadCoupons();
+}
+async function saveCoupon() {
+  const body = { code: $('#cpCode').value.trim().toUpperCase().replace(/\s/g, ''), amount: Number(String($('#cpAmount').value).replace(',', '.')),
+    maxUses: $('#cpMax').value ? Number($('#cpMax').value) : null, validUntil: $('#cpUntil').value || null, note: $('#cpNote').value.trim(),
+    services: [...$('#cpSvcs').querySelectorAll('input:checked')].map((i) => i.value) };
+  const btn = $('#cpSave'); btn.disabled = true; btn.classList.add('loading');
+  const r = await api('/api/admin/coupons', { method: 'POST', body: JSON.stringify(body) });
+  btn.disabled = false; btn.classList.remove('loading');
+  if (!r.ok) return toast(r.data.error || 'Fehler', true);
+  toast(`✓ Gutschein ${r.data.code} angelegt`);
+  ['#cpCode', '#cpAmount', '#cpMax', '#cpUntil', '#cpNote'].forEach((s) => { $(s).value = ''; });
+  loadCoupons();
+}
+$('#cpBtn').addEventListener('click', openCoupons);
+$('#cpSave').addEventListener('click', saveCoupon);
+$('#cpCode').addEventListener('input', () => { const i = $('#cpCode'); const v = i.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''); if (v !== i.value) i.value = v; });
 function openVin(b) {
   const vin = vinClean(b.vin);
   $('#vinInfo').textContent = `${vin} · ${b.name || ''} · ${b.code}`;
