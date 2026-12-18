@@ -298,6 +298,15 @@ html.stack .plan h3,html.stack .plan .plan-price{transform:translateZ(26px)}
 .unsure{margin-top:28px;display:flex;align-items:center;justify-content:space-between;gap:20px 32px;flex-wrap:wrap}
 .unsure p{font-size:18px;max-width:36em}
 
+/* safe */
+.safe-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;list-style:none;padding:0;margin:0}
+.safe-grid li{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:24px 22px}
+.safe-grid svg{width:34px;height:34px;display:block;margin-bottom:16px}
+.safe-grid h3{font-size:21px;color:#fff;margin:0 0 8px}
+.safe-grid p{color:var(--on-dark-muted);font-size:16px;margin:0}
+.safe .sec-head p{color:var(--on-dark-muted)}
+@media (max-width:960px){.safe-grid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:560px){.safe-grid{grid-template-columns:1fr}}
 /* faq */
 .faq-layout{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.4fr);gap:56px;align-items:start}
 .faq-side{position:sticky;top:110px}
@@ -429,7 +438,7 @@ html.stack .plan h3,html.stack .plan .plan-price{transform:translateZ(26px)}
 /* ── Apps-Tab: nachgestellter iDrive-Bildschirm (ID7/ID8), Daten aus assets/apps/apps.json ── */
 .ax .sec-head p{color:var(--on-dark-muted)}
 .ax .sec-head h2{color:#fff}
-html.stack main > .sec.ax{background:var(--ink)}
+html.stack main > .sec.ax,html.stack main > .sec.safe{background:var(--ink)}
 .ax{overflow:hidden}
 .ax-bar{display:flex;align-items:center;justify-content:space-between;gap:14px 24px;flex-wrap:wrap;margin:-12px 0 26px}
 .ax-toggle{display:inline-flex;padding:4px;border-radius:12px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
@@ -895,6 +904,22 @@ html.anim .ax-dash:not(.on) .ax-bezel{opacity:0;transform:rotateX(24deg) transla
   </div>
 </section>
 
+<section class="sec dark safe" id="sicher">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="eyebrow" data-i18n="safe_eyebrow">Sicher für dein Auto</p>
+      <h2 data-i18n="safe_h2">Dein BMW bleibt, wie er ist.</h2>
+      <p data-i18n="safe_intro">Wir installieren nur Apps auf dem Infotainment. Alles, was dein Auto zum Fahren braucht, fassen wir nicht an.</p>
+    </div>
+    <ul class="safe-grid">
+      <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg><h3 data-i18n="safe1">Kein Umbau</h3><p data-i18n="safe1d">Keine Teile, keine neuen Kabel im Auto. Es ist reine Software.</p></li>
+      <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg><h3 data-i18n="safe2">Nur das Infotainment</h3><p data-i18n="safe2d">Motor, Bremsen, Airbags und Fahrassistenten bleiben unberührt. Wir arbeiten nur an der Head Unit, die den Bildschirm steuert.</p></li>
+      <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg><h3 data-i18n="safe3">Jederzeit rückgängig</h3><p data-i18n="safe3d">Der MGU-Store und jede App lassen sich wieder entfernen. BMWs Originaldateien bleiben gesichert.</p></li>
+      <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg><h3 data-i18n="safe4">Du schaust zu</h3><p data-i18n="safe4d">Du siehst jeden Schritt live auf deinem Laptop. Passt dein BMW nicht, sagen wir es vorher, und du zahlst nichts.</p></li>
+    </ul>
+  </div>
+</section>
+
 <section class="sec" id="faq">
   <div class="wrap faq-layout">
     <div class="faq-side">
@@ -908,7 +933,7 @@ html.anim .ax-dash:not(.on) .ax-bezel{opacity:0;transform:rotateX(24deg) transla
       </div>
     </div>
     <div class="faq">
-      <details><summary><span class="faq-q" data-i18n="q1">Wird am Auto etwas umgebaut?</span><span class="faq-plus" aria-hidden="true"></span></summary><div class="faq-a"><p data-i18n="a1">Nein. Es ist reine Software, am Auto wird nichts umgebaut.</p></div></details>
+      <details><summary><span class="faq-q" data-i18n="q1">Kann an meinem Auto etwas kaputtgehen?</span><span class="faq-plus" aria-hidden="true"></span></summary><div class="faq-a"><p data-i18n="a1">Nein, keine Sorge. Wir bauen nichts um und verlegen keine Kabel. Wir installieren nur Software auf der Head Unit, also dem Steuergerät für Bildschirm und Infotainment. Motor, Bremsen, Airbags, Fahrassistenten und alle anderen Steuergeräte fassen wir nicht an. Der MGU-Store und die Apps kommen zusätzlich dazu, BMWs Originaldateien bleiben gesichert, und alles lässt sich wieder entfernen. Nach einem BMW-Software-Update kann es sein, dass Apps neu eingerichtet werden müssen. Bei der ganzen Installation schaust du zu.</p></div></details>
       <details><summary><span class="faq-q" data-i18n="q2">Was ist, wenn mein BMW nicht passt?</span><span class="faq-plus" aria-hidden="true"></span></summary><div class="faq-a"><p data-i18n="a2">Dann sagen wir dir das vorher, und du zahlst nichts.</p></div></details>
       <details><summary><span class="faq-q" data-i18n="q3">Laufen alle Apps bei jedem BMW?</span><span class="faq-plus" aria-hidden="true"></span></summary><div class="faq-a"><p data-i18n="a3">Nicht immer. Das hängt von deinem Auto und seiner Software ab. Wir sagen dir vorher, was bei dir geht.</p></div></details>
       <details><summary><span class="faq-q" data-i18n="q4">Brauche ich technisches Wissen?</span><span class="faq-plus" aria-hidden="true"></span></summary><div class="faq-a"><p data-i18n="a4">Nein. Du steckst das Kabel ein und startest ein Fernwartungsprogramm. Den Rest machen wir, und du kannst die ganze Zeit zuschauen.</p></div></details>
@@ -1005,14 +1030,14 @@ html.anim .ax-dash:not(.on) .ax-bezel{opacity:0;transform:rotateX(24deg) transla
 </div>
 
 <script src="assets/apps/screen.js" defer></script>
-<script src="lang/pl.js"></script>
-<script src="lang/ru.js"></script>
-<script src="lang/hr.js"></script>
-<script src="lang/sq.js"></script>
-<script src="lang/it.js"></script>
-<script src="lang/es.js"></script>
+<script src="lang/pl.js?v=20261218"></script>
+<script src="lang/ru.js?v=20261218"></script>
+<script src="lang/hr.js?v=20261218"></script>
+<script src="lang/sq.js?v=20261218"></script>
+<script src="lang/it.js?v=20261218"></script>
+<script src="lang/es.js?v=20261218"></script>
 <script src="terminbuchung/config.js"></script>
-<script src="assets/home.js?v=20261217"></script>
+<script src="assets/home.js?v=20261218"></script>
 <script src="assets/reviews.js?v=20261216" defer></script>
 </body>
 </html>
