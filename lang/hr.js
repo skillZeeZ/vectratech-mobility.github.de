@@ -144,7 +144,7 @@ window.LANDING_I18N.hr = {
     "a1": "Ne, bez brige. Ništa ne preinačujemo i ne provlačimo kabele. Instaliramo samo softver na glavnu jedinicu (head unit), upravljačku jedinicu za ekran i infotainment. Motor, kočnice, zračne jastuke, sustave pomoći i ostale upravljačke jedinice ne diramo. MGU Store i aplikacije dodaju se uz postojeće, originalne BMW datoteke ostaju sačuvane i sve se može ukloniti. Nakon BMW ažuriranja softvera aplikacije će možda trebati ponovno postaviti. Cijelu instalaciju gledaš uživo.",
     "safe_eyebrow": "Sigurno za tvoj auto",
     "safe_h2": "Tvoj BMW ostaje kakav jest.",
-    "safe_intro": "Instaliramo samo aplikacije na infotainment sustav. Ništa što autu treba za vožnju ne diramo.",
+    "safe_intro": "Instaliramo samo aplikacije na infotainment sustav.",
     "safe1": "Bez preinaka",
     "safe1d": "Bez dijelova i bez novih kabela u autu. Samo softver.",
     "safe2": "Samo infotainment",

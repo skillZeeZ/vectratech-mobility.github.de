@@ -144,7 +144,7 @@ window.LANDING_I18N.it = {
     "a1": "No, tranquillo. Non modifichiamo nulla e non posiamo cavi. Installiamo solo software sulla head unit, la centralina dello schermo e dell'infotainment. Non tocchiamo motore, freni, airbag, sistemi di assistenza né altre centraline. L'MGU Store e le app si aggiungono, i file originali BMW restano salvati e tutto si può rimuovere. Dopo un aggiornamento software BMW può essere necessario configurare di nuovo le app. Segui tutta l'installazione in diretta.",
     "safe_eyebrow": "Sicuro per la tua auto",
     "safe_h2": "La tua BMW resta com'è.",
-    "safe_intro": "Installiamo solo app sul sistema di infotainment. Non tocchiamo nulla di ciò che serve alla tua auto per viaggiare.",
+    "safe_intro": "Installiamo solo app sul sistema di infotainment.",
     "safe1": "Nessuna modifica",
     "safe1d": "Nessun pezzo, nessun cavo nuovo nell'auto. È solo software.",
     "safe2": "Solo l'infotainment",

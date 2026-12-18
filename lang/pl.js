@@ -144,7 +144,7 @@ window.LANDING_I18N.pl = {
     "a1": "Nie, bez obaw. Niczego nie przerabiamy i nie prowadzimy kabli. Instalujemy tylko oprogramowanie na jednostce głównej (head unit), czyli sterowniku ekranu i multimediów. Nie ruszamy silnika, hamulców, poduszek powietrznych, systemów wspomagania ani innych sterowników. MGU Store i aplikacje dochodzą dodatkowo, oryginalne pliki BMW pozostają zachowane i wszystko można usunąć. Po aktualizacji oprogramowania BMW może być konieczne ponowne skonfigurowanie aplikacji. Całą instalację oglądasz na żywo.",
     "safe_eyebrow": "Bezpieczne dla Twojego auta",
     "safe_h2": "Twoje BMW zostaje takie, jakie jest.",
-    "safe_intro": "Instalujemy tylko aplikacje w systemie multimedialnym. Nie ruszamy niczego, czego auto potrzebuje do jazdy.",
+    "safe_intro": "Instalujemy tylko aplikacje w systemie multimedialnym.",
     "safe1": "Bez przeróbek",
     "safe1d": "Żadnych części, żadnych nowych kabli w aucie. To wyłącznie oprogramowanie.",
     "safe2": "Tylko multimedia",
