@@ -86,6 +86,9 @@
     rv_h2: "What our customers say",
     rv_write: "Write a review",
     rv_more: "Show all reviews",
+    rv_translate: "Translate",
+    rv_original: "Machine-translated · Show original",
+    rv_tr_err: "Translation not available right now",
     rv_note: "We publish every review after a short check, no matter how many stars. “Verified booking” means the review came through the personal link in the completion email, or was confirmed through a link we sent to the email address used for the booking. In some cases we set the label ourselves when we can clearly match the order.",
     rv_verified: "Verified booking",
     rv_count: "{n} reviews",
@@ -125,7 +128,7 @@
     final_h2: "Check if it works on your BMW.",
     final_p: "A photo of your gauge cluster is all we need. The check is free and with no obligation.",
     cta_write: "Message us on WhatsApp",
-    imprint: "Legal notice (Impressum)", privacy: "Privacy policy", a11y: "Accessibility", withdrawal: "Right of withdrawal",
+    imprint: "Legal notice (Impressum)", privacy: "Privacy policy", a11y: "Accessibility", withdrawal: "Right of withdrawal", terms_link: "Terms",
     skip: "Skip to content",
     newtab: " (opens WhatsApp in a new tab)",
     disclaimer: "Independent service, not affiliated with BMW AG. BMW and iDrive are trademarks of BMW AG."

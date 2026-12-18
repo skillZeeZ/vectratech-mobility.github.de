@@ -4,6 +4,8 @@ window.I18N = {
   de: {
     rvMini: "{n} Kundenbewertungen ansehen", rvMini1: "1 Kundenbewertung ansehen",
     withdrawalShort: 'Widerrufsbelehrung',
+    coupon: 'Gutscheincode (optional)', couponApply: 'Einlösen', couponOk: 'Gutschein {code} eingelöst: {amount} € Rabatt.', couponNotForSvc: 'Gutschein {code} gilt nur für die Freischaltung der Fullscreen View ({amount} € Rabatt). Bei der gewählten Leistung wird er nicht angerechnet.', couponInvalid: 'Dieser Gutscheincode ist ungültig.', priceWas: '(statt {old} €)',
+    termsShort: 'AGB', terms: 'Ich bin mit den <a href="../agb.html" target="_blank" rel="noopener">AGB</a> einverstanden und vereinbare insbesondere: VectraTech arbeitet unabhängig von BMW und kann nicht zusagen, dass Hersteller-, Anschluss- oder Gebrauchtwagengarantien (z. B. BMW Premium Selection) nach der Installation unverändert gelten. Nach späteren BMW-Updates oder bei einzelnen Apps anderer Anbieter kann es sein, dass etwas nicht oder nur teilweise funktioniert. *', errTerms: 'Bitte akzeptiere die AGB und den Hinweis zur Garantie.',
     earlyStart: 'Ich verlange ausdrücklich, dass ihr mit der gebuchten Leistung schon vor Ablauf der 14-tägigen Widerrufsfrist beginnt, falls der Termin in diese Frist fällt. Mir ist bekannt, dass ich mein Widerrufsrecht verliere, sobald ihr die Leistung vollständig erbracht habt. *',
     errEarlyStart: 'Bitte bestätige den Hinweis zum Beginn vor Ablauf der Widerrufsfrist.',
     withdrawalLink: 'Widerrufsbelehrung und Muster-Widerrufsformular',
@@ -86,6 +88,8 @@ window.I18N = {
   en: {
     rvMini: "See {n} customer reviews", rvMini1: "See 1 customer review",
     withdrawalShort: 'Right of withdrawal',
+    coupon: 'Voucher code (optional)', couponApply: 'Apply', couponOk: 'Voucher {code} applied: {amount} € off.', couponNotForSvc: 'Voucher {code} only applies to the Fullscreen View unlock ({amount} € off). It is not applied to the selected service.', couponInvalid: 'This voucher code is not valid.', priceWas: '(instead of {old} €)',
+    termsShort: 'Terms', terms: 'I agree to the <a href="../agb.html#en" target="_blank" rel="noopener">terms and conditions</a> and in particular agree: VectraTech works independently of BMW and cannot promise that manufacturer, extended or used-car warranties (e.g. BMW Premium Selection) remain unchanged after the installation. After later BMW updates or with individual apps by other developers, something may not work or only partly. *', errTerms: 'Please accept the terms and the warranty notice.',
     earlyStart: 'I expressly request that you start the booked service before the 14-day withdrawal period ends if the appointment falls within it. I understand that I lose my right of withdrawal once you have fully performed the service. *',
     errEarlyStart: 'Please confirm the note about starting before the withdrawal period ends.',
     withdrawalLink: 'Right of withdrawal and model withdrawal form',

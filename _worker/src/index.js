@@ -20,6 +20,11 @@ const CONFIG = {
     fullscreen_only: { label: 'Freischaltung CarPlay & Android Auto Fullscreen View (nur iDrive 7)', price: 45, needsVin: true,
       note: 'Voraussetzung: MGU-Store ist bereits installiert', noteEn: 'Requires MGU-Store to be installed already' },
   },
+  // Gutscheincodes (Groß-/Kleinschreibung egal): fester Rabatt in €, nur für die genannten Leistungen, nicht kombinierbar
+  coupons: {
+    VECTRABESTAND15: { amount: 15, services: ['fullscreen_only'] },
+    VECTRABESTAND20: { amount: 20, services: ['fullscreen_only'] },
+  },
   rescheduleCutoffHours: 24, // Kunden können bis so viele Stunden vor dem Termin selbst verschieben
   // Mit aktivierter Online-Zahlung wird ein Slot erst nach erfolgter Zahlung gebucht. Bis dahin ist er
   // so lange reserviert; danach wird die Reservierung verworfen (SumUp-Checkout läuft zur selben Zeit ab).
@@ -32,6 +37,11 @@ const SERVICE_EN = {
 };
 const serviceLabel = (id, lang) => (!CONFIG.services[id] ? '' : lang ? m(normLang(lang), `svc_${id}`) : CONFIG.services[id].label);
 const servicePrice = (id) => CONFIG.services[id]?.price || 0;
+// Gutschein: Rabatt nur, wenn der Code für die Leistung gilt (wechselt die Leistung, entfällt er automatisch)
+const couponOf = (code) => CONFIG.coupons[String(code || '').trim().toUpperCase()] || null;
+const couponDiscount = (code, service) => { const c = couponOf(code); return c && c.services.includes(service) ? Math.min(c.amount, servicePrice(service)) : 0; };
+// Preis dieser Buchung (Listenpreis abzüglich Gutschein) – Grundlage für Zahlung, Mails, Admin und Statistik
+const bookingPrice = (b) => Math.max(0, servicePrice(b.service) - couponDiscount(b.coupon, b.service));
 const euro = (n) => `${Number.isInteger(Number(n)) ? Number(n) : Number(n).toFixed(2).replace('.', ',')} €`;
 const SESSION_MS = 12 * 3_600_000;
 const STATUSES = ['reserviert', 'offen', 'erledigt', 'nicht_erschienen', 'blockiert'];
@@ -268,6 +278,9 @@ function localTimeText(b, L) {
 }
 const langParam = (b) => (b.lang && b.lang !== 'de' && LANGS.includes(b.lang) ? `&lang=${b.lang}` : '');
 const manageUrl = (env, b) => (env.PUBLIC_URL ? `${env.PUBLIC_URL}?code=${b.code}${langParam(b)}` : '');
+// Fassung der AGB (agb.html), wird pro Online-Buchung in bookings.terms_version gespeichert. Bei Änderung der AGB anpassen.
+const TERMS_VERSION = '2026-12-18';
+const termsUrl = (L) => 'https://vectratech.de/agb.html' + (L === 'de' ? '' : '#en');
 const bindingText = (lang) => m(lang, 'binding', { h: CONFIG.rescheduleCutoffHours });
 const requirementsText = (lang) => m(lang, 'requirements');
 
@@ -284,19 +297,20 @@ function customerDetails(env, b, origin, L = normLang(b.lang)) {
     `${m(L, 'lblLocation')}: ${locationText(b, L)}`,
     ...(b.location === 'vorort' ? meetingLines(L) : []),
     ...(b.vin ? [`${m(L, 'lblVin')}: ${b.vin}`] : []),
-    `${m(L, 'lblPrice')}: ${euro(servicePrice(b.service))}${paid ? m(L, 'paidSuffix') : b.payment_status === 'angezahlt' ? m(L, 'depositPaidSuffix', { paid: euro(amountDue(b)), rest: euro(restDue(b)) }) : isDeposit(b) ? m(L, 'depositDueSuffix', { paid: euro(amountDue(b)), rest: euro(restDue(b)) }) : b.pay_method === 'vorort' ? m(L, 'payOnSiteSuffix') : ''}`,
+    `${m(L, 'lblPrice')}: ${euro(bookingPrice(b))}${paid ? m(L, 'paidSuffix') : b.payment_status === 'angezahlt' ? m(L, 'depositPaidSuffix', { paid: euro(amountDue(b)), rest: euro(restDue(b)) }) : isDeposit(b) ? m(L, 'depositDueSuffix', { paid: euro(amountDue(b)), rest: euro(restDue(b)) }) : b.pay_method === 'vorort' ? m(L, 'payOnSiteSuffix') : ''}`,
+    ...(couponDiscount(b.coupon, b.service) ? [`${m(L, 'lblCoupon')}: ${b.coupon} (−${euro(couponDiscount(b.coupon, b.service))})`] : []),
     ...(isDeposit(b) ? [m(L, 'depositNote')] : []),
     `${m(L, 'lblCode')}: ${b.code}`,
     '',
   ];
   if (!isSettled(b) && payEnabled(env) && b.pay_method !== 'vorort') lines.push(`${m(L, 'lblPayOnline')}: ${origin}/api/bookings/${b.code}/pay`, '');
   if (manageUrl(env, b)) lines.push(`${m(L, 'lblReschedule')}: ${manageUrl(env, b)}`, '');
-  lines.push(`${m(L, 'lblCalendar')}: ${origin}/api/bookings/${b.code}.ics`, '', ...(b.location === 'vorort' ? [] : [requirementsText(L), '', `${m(L, 'lblAnyDesk')}: ${ANYDESK_URL}`, '']), bindingText(L));
+  lines.push(`${m(L, 'lblCalendar')}: ${origin}/api/bookings/${b.code}.ics`, '', ...(b.location === 'vorort' ? [] : [requirementsText(L), '', `${m(L, 'lblAnyDesk')}: ${ANYDESK_URL}`, '']), bindingText(L), '', `${m(L, 'lblTerms')}: ${termsUrl(L)}`);
   return lines.join('\n');
 }
 function ownerDetails(b) {
-  return [`Termin: ${whenText(b)}`, `Leistung: ${serviceLabel(b.service)} (${euro(servicePrice(b.service))})`,
-    `Ort: ${locationText(b)}`, `Bezahlt: ${b.payment_status === 'bezahlt' ? `ja (${providerName(b.checkout_id)})` : b.payment_status === 'angezahlt' ? `Anzahlung ${euro(amountDue(b))} (${providerName(b.checkout_id)}), Rest ${euro(restDue(b))} mit Karte vor Ort` : isDeposit(b) ? `nein – Anzahlung ${euro(amountDue(b))} offen` : b.pay_method === 'vorort' ? 'nein – zahlt vor Ort mit Karte' : 'nein'}`, ...(b.vin ? [`VIN: ${b.vin}`] : []), `Name: ${b.name}`,
+  return [`Termin: ${whenText(b)}`, `Leistung: ${serviceLabel(b.service)} (${euro(bookingPrice(b))})`,
+    `Ort: ${locationText(b)}`, `Bezahlt: ${b.payment_status === 'bezahlt' ? `ja (${providerName(b.checkout_id)})` : b.payment_status === 'angezahlt' ? `Anzahlung ${euro(amountDue(b))} (${providerName(b.checkout_id)}), Rest ${euro(restDue(b))} mit Karte vor Ort` : isDeposit(b) ? `nein – Anzahlung ${euro(amountDue(b))} offen` : b.pay_method === 'vorort' ? 'nein – zahlt vor Ort mit Karte' : 'nein'}`, ...(b.vin ? [`VIN: ${b.vin}`] : []), ...(b.coupon ? [`Gutschein: ${b.coupon} (−${euro(couponDiscount(b.coupon, b.service))})`] : []), `Name: ${b.name}`,
     `E-Mail: ${b.email}`, `Telefon: ${b.phone || '–'}`, `Adresse: ${addressText(b) || '–'}`, ...(localTimeText(b) ? [`Ortszeit Kunde: ${localTimeText(b)}`] : []), `Anmerkung: ${b.note || '–'}`, `Sprache: ${LANG_NAMES_DE[b.lang] || 'Deutsch'}`,
     `Code: ${b.code}`].join('\n');
 }
@@ -415,7 +429,7 @@ async function notifyCompleted(env, b) {
     `${m(L, 'lblService')}: ${serviceLabel(b.service, L)}`,
     `${m(L, 'lblLocation')}: ${locationText(b, L)}`,
     ...(b.vin ? [`${m(L, 'lblVin')}: ${b.vin}`] : []),
-    `${m(L, 'lblPrice')}: ${euro(servicePrice(b.service))}${paid ? m(L, 'paidSuffix') : ` – ${m(L, 'unpaidSuffix')}`}`,
+    `${m(L, 'lblPrice')}: ${euro(bookingPrice(b))}${paid ? m(L, 'paidSuffix') : ` – ${m(L, 'unpaidSuffix')}`}`,
     `${m(L, 'lblCode')}: ${b.code}`,
   ].join('\n');
   return sendOne(env, customerMail(env, b, bilingual(b, (L) => m(L, 'subjDone'),
@@ -623,8 +637,8 @@ async function runScheduled(env, ctx) {
 function notifyPaid(env, b) {
   // Push und Mail gemeinsam abwarten – sonst beendet Cloudflare den Worker, bevor die Push-Nachricht raus ist
   return Promise.all([
-    pushOwner(env, { title: '💶 Zahlung eingegangen: ' + b.name, body: euro(servicePrice(b.service)) + ' · ' + pushWhen(b), tag: 'p-' + b.code }).catch(() => {}),
-    sendMails(env, [{ to: ownerEmail(env), subject: `Zahlung eingegangen: ${b.name} (${euro(servicePrice(b.service))})`,
+    pushOwner(env, { title: '💶 Zahlung eingegangen: ' + b.name, body: euro(bookingPrice(b)) + ' · ' + pushWhen(b), tag: 'p-' + b.code }).catch(() => {}),
+    sendMails(env, [{ to: ownerEmail(env), subject: `Zahlung eingegangen: ${b.name} (${euro(bookingPrice(b))})`,
       text: `Online-Zahlung per ${providerName(b.checkout_id)} eingegangen.\n\n${ownerDetails(b)}` }]),
   ]);
 }
@@ -659,14 +673,14 @@ const STRIPE_MIN_EUR = 26;
 const DEPOSIT_EUR = 30;
 const isDeposit = (b) => b.pay_method === 'anzahlung';
 const depositWord = (lang) => m(normLang(lang), 'depositWord'); // eigener Name: in handle() ist `m` lokal das Regex-Ergebnis
-const amountDue = (b) => (isDeposit(b) ? Math.min(DEPOSIT_EUR, servicePrice(b.service)) : servicePrice(b.service));
-const restDue = (b) => Math.max(0, servicePrice(b.service) - amountDue(b));
+const amountDue = (b) => (isDeposit(b) ? Math.min(DEPOSIT_EUR, bookingPrice(b)) : bookingPrice(b));
+const restDue = (b) => Math.max(0, bookingPrice(b) - amountDue(b));
 // Was beim Termin noch zu kassieren ist (Admin: Knopf „Rest kassieren“ → SumUp-App / Tap to Pay)
-const openOnSite = (b) => (b.payment_status === 'bezahlt' ? 0 : b.payment_status === 'angezahlt' ? restDue(b) : servicePrice(b.service));
+const openOnSite = (b) => (b.payment_status === 'bezahlt' ? 0 : b.payment_status === 'angezahlt' ? restDue(b) : bookingPrice(b));
 // Online bezahlter Anteil (Stripe/SumUp-Checkout): Anzahlung bzw. voller Preis
-const onlinePaid = (b) => (b.checkout_id && isSettled(b) ? (isDeposit(b) ? amountDue(b) : servicePrice(b.service)) : 0);
+const onlinePaid = (b) => (b.checkout_id && isSettled(b) ? (isDeposit(b) ? amountDue(b) : bookingPrice(b)) : 0);
 // Tatsächlich eingegangen: voller Preis (bezahlt) bzw. Anzahlung (angezahlt)
-const paidTotal = (b) => (b.payment_status === 'bezahlt' ? servicePrice(b.service) : b.payment_status === 'angezahlt' ? amountDue(b) : 0);
+const paidTotal = (b) => (b.payment_status === 'bezahlt' ? bookingPrice(b) : b.payment_status === 'angezahlt' ? amountDue(b) : 0);
 const isSettled = (b) => b.payment_status === 'bezahlt' || b.payment_status === 'angezahlt';
 function payProvider(env, b, amount = amountDue(b)) {
   // b.country ist der deutsche Ländername (z. B. „Vereinigte Staaten“), ältere/Admin-Daten evtl. der Code
@@ -872,7 +886,7 @@ async function archiveBooking(env, b, reason) {
   if (!b || b.status === 'blockiert') return;
   try {
     await env.DB.prepare('INSERT INTO cancellations (code, date, hour, name, service, price, status_before, payment_status, pay_method, location, checkout_id, paid_amount, online_amount, reason, created_at, cancelled_at, snapshot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(b.code, b.date, b.hour, b.name || null, b.service || null, servicePrice(b.service), b.status || null, b.payment_status || null, b.pay_method || null,
+      .bind(b.code, b.date, b.hour, b.name || null, b.service || null, bookingPrice(b), b.status || null, b.payment_status || null, b.pay_method || null,
         b.location || null, b.checkout_id || null, paidTotal(b), onlinePaid(b), reason, b.created_at || null, new Date().toISOString(),
         reason === 'storniert' ? JSON.stringify(b) : null).run(); // Storno: kompletter Auftrag als Historie
   } catch (e) { console.error('Archiv fehlgeschlagen:', e?.message || e); }
@@ -923,7 +937,7 @@ function csvCell(v) {
 const canReschedule = (b) => berlinEpoch(b.date, b.hour) - Date.now() > CONFIG.rescheduleCutoffHours * 3_600_000;
 const publicBooking = (b, env, origin) => ({
   code: b.code, date: b.date, hour: b.hour, name: b.name, service: b.service, serviceLabel: serviceLabel(b.service, b.lang),
-  price: servicePrice(b.service), paid: b.payment_status === 'bezahlt', vin: b.vin || null,
+  price: bookingPrice(b), paid: b.payment_status === 'bezahlt', vin: b.vin || null,
   deposit: isDeposit(b) ? { amount: amountDue(b), rest: restDue(b), paid: isSettled(b) } : null,
   location: b.location || null, payMethod: b.pay_method || null,
   pending: b.status === 'reserviert', // wartet noch auf die Zahlung – Termin ist noch nicht bestätigt
@@ -934,10 +948,10 @@ const publicBooking = (b, env, origin) => ({
 });
 const byCode = (env, code) => env.DB.prepare('SELECT * FROM bookings WHERE code = ?').bind(code).first();
 const insertBooking = (env, b) => env.DB.prepare(
-  'INSERT INTO bookings (code, date, hour, name, email, phone, note, created_at, status, service, vin, lang, location, pay_method, street, zip, city, state, country, tz) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  'INSERT INTO bookings (code, date, hour, name, email, phone, note, created_at, status, service, vin, lang, location, pay_method, street, zip, city, state, country, tz, terms_version, coupon) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
 ).bind(b.code, b.date, b.hour, b.name, b.email, b.phone || null, b.note || null, b.created_at || new Date().toISOString(), b.status,
   b.service || null, b.vin || null, b.lang || null, b.location || null, b.pay_method || null,
-  b.street || null, b.zip || null, b.city || null, b.state || null, b.country || null, b.tz || null).run();
+  b.street || null, b.zip || null, b.city || null, b.state || null, b.country || null, b.tz || null, b.terms_version || null, b.coupon || null).run();
 // ───────────────────────── Statistik ─────────────────────────
 const ymdUTC = (s) => { const [y, mo, d] = s.split('-').map(Number); return new Date(Date.UTC(y, mo - 1, d)); };
 const fmtYMD = (d) => d.toISOString().slice(0, 10);
@@ -963,7 +977,7 @@ function buildStats(rows, cancels, from, to, group, today, extras = []) {
     const st = STATUSES.includes(b.status) ? b.status : 'offen';
     const s = series[bucketOf(b.date, group)];
     if (st === 'reserviert') { t.reserviert++; if (s) s.reserviert++; continue; } // unbezahlte Reservierung: noch kein Auftrag
-    const price = servicePrice(b.service), paid = paidTotal(b), online = Math.min(onlinePaid(b), paid);
+    const price = bookingPrice(b), paid = paidTotal(b), online = Math.min(onlinePaid(b), paid);
     const onsite = Math.min(Number(b.onsite_amount) || 0, paid - online);
     t[st]++; t.total++; t.revenue += paid;
     if (s) { s[st]++; s.revenue += paid; }
@@ -1059,6 +1073,14 @@ async function handle(req, env, ctx) {
   if (p === '/health') return new Response('ok');
 
   // ── öffentlich ──
+  if (p === '/api/coupon' && req.method === 'GET') {
+    const L = normLang(url.searchParams.get('lang'));
+    if (await limited(env, `coupon:${ip}`, 20, 600_000)) return json(429, TOO_MANY);
+    const code = str(url.searchParams.get('code'), 30).toUpperCase().replace(/\s/g, '');
+    const c = couponOf(code);
+    if (!c) return json(404, { error: tr(L, 'Dieser Gutscheincode ist ungültig.', 'This voucher code is not valid.') });
+    return json(200, { code, amount: c.amount, services: c.services });
+  }
   if (p === '/api/config' && req.method === 'GET') {
     return json(200, { businessName: CONFIG.businessName, openingHours: CONFIG.openingHours,
       bookingHorizonDays: CONFIG.bookingHorizonDays, today: todayYMD(),
@@ -1118,6 +1140,9 @@ async function handle(req, env, ctx) {
     // Remote immer online im Voraus; vor Ort wahlweise online oder beim Termin mit Karte
     const payMethod = location === 'vorort' && (body.payMethod === 'anzahlung' || body.payMethod === 'vorort') ? (payEnabled(env) ? 'anzahlung' : 'vorort') : 'online';
     if (!serviceLabel(service)) return json(400, { error: tr(L, 'Bitte wähle eine Leistung aus.', 'Please choose a service.') });
+    const couponCode = str(body.coupon, 30).toUpperCase().replace(/\s/g, '');
+    if (couponCode && !couponOf(couponCode)) return json(400, { error: tr(L, 'Dieser Gutscheincode ist ungültig.', 'This voucher code is not valid.'), field: 'coupon' });
+    if (couponCode && !couponDiscount(couponCode, service)) return json(400, { error: tr(L, 'Dieser Gutscheincode gilt nur für die Freischaltung der CarPlay & Android Auto Fullscreen View.', 'This voucher code is only valid for the CarPlay & Android Auto Fullscreen View unlock.'), field: 'coupon' });
     if (!location) return json(400, { error: tr(L, 'Bitte wähle, ob der Termin remote oder vor Ort stattfindet.', 'Please choose whether the appointment is remote or on site.') });
     if (CONFIG.services[service].needsVin && !VIN_RE.test(vin))
       return json(400, { error: tr(L, 'Für diese Leistung brauchen wir deine Fahrgestellnummer (VIN, 17 Zeichen).', 'For this service we need your vehicle identification number (VIN, 17 characters).') });
@@ -1137,6 +1162,7 @@ async function handle(req, env, ctx) {
     const country = countryName(countryCode);
     if (!EMAIL_RE.test(email)) return json(400, { error: tr(L, 'Bitte gib eine gültige E-Mail-Adresse an.', 'Please enter a valid email address.') });
     if (body.consent !== true) return json(400, { error: tr(L, 'Bitte bestätige die Datenschutzhinweise.', 'Please confirm the privacy notice.') });
+    if (body.terms !== true) return json(400, { error: tr(L, 'Bitte akzeptiere die AGB und den Hinweis zur Garantie.', 'Please accept the terms and the warranty notice.') });
     if (location === 'remote' && body.requirements !== true)
       return json(400, { error: tr(L, 'Bitte bestätige, dass ENET-Kabel, Windows-Laptop und Internet bereitstehen.', 'Please confirm that you have an ENET cable, a Windows laptop and internet ready.') });
     if (!Number.isInteger(hour)) return json(400, { error: tr(L, 'Ungültige Uhrzeit.', 'Invalid time.') });
@@ -1153,7 +1179,7 @@ async function handle(req, env, ctx) {
     const prepay = payEnabled(env) && (payMethod === 'online' || payMethod === 'anzahlung');
     const code = randomCode();
     const booking = { code, date, hour, name, email, phone, note, service, vin: CONFIG.services[service].needsVin ? vin : null,
-      lang: L, location, pay_method: payMethod, street, zip: zip.toUpperCase(), city, state: STATE_REQUIRED.includes(countryCode) ? state : null, country, tz: tz && validTz(tz) ? tz : null, status: prepay ? 'reserviert' : 'offen', created_at: new Date().toISOString() };
+      lang: L, location, pay_method: payMethod, street, zip: zip.toUpperCase(), city, state: STATE_REQUIRED.includes(countryCode) ? state : null, country, tz: tz && validTz(tz) ? tz : null, terms_version: TERMS_VERSION, coupon: couponCode || null, status: prepay ? 'reserviert' : 'offen', created_at: new Date().toISOString() };
     try {
       await insertBooking(env, booking);
     } catch (e) {
@@ -1341,6 +1367,29 @@ async function handle(req, env, ctx) {
       reviews: rows.map((r) => ({ id: r.id, name: displayName(r.name), rating: r.rating, text: r.text, date: r.created_at.slice(0, 10), lang: r.lang || null,
         verified: Boolean(r.verified), images: imgs[r.id] || [] })) });
   }
+  const rtr = p.match(/^\/api\/reviews\/(\d+)\/translate$/);
+  if (rtr && req.method === 'GET') {
+    const to = url.searchParams.get('to');
+    if (!LANGS.includes(to)) return json(400, { error: 'Unbekannte Sprache.' });
+    const r = await env.DB.prepare("SELECT id, text, lang FROM reviews WHERE id = ? AND status = 'freigegeben'").bind(Number(rtr[1])).first().catch(() => null);
+    if (!r) return json(404, { error: 'Nicht gefunden.' });
+    const from = LANGS.includes(r.lang) ? r.lang : 'de';
+    if (from === to || !r.text) return json(200, { text: r.text, from, to });
+    const hit = await env.DB.prepare('SELECT text FROM review_translations WHERE review_id = ? AND lang = ?').bind(r.id, to).first().catch(() => null);
+    if (hit) return json(200, { text: hit.text, from, to });
+    if (!env.AI) return json(503, { error: 'Übersetzung nicht verfügbar.' });
+    if (await limited(env, `tr:${ip}`, 30, 600_000)) return json(429, TOO_MANY);
+    try {
+      const out = await env.AI.run('@cf/meta/m2m100-1.2b', { text: r.text, source_lang: from, target_lang: to });
+      const text = String(out?.translated_text || '').trim();
+      if (!text) throw new Error('leer');
+      await env.DB.prepare('INSERT OR REPLACE INTO review_translations (review_id, lang, text, created_at) VALUES (?, ?, ?, ?)').bind(r.id, to, text, new Date().toISOString()).run().catch(() => {});
+      return json(200, { text, from, to });
+    } catch (e) {
+      console.error('Übersetzung fehlgeschlagen:', e?.message || e);
+      return json(502, { error: 'Übersetzung fehlgeschlagen.' });
+    }
+  }
   const rim = p.match(/^\/api\/reviews\/img\/(\d+)$/);
   if (rim && req.method === 'GET') {
     const row = await env.DB.prepare("SELECT i.mime, i.data FROM review_images i JOIN reviews r ON r.id = i.review_id WHERE i.id = ? AND r.status = 'freigegeben'").bind(Number(rim[1])).first().catch(() => null);
@@ -1521,7 +1570,7 @@ async function handle(req, env, ctx) {
         b.admin_note = await addAdminLog(env, b, mailed ? '✉ Bestätigung an Kunden gesendet' : '⚠ Bestätigungsmail FEHLGESCHLAGEN');
       }
       return json(201, { ok: true, past, mailed, warnings,
-        booking: { ...b, reschedules: 0, serviceLabel: serviceLabel(b.service), price: servicePrice(b.service), unread: 0, ...(await lcInfo(env, b)) } });
+        booking: { ...b, reschedules: 0, serviceLabel: serviceLabel(b.service), price: bookingPrice(b), unread: 0, ...(await lcInfo(env, b)) } });
     }
 
     if (p === '/api/admin/bookings' && req.method === 'GET') {
@@ -1540,7 +1589,7 @@ async function handle(req, env, ctx) {
         const xs = await env.DB.prepare("SELECT booking_code, status, SUM(amount) AS sum FROM extra_payments WHERE status IN ('bezahlt', 'offen') GROUP BY booking_code, status").all();
         for (const r of xs.results) (extra[r.booking_code] ||= { extraPaid: 0, extraOpen: 0 })[r.status === 'bezahlt' ? 'extraPaid' : 'extraOpen'] = Math.round(r.sum * 100) / 100;
       } catch { /* Tabelle noch nicht angelegt */ }
-      const rows = await Promise.all(results.map(async (b) => ({ ...b, ...(extra[b.code] || {}), serviceLabel: serviceLabel(b.service), price: servicePrice(b.service), openDue: b.status === 'blockiert' ? 0 : openOnSite(b), onlinePaid: onlinePaid(b), onlineProvider: b.checkout_id ? providerName(b.checkout_id) : null, unread: unread[b.code] || 0, ...(await lcInfo(env, b)) })));
+      const rows = await Promise.all(results.map(async (b) => ({ ...b, ...(extra[b.code] || {}), serviceLabel: serviceLabel(b.service), price: bookingPrice(b), openDue: b.status === 'blockiert' ? 0 : openOnSite(b), onlinePaid: onlinePaid(b), onlineProvider: b.checkout_id ? providerName(b.checkout_id) : null, unread: unread[b.code] || 0, ...(await lcInfo(env, b)) })));
       return json(200, { bookings: rows });
     }
 
@@ -1570,7 +1619,7 @@ async function handle(req, env, ctx) {
         return json(200, { ...nr, verified: Boolean(nr.verified), displayName: displayName(nr.name), images: (await reviewImagesOf(env, [r.id]))[r.id] || [] });
       }
       if (req.method === 'DELETE') {
-        await env.DB.batch([env.DB.prepare('DELETE FROM review_images WHERE review_id = ?').bind(r.id), env.DB.prepare('DELETE FROM reviews WHERE id = ?').bind(r.id)]);
+        await env.DB.batch([env.DB.prepare('DELETE FROM review_images WHERE review_id = ?').bind(r.id), env.DB.prepare('DELETE FROM review_translations WHERE review_id = ?').bind(r.id), env.DB.prepare('DELETE FROM reviews WHERE id = ?').bind(r.id)]);
         return json(200, { ok: true });
       }
     }
@@ -1619,7 +1668,7 @@ async function handle(req, env, ctx) {
       const { results } = await env.DB.prepare('SELECT * FROM bookings ORDER BY date, hour').all();
       const header = ['Code', 'Datum', 'Von', 'Bis', 'Status', 'Leistung', 'Preis', 'Bezahlt', 'Ort', 'Zahlweise', 'Online bezahlt (€)', 'Online-Anbieter', 'Online-Referenz', 'Vor Ort kassiert (€)', 'SumUp TX vor Ort', 'VIN', 'Sprache', 'Name', 'Straße', 'PLZ', 'Ort', 'Bundesstaat', 'Land', 'E-Mail', 'Telefon', 'Anmerkung', 'Interne Notiz', 'Gebucht am'];
       const rows = results.map((b) => [b.code, fmtDE(b.date), `${pad(b.hour)}:00`, `${pad(b.hour + 1)}:00`, b.status,
-        serviceLabel(b.service), servicePrice(b.service), b.payment_status === 'bezahlt' ? 'ja' : b.payment_status === 'angezahlt' ? `angezahlt (${amountDue(b)} €)` : 'nein', b.location === 'vorort' ? 'vor Ort' : b.location === 'remote' ? 'remote' : '', b.pay_method === 'vorort' ? 'bar/Karte vor Ort' : b.pay_method === 'anzahlung' ? `Anzahlung ${DEPOSIT_EUR} € + Rest vor Ort` : b.pay_method === 'online' ? 'online' : '',
+        serviceLabel(b.service), bookingPrice(b), b.payment_status === 'bezahlt' ? 'ja' : b.payment_status === 'angezahlt' ? `angezahlt (${amountDue(b)} €)` : 'nein', b.location === 'vorort' ? 'vor Ort' : b.location === 'remote' ? 'remote' : '', b.pay_method === 'vorort' ? 'bar/Karte vor Ort' : b.pay_method === 'anzahlung' ? `Anzahlung ${DEPOSIT_EUR} € + Rest vor Ort` : b.pay_method === 'online' ? 'online' : '',
         onlinePaid(b) || '', onlinePaid(b) ? providerName(b.checkout_id) : '', onlinePaid(b) ? b.checkout_id : '', b.onsite_amount ?? '', b.onsite_tx || '', b.vin, b.lang, b.name, b.street, b.zip, b.city, b.state, b.country, b.email, b.phone, b.note, b.admin_note, b.created_at]);
       const csv = '\uFEFF' + [header, ...rows].map((r) => r.map(csvCell).join(';')).join('\r\n');
       return file(csv, 'text/csv; charset=utf-8', `vectratech-buchungen-${todayYMD()}.csv`);
@@ -1731,7 +1780,7 @@ async function handle(req, env, ctx) {
       let lc = null;
       if (lcEligible(nb) && !nb.lc_approved_at) lc = await lcApprove(env, { ...nb, admin_note: note }, 'Zahlung vor Ort');
       const after = await byCode(env, b.code);
-      return json(200, { ok: true, checked, lc, booking: { ...after, serviceLabel: serviceLabel(after.service), price: servicePrice(after.service), openDue: 0, onlinePaid: onlinePaid(after), onlineProvider: after.checkout_id ? providerName(after.checkout_id) : null, ...(await lcInfo(env, after)) } });
+      return json(200, { ok: true, checked, lc, booking: { ...after, serviceLabel: serviceLabel(after.service), price: bookingPrice(after), openDue: 0, onlinePaid: onlinePaid(after), onlineProvider: after.checkout_id ? providerName(after.checkout_id) : null, ...(await lcInfo(env, after)) } });
     }
 
     // Termin durch den Admin verschieben (auch kurzfristig), optional mit Mail an den Kunden
@@ -1766,7 +1815,7 @@ async function handle(req, env, ctx) {
       let mailed = false;
       if (body.notify && b.email && mailEnabled(env)) mailed = (await notifyMovedByAdmin(env, b, nb, url.origin, String(body.reason || '').replace(/\r\n/g, '\n').trim().slice(0, 1000))).ok;
       const note = await addAdminLog(env, nb, `⇄ Verschoben von ${fmtDE(b.date)} ${pad(b.hour)}:00 auf ${fmtDE(date)} ${pad(hour)}:00` + (lifted ? ' (Sperre dort aufgehoben)' : '') + (mailed ? ', Kunde per Mail informiert' : body.notify ? ', Mail an Kunden FEHLGESCHLAGEN' : ''));
-      return json(200, { ok: true, mailed, booking: { ...nb, admin_note: note, serviceLabel: serviceLabel(nb.service), price: servicePrice(nb.service) } });
+      return json(200, { ok: true, mailed, booking: { ...nb, admin_note: note, serviceLabel: serviceLabel(nb.service), price: bookingPrice(nb) } });
     }
 
     // Web-Push: Gerät an-/abmelden, Testnachricht
@@ -2015,7 +2064,7 @@ async function handle(req, env, ctx) {
           const changed = Object.keys(next).filter((k) => (next[k] ?? '') !== (b[k] ?? ''));
           if (changed.length) {
             await env.DB.prepare(`UPDATE bookings SET ${changed.map((k) => `${k} = ?`).join(', ')} WHERE code = ?`).bind(...changed.map((k) => next[k]), b.code).run();
-            const svcNote = changed.includes('service') ? ` (${serviceLabel(b.service)} → ${serviceLabel(next.service)}, ${servicePrice(next.service)} €)` : '';
+            const svcNote = changed.includes('service') ? ` (${serviceLabel(b.service)} → ${serviceLabel(next.service)}, ${bookingPrice(next)} €)` : '';
             await addAdminLog(env, b, `✎ Daten geändert: ${changed.map((k) => LABELS[k]).join(', ')}${svcNote}`);
           }
         }

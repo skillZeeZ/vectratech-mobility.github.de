@@ -26,11 +26,33 @@
   var data = null, showAll = false;
   function card(r) {
     var text = el('p', { textContent: r.text.length > 420 ? r.text.slice(0, 400).trimEnd() + ' …' : r.text });
+    if (r.lang) text.setAttribute('lang', r.lang);
     var c = el('article', { className: 'rv-card' }, starsEl(r.rating), text);
+    var more = null;
     if (r.text.length > 420) {
-      var more = el('button', { type: 'button', className: 'rv-more-txt', textContent: S('rv_readmore') });
-      more.addEventListener('click', function () { text.textContent = r.text; more.remove(); relayout(); });
+      more = el('button', { type: 'button', className: 'rv-more-txt', textContent: S('rv_readmore') });
+      more.addEventListener('click', function () { text.textContent = r.text; more.remove(); more = null; relayout(); });
       c.append(more);
+    }
+    // Übersetzen: nur wenn die Bewertung in einer anderen Sprache geschrieben wurde (maschinell, serverseitig zwischengespeichert)
+    var to = lang();
+    if (r.text && (r.lang || 'de') !== to) {
+      var tb = el('button', { type: 'button', className: 'rv-more-txt rv-tr', textContent: S('rv_translate') });
+      var original = null, before = null;
+      tb.addEventListener('click', function () {
+        if (original !== null) { text.textContent = before; text.setAttribute('lang', r.lang || 'de'); original = null; tb.textContent = S('rv_translate'); relayout(); return; }
+        tb.disabled = true;
+        fetch(API + '/api/reviews/' + r.id + '/translate?to=' + encodeURIComponent(to))
+          .then(function (res) { return res.ok ? res.json() : Promise.reject(); })
+          .then(function (d) {
+            before = text.textContent; original = r.text;
+            if (more) { more.remove(); more = null; }
+            text.textContent = d.text; text.setAttribute('lang', to); tb.textContent = S('rv_original');
+          })
+          .catch(function () { tb.textContent = S('rv_tr_err'); })
+          .then(function () { tb.disabled = false; relayout(); });
+      });
+      c.append(tb);
     }
     if (r.images.length) {
       var pics = el('div', { className: 'rv-pics' });

@@ -29,6 +29,8 @@ CREATE TABLE IF NOT EXISTS bookings (
   onsite_amount REAL,
   onsite_tx TEXT,
   review_invited_at TEXT,
+  terms_version TEXT, -- akzeptierte AGB-Fassung (Online-Buchung)
+  coupon TEXT, -- eingelöster Gutscheincode (Rabatt siehe CONFIG.coupons)
   UNIQUE (date, hour)
 );
 
@@ -111,4 +113,13 @@ CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL,
   updated_at TEXT
+);
+
+-- Maschinelle Übersetzungen freigegebener Bewertungen (Workers AI), pro Bewertung und Sprache
+CREATE TABLE IF NOT EXISTS review_translations (
+  review_id INTEGER NOT NULL,
+  lang TEXT NOT NULL,
+  text TEXT NOT NULL,
+  created_at TEXT,
+  PRIMARY KEY (review_id, lang)
 );
