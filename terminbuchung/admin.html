@@ -16,7 +16,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self' https://vectratech-termine.vectratech.workers.dev http://localhost:8787; base-uri 'none'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
   <link rel="stylesheet" href="styles.css?v=20261218">
-  <link rel="stylesheet" href="admin.css?v=20261219lcv">
+  <link rel="stylesheet" href="admin.css?v=20261219tr">
 </head>
 <body>
   <div class="bg" aria-hidden="true">
@@ -283,6 +283,14 @@
     <button class="primary" type="button" id="leadSave"><span class="label">Speichern</span></button>
   </dialog>
 
+  <dialog id="trDlg">
+    <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
+    <h2>Übersetzungen</h2>
+    <p class="muted small-text" id="trInfo"></p>
+    <p class="muted small-text">Text ändern und „Speichern“. Feld leeren und speichern = wird beim nächsten Aufruf neu automatisch übersetzt.</p>
+    <div class="cp-list" id="trList"></div>
+  </dialog>
+
   <dialog id="lcvDlg">
     <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
     <h2>Freigeschaltete VINs</h2>
@@ -371,6 +379,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="config.js"></script>
-  <script src="admin.js?v=20261219lcv"></script>
+  <script src="admin.js?v=20261219tr"></script>
 </body>
 </html>

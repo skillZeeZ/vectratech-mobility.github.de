@@ -1200,12 +1200,36 @@ function revItem(r) {
   const acts = el('div', { className: 'rv-acts' },
     ...(r.status !== 'freigegeben' ? [act('✓ Freigeben', { status: 'freigegeben' }, 'primary small')] : []),
     ...(r.status !== 'ausgeblendet' ? [act('Ausblenden', { status: 'ausgeblendet' })] : []),
-    act(r.verified ? 'Verifiziert entfernen' : '✓ Als verifiziert markieren', { verified: !r.verified }), del);
+    act(r.verified ? 'Verifiziert entfernen' : '✓ Als verifiziert markieren', { verified: !r.verified }), trBtn(r), del);
   return el('article', { className: `rv-item ${r.status}` },
     el('div', { className: 'rv-head' }, starsEl(r.rating), el('strong', { textContent: r.name }), el('span', { className: 'rv-meta', textContent: `öffentlich: „${r.displayName}“` }), tags),
     el('div', { className: 'rv-meta', textContent: meta }),
     el('p', { className: 'rv-text', textContent: r.text }),
     ...(r.images.length ? [imgs] : []), acts);
+}
+const TR_NAMES = { de: 'Deutsch', en: 'Englisch', pl: 'Polnisch', ru: 'Russisch', hr: 'Kroatisch/BKS', sq: 'Albanisch', it: 'Italienisch', es: 'Spanisch', nl: 'Niederländisch', ar: 'Arabisch' };
+function trBtn(r) {
+  const b = el('button', { className: 'ghost small', type: 'button', textContent: '🌐 Übersetzungen' });
+  b.addEventListener('click', () => openTr(r));
+  return b;
+}
+async function openTr(r) {
+  $('#trInfo').textContent = `${r.name} · Original: ${r.text}`;
+  $('#trList').replaceChildren(el('p', { className: 'muted', textContent: 'Lädt …' }));
+  $('#trDlg').showModal();
+  const res = await api(`/api/admin/reviews/${r.id}/translations`);
+  if (!res.ok) return $('#trList').replaceChildren(el('p', { className: 'muted', textContent: res.data.error || 'Fehler' }));
+  const d = res.data;
+  $('#trList').replaceChildren(...d.langs.filter((l) => l !== d.from).map((l) => {
+    const ta = el('textarea', { rows: 3, value: d.translations[l] || '', placeholder: 'noch keine Übersetzung – wird beim ersten Aufruf automatisch erstellt', dir: l === 'ar' ? 'rtl' : 'auto' });
+    const save = el('button', { className: 'ghost small', type: 'button', textContent: 'Speichern' });
+    save.addEventListener('click', async () => {
+      const x = await api(`/api/admin/reviews/${r.id}/translations`, { method: 'PUT', body: JSON.stringify({ lang: l, text: ta.value }) });
+      if (!x.ok) return toast(x.data.error || 'Fehler', true);
+      toast(ta.value.trim() ? `${TR_NAMES[l]} gespeichert ✓` : `${TR_NAMES[l]} gelöscht – wird neu übersetzt`);
+    });
+    return el('div', { className: 'cp-row' }, el('div', { className: 'cp-main' }, el('strong', { textContent: TR_NAMES[l] }), save), ta);
+  }));
 }
 async function revPatch(id, patch) {
   const res = await api(`/api/admin/reviews/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
