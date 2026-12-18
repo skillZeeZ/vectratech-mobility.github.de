@@ -13,6 +13,7 @@ window.I18N.hr = {
   "termsShort": "Opći uvjeti",
   "terms": "Prihvaćam <a href=\"../agb.html#en\" target=\"_blank\" rel=\"noopener\">opće uvjete (AGB)</a> i izričito pristajem: VectraTech radi neovisno o BMW-u i ne jamči da će jamstvo proizvođača, produženo jamstvo ili jamstvo za rabljeno vozilo (npr. BMW Premium Selection) ostati nepromijenjeno nakon instalacije. Nakon BMW ažuriranja softvera ili kod pojedinih aplikacija trećih strana softver možda neće raditi ili će raditi samo djelomično. *",
   "errTerms": "Prihvati opće uvjete i napomenu o jamstvu.",
+  "vatNote": "Sve cijene su konačne. PDV se ne obračunava prema § 19 UStG (njemački režim za male poduzetnike).",
   "earlyStart": "Izričito tražim da s rezerviranom uslugom započnete prije isteka roka od 14 dana za odustanak, ako termin pada u taj rok. Poznato mi je da gubim pravo na odustanak čim usluga bude u potpunosti izvršena. *",
   "errEarlyStart": "Potvrdi napomenu o početku usluge prije isteka roka za odustanak.",
   "withdrawalLink": "Pouka o pravu na odustanak i obrazac za odustanak",

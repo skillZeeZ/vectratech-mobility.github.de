@@ -18,8 +18,8 @@
           lc: "iDrive 7 only: a large CarPlay/Android Auto map in your cluster, shaped around the dials, with digital speed. Set up and managed by us, included in the complete package.", lcTag: "in package", lcBy: "managed by VectraTech" },
     pl: { stand: "Stan {d} · {n} aplikacji", src: "Źródło", pkg: "Do pakietu", by: "od", page: "Strona {p} z {t}", prev: "Poprzednia strona", next: "Następna strona",
           lc: "Tylko iDrive 7: duża mapa CarPlay/Android Auto w zegarach, wokół wskaźników, z cyfrową prędkością. Instalujemy ją i nią zarządzamy, w pakiecie kompletnym.", lcTag: "w pakiecie", lcBy: "zarządzana przez VectraTech" },
-    ru: { stand: "Обновлено {d} · {n} приложений", src: "Источник", pkg: "К пакету", by: "от", page: "Страница {p} из {t}", prev: "Предыдущая страница", next: "Следующая страница",
-          lc: "Только iDrive 7: большая карта CarPlay/Android Auto в приборной панели вокруг циферблатов, с цифровой скоростью. Мы его устанавливаем и сопровождаем, входит в полный пакет.", lcTag: "в пакете", lcBy: "сопровождение VectraTech" },
+    ru: { stand: "Обновлено {d} · приложений: {n}", src: "Источник", pkg: "К пакету", by: "автор:", page: "Страница {p} из {t}", prev: "Предыдущая страница", next: "Следующая страница",
+          lc: "Только iDrive 7: большая карта CarPlay/Android Auto на приборной панели — с вырезами под круглые шкалы и цифровым спидометром. Мы её устанавливаем и обслуживаем; входит в полный пакет.", lcTag: "в пакете", lcBy: "обслуживает VectraTech" },
     hr: { stand: "Stanje {d} · {n} aplikacija", src: "Izvor", pkg: "Do paketa", by: "od", page: "Stranica {p} od {t}", prev: "Prethodna stranica", next: "Sljedeća stranica",
           lc: "Samo iDrive 7: velika CarPlay/Android Auto karta u instrument ploči, oko satova, s digitalnom brzinom. Mi je postavljamo i održavamo, u kompletnom paketu.", lcTag: "u paketu", lcBy: "održava VectraTech" },
     sq: { stand: "Gjendja {d} · {n} aplikacione", src: "Burimi", pkg: "Te paketa", by: "nga", page: "Faqja {p} nga {t}", prev: "Faqja e mëparshme", next: "Faqja tjetër",
@@ -27,7 +27,9 @@
     it: { stand: "Aggiornato al {d} · {n} app", src: "Fonte", pkg: "Al pacchetto", by: "di", page: "Pagina {p} di {t}", prev: "Pagina precedente", next: "Pagina successiva",
           lc: "Solo iDrive 7: una grande mappa CarPlay/Android Auto nel quadro strumenti, attorno agli indicatori, con velocità digitale. La installiamo e la gestiamo noi, inclusa nel pacchetto completo.", lcTag: "nel pacchetto", lcBy: "gestita da VectraTech" },
     es: { stand: "Actualizado el {d} · {n} apps", src: "Fuente", pkg: "Ver paquete", by: "de", page: "Página {p} de {t}", prev: "Página anterior", next: "Página siguiente",
-          lc: "Solo iDrive 7: un gran mapa de CarPlay/Android Auto en el cuadro de instrumentos, alrededor de los relojes, con velocidad digital. Lo instalamos y gestionamos nosotros, incluido en el paquete completo.", lcTag: "en el paquete", lcBy: "gestionado por VectraTech" }
+          lc: "Solo iDrive 7: un gran mapa de CarPlay/Android Auto en el cuadro de instrumentos, alrededor de los relojes, con velocidad digital. Lo instalamos y gestionamos nosotros, incluido en el paquete completo.", lcTag: "en el paquete", lcBy: "gestionado por VectraTech" },
+    nl: {"stand":"Bijgewerkt op {d} · {n} apps","src":"Bron","pkg":"Naar het pakket","by":"door","page":"Pagina {p} van {t}","prev":"Vorige pagina","next":"Volgende pagina","lc":"Alleen iDrive 7: een grote CarPlay/Android Auto-kaart in je instrumentenpaneel, rond de klokken heen, met digitale snelheid. Wij installeren en beheren hem, inbegrepen in het complete pakket.","lcTag":"in pakket","lcBy":"beheerd door VectraTech"},
+    ar: {"stand":"آخر تحديث {d} · {n} تطبيقاً","src":"المصدر","pkg":"إلى الباقة","by":"من","page":"الصفحة {p} من {t}","prev":"الصفحة السابقة","next":"الصفحة التالية","lc":"لنظام iDrive 7 فقط: خريطة CarPlay/Android Auto كبيرة في لوحة العدادات، مع فراغ حول العدادات الدائرية وعرض رقمي للسرعة. نتولّى إعدادها ومتابعتها، وهي ضمن الباقة الكاملة.","lcTag":"ضمن الباقة","lcBy":"بإشراف VectraTech"},
   };
   // Von uns eingerichtet und betreut (nicht von uns entwickelt): nur iDrive 7 (KOMBI4), führt zu den Paketen statt zu GitHub
   var FEATURED = { id: "livecockpit", title: "LiveCockpit", author: "VectraTech", hmi: ["ID7"], feat: true, url: "#preis" };
@@ -167,7 +169,7 @@
   function renderMeta() {
     if (!data) return;
     var d = data.updated;
-    try { d = new Intl.DateTimeFormat(document.documentElement.lang || "de", { day: "numeric", month: "long", year: "numeric" }).format(new Date(data.updated + "T12:00:00")); } catch (e) {}
+    try { d = new Intl.DateTimeFormat(document.documentElement.lang === "ar" ? "ar-u-nu-latn" : (document.documentElement.lang || "de"), { day: "numeric", month: "long", year: "numeric" }).format(new Date(data.updated + "T12:00:00")); } catch (e) {}
     stand.textContent = T("stand", { d: d, n: data.count });
     ["ID7", "ID8"].forEach(function (h) {
       var n = data.apps.filter(function (a) { return a.hmi.indexOf(h) !== -1; }).length + (FEATURED.hmi.indexOf(h) !== -1 ? 1 : 0);

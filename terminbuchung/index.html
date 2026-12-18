@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self' https://vectratech-termine.vectratech.workers.dev http://localhost:8787; base-uri 'none'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230E121A'/%3E%3Cpath d='M8 9h4l4 11 4-11h4l-6.2 15h-3.6z' fill='%23E9A15B'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=20261218">
+  <link rel="stylesheet" href="styles.css?v=20261219b">
 </head>
 <body>
   <div class="bg" aria-hidden="true">
@@ -31,6 +31,8 @@
           <option value="sq" lang="sq">SQ · Shqip</option>
           <option value="it" lang="it">IT · Italiano</option>
           <option value="es" lang="es">ES · Español</option>
+          <option value="nl" lang="nl">NL · Nederlands</option>
+          <option value="ar" lang="ar" dir="rtl">AR · العربية</option>
         </select>
       </label>
       <button class="ghost" id="manageBtn" type="button" data-t="manage">Buchung verwalten</button>
@@ -239,6 +241,7 @@
             <span class="label"><span id="submitLabel">Zahlungspflichtig buchen</span><span class="pay-brand" id="submitBrand" hidden></span></span>
             <span class="spinner" aria-hidden="true"></span>
           </button>
+          <p class="muted small-text vat-note" data-t="vatNote">Alle Preise sind Endpreise. Gemäß § 19 UStG wird keine Umsatzsteuer berechnet (Kleinunternehmerregelung).</p>
         </form>
       </div>
 
@@ -313,14 +316,16 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="config.js?v=20261214"></script>
-  <script src="i18n.js?v=20261218b"></script>
-  <script src="i18n/pl.js?v=20261218b"></script>
-  <script src="i18n/ru.js?v=20261218b"></script>
-  <script src="i18n/hr.js?v=20261218b"></script>
-  <script src="i18n/sq.js?v=20261218b"></script>
-  <script src="i18n/it.js?v=20261218b"></script>
-  <script src="i18n/es.js?v=20261218b"></script>
-  <script src="app.js?v=20261219v"></script>
+  <script src="i18n.js?v=20261219s"></script>
+  <script src="i18n/pl.js?v=20261219s"></script>
+  <script src="i18n/ru.js?v=20261219s"></script>
+  <script src="i18n/hr.js?v=20261219s"></script>
+  <script src="i18n/sq.js?v=20261219s"></script>
+  <script src="i18n/it.js?v=20261219s"></script>
+  <script src="i18n/es.js?v=20261219s"></script>
+  <script src="i18n/nl.js?v=20261219s"></script>
+  <script src="i18n/ar.js?v=20261219s"></script>
+  <script src="app.js?v=20261219s"></script>
   <script src="space.js?v=20261217"></script>
 </body>
 </html>

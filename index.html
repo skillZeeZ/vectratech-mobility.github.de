@@ -615,8 +615,21 @@ html.anim .ax-dash:not(.on) .ax-bezel{opacity:0;transform:rotateX(24deg) transla
 }
 @media (max-width:640px){.mbar{left:auto}}
 @media (prefers-reduced-motion:reduce){.ax *,.ax *::before{animation:none!important;transition:none!important}}
+/* Arabisch (dir=rtl): Seitenverhältnisse spiegeln; das iDrive-Display und Skalen bleiben wie im Auto links→rechts */
+[dir=rtl] .logo small{margin-left:0;margin-right:4px;padding-left:0;padding-right:12px;border-left:0;border-right:1px solid var(--on-dark-line)}
+[dir=rtl] .nav,[dir=rtl] .hdr-right{margin-left:0;margin-right:auto}
+[dir=rtl] .facts li{padding-right:0;margin-right:0;border-right:0;padding-left:24px;margin-left:24px;border-left:1px solid var(--on-dark-line)}
+[dir=rtl] .facts li:last-child{border-left:0;margin-left:0;padding-left:0}
+[dir=rtl] .faq details p{padding-right:0}
+[dir=rtl] .ax-list small{margin-left:0;margin-right:6px}
+[dir=rtl] .ax-dash,[dir=rtl] .vscale,[dir=rtl] .progress{direction:ltr}
+[dir=rtl] .skip{left:auto;right:12px}
+[dir=rtl] html.anim .rv.rv-left,html.anim[dir=rtl] .rv.rv-left{transform:translateX(30px)}
+[dir=rtl] a[href^="tel:"],[dir=rtl] a[href^="mailto:"],[dir=rtl] bdi{unicode-bidi:isolate}
+@media (max-width:640px){[dir=rtl] .facts li{padding:0 12px;margin:0;border-left:1px solid var(--on-dark-line);border-right:0}[dir=rtl] .facts li:first-child{padding-right:0;padding-left:12px}[dir=rtl] .facts li:last-child{padding-left:0;border-left:0}}
+html[lang=ar] *,html[lang=ar] *::before,html[lang=ar] *::after{letter-spacing:normal!important}
 </style>
-<link rel="stylesheet" href="assets/reviews.css?v=20261216">
+<link rel="stylesheet" href="assets/reviews.css?v=20261219s">
 </head>
 <body>
 
@@ -650,6 +663,8 @@ html.anim .ax-dash:not(.on) .ax-bezel{opacity:0;transform:rotateX(24deg) transla
           <option value="sq" lang="sq">SQ · Shqip</option>
           <option value="it" lang="it">IT · Italiano</option>
           <option value="es" lang="es">ES · Español</option>
+          <option value="nl" lang="nl">NL · Nederlands</option>
+          <option value="ar" lang="ar" dir="rtl">AR · العربية</option>
         </select>
       </div>
       <a class="btn btn-ghost hdr-wa" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span class="hdr-wa-txt">WhatsApp</span><span class="sr-only" data-i18n="newtab"> (öffnet WhatsApp in neuem Tab)</span></a>
@@ -1033,15 +1048,17 @@ html.anim .ax-dash:not(.on) .ax-bezel{opacity:0;transform:rotateX(24deg) transla
   <a class="btn btn-dark mbar-wa" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener" aria-label="WhatsApp"><svg aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span class="sr-only" data-i18n="newtab"> (öffnet WhatsApp in neuem Tab)</span></a>
 </div>
 
-<script src="assets/apps/screen.js" defer></script>
-<script src="lang/pl.js?v=20261218e"></script>
-<script src="lang/ru.js?v=20261218e"></script>
-<script src="lang/hr.js?v=20261218e"></script>
-<script src="lang/sq.js?v=20261218e"></script>
-<script src="lang/it.js?v=20261218e"></script>
-<script src="lang/es.js?v=20261218e"></script>
+<script src="assets/apps/screen.js?v=20261219s" defer></script>
+<script src="lang/pl.js?v=20261219s"></script>
+<script src="lang/ru.js?v=20261219s"></script>
+<script src="lang/hr.js?v=20261219s"></script>
+<script src="lang/sq.js?v=20261219s"></script>
+<script src="lang/it.js?v=20261219s"></script>
+<script src="lang/es.js?v=20261219s"></script>
+<script src="lang/nl.js?v=20261219s"></script>
+<script src="lang/ar.js?v=20261219s"></script>
 <script src="terminbuchung/config.js"></script>
-<script src="assets/home.js?v=20261218e"></script>
-<script src="assets/reviews.js?v=20261219" defer></script>
+<script src="assets/home.js?v=20261219s"></script>
+<script src="assets/reviews.js?v=20261219s" defer></script>
 </body>
 </html>

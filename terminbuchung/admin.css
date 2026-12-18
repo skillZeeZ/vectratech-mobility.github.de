@@ -327,3 +327,6 @@ button.pay-tag.vin-link { background: none; font: inherit; font-size: 12px; }
 .cp-actions .ghost.small { width: auto; }
 .cp-svcs { border: 0; padding: 0; margin: 0 0 14px; }
 .cp-svcs legend { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+
+.mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: .02em; }
+#lcvList input.mono { flex: 1; min-width: 12em; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.15); background: rgba(255,255,255,.04); color: inherit; text-transform: uppercase; }

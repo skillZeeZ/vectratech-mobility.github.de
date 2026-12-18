@@ -1259,13 +1259,14 @@ async function liveFetch() {
   const r = await api('/api/admin/bookings?scope=upcoming');
   if (r.ok) liveUpcoming = r.data.bookings;
 }
-// VIN gegenprüfen: mdecoder.com (kostenlos, BMW/MINI, Direktlink mit VIN); bimmer.work hat keinen Direktlink → VIN kopieren
+// VIN gegenprüfen: fsc.codes (Standard, kein Direktlink → VIN kopieren), mdecoder.com (kostenlos, BMW/MINI, Direktlink mit VIN); bimmer.work hat keinen Direktlink → VIN kopieren
 const vinClean = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 // Decoder für Ausstattungscodes; copy: VIN muss dort eingefügt werden (kein Direktlink möglich)
 // Nur Decoder, die die volle VIN auswerten: Seiten mit „letzten 7 Stellen“ (ETK-Kataloge) kennen neue G-/U-Modelle
 // oft nicht und liefern dann ein falsches, älteres Fahrzeug mit gleicher Seriennummer.
 const VIN_DECODERS = [
-  { name: 'bimmer.work', note: 'Empfohlen · Modell, Baudatum, alle SA-Codes, Bilder · VIN wird kopiert, dort einfügen', url: () => 'https://bimmer.work/', copy: true },
+  { name: 'fsc.codes', note: 'Standard · kostenlos, 2 Abfragen pro Tag · volle VIN wird kopiert, dort einfügen', url: () => 'https://fsc.codes/pages/vin-decoder-app', copy: true },
+  { name: 'bimmer.work', note: 'Modell, Baudatum, alle SA-Codes, Bilder · VIN wird kopiert, dort einfügen', url: () => 'https://bimmer.work/', copy: true },
   { name: 'mdecoder.com', note: 'Modell, Farbe, Polster, SA-Codes · Tageslimit je Internetverbindung', url: (v) => `https://www.mdecoder.com/decode/${v}` },
   { name: 'outvin.com', note: 'kostenpflichtig (Credits) · wenn beide oben nicht gehen · VIN wird kopiert', url: () => 'https://www.outvin.com/', copy: true },
 ];
@@ -1405,6 +1406,50 @@ async function saveCoupon() {
   loadCoupons();
 }
 $('#cpBtn').addEventListener('click', openCoupons);
+
+// ───────── Freigeschaltete VINs (LiveCockpit) ─────────
+let lcvData = [];
+async function openLcv() {
+  $('#lcvList').replaceChildren(el('p', { className: 'muted', textContent: 'Lädt …' }));
+  $('#lcvCount').textContent = '';
+  $('#lcvDlg').showModal();
+  const r = await api('/api/admin/livecockpit/unlocked');
+  if (!r.ok) return $('#lcvList').replaceChildren(el('p', { className: 'muted', textContent: r.data.error || 'Fehler' }));
+  lcvData = r.data.vehicles; renderLcv();
+}
+function renderLcv() {
+  const q = $('#lcvSearch').value.trim().toLowerCase();
+  const rows = lcvData.filter((v) => !q || [v.vin, v.code, v.label, v.note, ...(v.bookings || []).flatMap((b) => [b.name, b.code])].some((x) => String(x || '').toLowerCase().includes(q)));
+  $('#lcvCount').textContent = `${rows.length} von ${lcvData.length} Fahrzeugen · ${lcvData.filter((v) => v.vin).length} mit bekannter FIN`;
+  $('#lcvList').replaceChildren(...rows.map((v) => {
+    const main = el('div', { className: 'cp-main' }, el('strong', { className: 'mono', textContent: v.vin || 'FIN unbekannt' }), el('span', { className: 'pay-tag', textContent: v.code }));
+    if (v.channel) main.append(el('span', { className: 'pay-tag', textContent: v.channel }));
+    const info = [v.label, v.note, v.added && 'seit ' + fmtD(v.added)].filter(Boolean).join(' · ');
+    const row = el('div', { className: 'cp-row' + (v.vin ? '' : ' off') }, main, el('p', { className: 'muted small-text', textContent: info }));
+    (v.bookings || []).forEach((b) => row.append(el('p', { className: 'small-text', textContent: `👤 ${b.name} · ${b.code} · ${fmtD(b.date)} · ${b.service}` })));
+    const acts = el('div', { className: 'cp-main' });
+    if (v.vin) {
+      const c = el('button', { className: 'ghost small', type: 'button', textContent: '📋 FIN kopieren' });
+      c.addEventListener('click', async () => { try { await navigator.clipboard.writeText(v.vin); toast('FIN kopiert ✓'); } catch { toast(v.vin); } });
+      const chk = el('button', { className: 'ghost small', type: 'button', textContent: '🔍 Prüfen' });
+      chk.addEventListener('click', () => openVin({ vin: v.vin, name: v.bookings?.[0]?.name || v.label || '', code: v.bookings?.[0]?.code || v.code }));
+      acts.append(c, chk);
+    } else {
+      const inp = el('input', { className: 'mono', placeholder: 'FIN nachtragen', maxLength: 20, autocomplete: 'off' });
+      const save = el('button', { className: 'ghost small', type: 'button', textContent: 'Zuordnen' });
+      save.addEventListener('click', async () => {
+        const r = await api('/api/admin/livecockpit/unlocked', { method: 'POST', body: JSON.stringify({ code: v.code, vin: inp.value }) });
+        if (!r.ok) return toast(r.data.error || 'Fehler', true);
+        toast('FIN zugeordnet ✓'); openLcv();
+      });
+      acts.append(inp, save);
+    }
+    row.append(acts);
+    return row;
+  }));
+}
+$('#lcvBtn').addEventListener('click', openLcv);
+$('#lcvSearch').addEventListener('input', renderLcv);
 $('#cpSave').addEventListener('click', saveCoupon);
 $('#cpCode').addEventListener('input', () => { const i = $('#cpCode'); const v = i.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''); if (v !== i.value) i.value = v; });
 function openVin(b) {

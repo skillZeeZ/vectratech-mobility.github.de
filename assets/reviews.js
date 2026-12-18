@@ -8,6 +8,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var S = function (k) { var e = $('#rvStrings [data-i18n="' + k + '"]'); return e ? e.textContent : k; };
   var lang = function () { return document.documentElement.lang || 'de'; };
+  var loc = function () { var l = lang(); return l === 'ar' ? 'ar-u-nu-latn' : l; }; // Zahlen/Daten mit westlichen Ziffern
   var el = function (tag, props) {
     var e = Object.assign(document.createElement(tag), props || {});
     for (var i = 2; i < arguments.length; i++) if (arguments[i] != null) e.append(arguments[i]);
@@ -65,7 +66,7 @@
       c.append(pics);
     }
     var when = '';
-    try { when = new Date(r.date + 'T12:00:00').toLocaleDateString(lang(), { month: 'long', year: 'numeric' }); } catch (e) { when = r.date; }
+    try { when = new Date(r.date + 'T12:00:00').toLocaleDateString(loc(), { month: 'long', year: 'numeric' }); } catch (e) { when = r.date; }
     var foot = el('div', { className: 'rv-foot' }, el('strong', { textContent: r.name }), el('span', { textContent: '· ' + when }));
     if (r.verified) { var bd = el('span', { className: 'rv-badge' }); bd.innerHTML = CHECK; bd.append(S('rv_verified')); foot.append(bd); }
     c.append(foot);
@@ -80,7 +81,7 @@
       relayout(); return;
     }
     sum.hidden = false;
-    $('#rvAvg').textContent = data.avg.toLocaleString(lang(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    $('#rvAvg').textContent = data.avg.toLocaleString(loc(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     var part = el('span', { className: 'rv-stars rv-part', textContent: '★★★★★', role: 'img' }); // anteilig gefüllt (z. B. 4,5)
     part.style.setProperty('--f', (data.avg / 5 * 100) + '%'); part.setAttribute('aria-label', data.avg + ' / 5');
     $('#rvAvgStars').replaceChildren(part);
@@ -211,7 +212,7 @@
       $('#rvName').value = d.name || '';
       var info = $('#rvLinked');
       var when = d.date;
-      try { when = new Date(d.date + 'T12:00:00').toLocaleDateString(lang(), { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) {}
+      try { when = new Date(d.date + 'T12:00:00').toLocaleDateString(loc(), { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) {}
       info.textContent = S('rv_linked').replace('{svc}', d.service || '').replace('{date}', when);
       info.hidden = false;
       setTimeout(function () { sec.scrollIntoView({ block: 'start' }); openForm(); }, 400);

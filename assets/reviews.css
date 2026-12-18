@@ -72,3 +72,7 @@
 .rv-body[hidden]{display:none}
 #bewertungen [hidden],.rv-dlg [hidden]{display:none !important}
 .rv-part{background:linear-gradient(90deg,var(--accent) var(--f),var(--line) var(--f));-webkit-background-clip:text;background-clip:text;color:transparent}
+
+[dir=rtl] .rv-dlg h3{margin-right:0;margin-left:40px}
+[dir=rtl] .rv-x{right:auto;left:14px}
+[dir=rtl] .rv-thumb button{right:auto;left:-8px}
