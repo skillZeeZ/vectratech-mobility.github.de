@@ -144,7 +144,7 @@ window.LANDING_I18N.sq = {
     "a1": "Jo, mos u shqetëso. Nuk modifikojmë asgjë dhe nuk vendosim kabllo. Instalojmë vetëm softuer në njësinë kryesore (head unit), njësinë e kontrollit për ekranin dhe infotainment-in. Motorin, frenat, airbag-ët, asistentët e drejtimit dhe njësitë e tjera të kontrollit nuk i prekim. MGU Store dhe aplikacionet shtohen, skedarët origjinalë të BMW ruhen dhe gjithçka mund të hiqet. Pas një përditësimi softueri nga BMW, aplikacionet mund të duhet të konfigurohen sërish. Gjithë instalimin e ndjek live.",
     "safe_eyebrow": "E sigurt për makinën tënde",
     "safe_h2": "BMW-ja jote mbetet siç është.",
-    "safe_intro": "Ne instalojmë vetëm aplikacione në sistemin infotainment. Asgjë nga ato që i duhen makinës për të ecur nuk e prekim.",
+    "safe_intro": "Ne instalojmë vetëm aplikacione në sistemin infotainment.",
     "safe1": "Pa modifikime",
     "safe1d": "Asnjë pjesë, asnjë kabllo e re në makinë. Është vetëm softuer.",
     "safe2": "Vetëm infotainment",
