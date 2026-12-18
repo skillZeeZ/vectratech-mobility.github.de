@@ -1,11 +1,11 @@
 {
- "updated": "2026-12-17",
+ "updated": "2026-12-18",
  "count": 35,
  "apps": [
   {
    "id": "ambient_config",
    "title": "Ambient config",
-   "version": "2.8.16",
+   "version": "2.8.19",
    "hmi": [
     "ID7",
     "ID8"
@@ -316,7 +316,7 @@
   {
    "id": "redline",
    "title": "Redline",
-   "version": "2.1.27",
+   "version": "2.1.28",
    "hmi": [
     "ID7",
     "ID8"
@@ -330,7 +330,7 @@
   {
    "id": "jap_ridetube",
    "title": "RideTube",
-   "version": "0.7.2",
+   "version": "0.7.4",
    "hmi": [
     "ID7"
    ],
@@ -357,7 +357,7 @@
   {
    "id": "service",
    "title": "Service",
-   "version": "1.7.9",
+   "version": "1.7.11",
    "hmi": [
     "ID7",
     "ID8"
