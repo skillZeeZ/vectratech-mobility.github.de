@@ -144,7 +144,7 @@ window.LANDING_I18N.it = {
     "rv_thanks": "La tua recensione apparirà dopo un breve controllo.",
     "rv_thanks_mail": "Se la tua e-mail corrisponde a una prenotazione, riceverai a breve un link di conferma. Un clic e la recensione è verificata.",
     "q1": "Si può rompere qualcosa sulla mia auto?",
-    "a1": "No, tranquillo. Non modifichiamo nulla e non posiamo cavi. Installiamo solo software sulla head unit, la centralina dello schermo e dell'infotainment. Non tocchiamo motore, freni, airbag, sistemi di assistenza né altre centraline. L'MGU Store e le app si aggiungono, i file originali BMW restano salvati e tutto si può rimuovere. Dopo un aggiornamento software BMW può essere necessario configurare di nuovo le app. Segui tutta l'installazione in diretta.",
+    "a1": "Il rischio è molto basso. Non modifichiamo nulla e non posiamo cavi. Installiamo solo software sulla head unit, la centralina dello schermo e dell'infotainment. Non tocchiamo motore, freni, airbag, sistemi di assistenza né altre centraline. L'MGU Store e le app si aggiungono, i file originali BMW restano salvati e tutto si può rimuovere. Dopo un aggiornamento software BMW può essere necessario configurare di nuovo le app. Segui tutta l'installazione in diretta. Maggiori dettagli, anche sulla garanzia del costruttore, nelle nostre condizioni generali.",
     "safe_eyebrow": "Sicuro per la tua auto",
     "safe_h2": "La tua BMW resta com'è.",
     "safe_intro": "Installiamo solo app sul sistema di infotainment.",

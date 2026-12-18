@@ -144,7 +144,7 @@ window.LANDING_I18N.sq = {
     "rv_thanks": "Vlerësimi yt do të shfaqet pas një kontrolli të shkurtër.",
     "rv_thanks_mail": "Nëse emaili yt përputhet me një rezervim, së shpejti merr një link konfirmimi. Një klik dhe vlerësimi është i verifikuar.",
     "q1": "A mund të prishet diçka në makinën time?",
-    "a1": "Jo, mos u shqetëso. Nuk modifikojmë asgjë dhe nuk vendosim kabllo. Instalojmë vetëm softuer në njësinë kryesore (head unit), njësinë e kontrollit për ekranin dhe infotainment-in. Motorin, frenat, airbag-ët, asistentët e drejtimit dhe njësitë e tjera të kontrollit nuk i prekim. MGU Store dhe aplikacionet shtohen, skedarët origjinalë të BMW ruhen dhe gjithçka mund të hiqet. Pas një përditësimi softueri nga BMW, aplikacionet mund të duhet të konfigurohen sërish. Gjithë instalimin e ndjek live.",
+    "a1": "Rreziku është shumë i vogël. Nuk modifikojmë asgjë dhe nuk vendosim kabllo. Instalojmë vetëm softuer në njësinë kryesore (head unit), njësinë e kontrollit për ekranin dhe infotainment-in. Motorin, frenat, airbag-ët, asistentët e drejtimit dhe njësitë e tjera të kontrollit nuk i prekim. MGU Store dhe aplikacionet shtohen, skedarët origjinalë të BMW ruhen dhe gjithçka mund të hiqet. Pas një përditësimi softueri nga BMW, aplikacionet mund të duhet të konfigurohen sërish. Gjithë instalimin e ndjek live. Më shumë për këtë, edhe për garancinë e prodhuesit, në kushtet tona të përgjithshme.",
     "safe_eyebrow": "E sigurt për makinën tënde",
     "safe_h2": "BMW-ja jote mbetet siç është.",
     "safe_intro": "Ne instalojmë vetëm aplikacione në sistemin infotainment.",
