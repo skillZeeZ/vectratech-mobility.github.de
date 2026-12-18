@@ -318,12 +318,14 @@ function renderSlots(data) {
 
 // Admin bekommt eine Push-Nachricht, wenn ein Termin ausgewählt wird (nur Datum, Uhrzeit, Leistung, Sprache)
 const interestSent = new Set();
+let interestCount = 0; // wievielte Terminauswahl in dieser Sitzung (für den Admin)
 function notifyInterest(date, hour, stage = 'slot') {
   const k = `${stage} ${date} ${hour}`;
   if (interestSent.has(k) || [...interestSent].filter((x) => x.startsWith(stage + ' ')).length >= (stage === 'form' ? 2 : 3)) return;
   interestSent.add(k);
+  if (stage === 'slot') interestCount++;
   fetch(API + '/api/interest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
-    body: JSON.stringify({ date, hour, stage, service: checked('service'), lang }) }).catch(() => {});
+    body: JSON.stringify({ date, hour, stage, n: interestCount, service: checked('service'), lang }) }).catch(() => {});
 }
 // Zweite Meldung, sobald jemand anfängt, seinen Namen einzugeben (nur das Ereignis, nicht der Name)
 ['#firstName', '#lastName'].forEach((s) => $(s)?.addEventListener('input', (e) => {
