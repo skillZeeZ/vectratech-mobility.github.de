@@ -13,21 +13,21 @@
 
   var L = {
     de: { stand: "Stand {d} · {n} Apps", src: "Quelle", pkg: "Zum Paket", by: "von", page: "Seite {p} von {t}", prev: "Vorherige Seite", next: "Nächste Seite",
-          lc: "Nur iDrive 7: CarPlay-Karte groß im Tacho, mit Aussparung um die Rundinstrumente und digitaler Geschwindigkeit. Wir richten sie ein und betreuen sie, im Komplettpaket enthalten.", lcTag: "im Paket", lcBy: "betreut von VectraTech" },
+          lc: "Nur iDrive 7: CarPlay/Android-Auto-Karte groß im Tacho, mit Aussparung um die Rundinstrumente und digitaler Geschwindigkeit. Wir richten sie ein und betreuen sie, im Komplettpaket enthalten.", lcTag: "im Paket", lcBy: "betreut von VectraTech" },
     en: { stand: "Updated {d} · {n} apps", src: "Source", pkg: "See package", by: "by", page: "Page {p} of {t}", prev: "Previous page", next: "Next page",
-          lc: "iDrive 7 only: a large CarPlay map in your cluster, shaped around the dials, with digital speed. Set up and managed by us, included in the complete package.", lcTag: "in package", lcBy: "managed by VectraTech" },
+          lc: "iDrive 7 only: a large CarPlay/Android Auto map in your cluster, shaped around the dials, with digital speed. Set up and managed by us, included in the complete package.", lcTag: "in package", lcBy: "managed by VectraTech" },
     pl: { stand: "Stan {d} · {n} aplikacji", src: "Źródło", pkg: "Do pakietu", by: "od", page: "Strona {p} z {t}", prev: "Poprzednia strona", next: "Następna strona",
-          lc: "Tylko iDrive 7: duża mapa CarPlay w zegarach, wokół wskaźników, z cyfrową prędkością. Instalujemy ją i nią zarządzamy, w pakiecie kompletnym.", lcTag: "w pakiecie", lcBy: "zarządzana przez VectraTech" },
+          lc: "Tylko iDrive 7: duża mapa CarPlay/Android Auto w zegarach, wokół wskaźników, z cyfrową prędkością. Instalujemy ją i nią zarządzamy, w pakiecie kompletnym.", lcTag: "w pakiecie", lcBy: "zarządzana przez VectraTech" },
     ru: { stand: "Обновлено {d} · {n} приложений", src: "Источник", pkg: "К пакету", by: "от", page: "Страница {p} из {t}", prev: "Предыдущая страница", next: "Следующая страница",
-          lc: "Только iDrive 7: большая карта CarPlay в приборной панели вокруг циферблатов, с цифровой скоростью. Мы его устанавливаем и сопровождаем, входит в полный пакет.", lcTag: "в пакете", lcBy: "сопровождение VectraTech" },
+          lc: "Только iDrive 7: большая карта CarPlay/Android Auto в приборной панели вокруг циферблатов, с цифровой скоростью. Мы его устанавливаем и сопровождаем, входит в полный пакет.", lcTag: "в пакете", lcBy: "сопровождение VectraTech" },
     hr: { stand: "Stanje {d} · {n} aplikacija", src: "Izvor", pkg: "Do paketa", by: "od", page: "Stranica {p} od {t}", prev: "Prethodna stranica", next: "Sljedeća stranica",
-          lc: "Samo iDrive 7: velika CarPlay karta u instrument ploči, oko satova, s digitalnom brzinom. Mi je postavljamo i održavamo, u kompletnom paketu.", lcTag: "u paketu", lcBy: "održava VectraTech" },
+          lc: "Samo iDrive 7: velika CarPlay/Android Auto karta u instrument ploči, oko satova, s digitalnom brzinom. Mi je postavljamo i održavamo, u kompletnom paketu.", lcTag: "u paketu", lcBy: "održava VectraTech" },
     sq: { stand: "Gjendja {d} · {n} aplikacione", src: "Burimi", pkg: "Te paketa", by: "nga", page: "Faqja {p} nga {t}", prev: "Faqja e mëparshme", next: "Faqja tjetër",
-          lc: "Vetëm iDrive 7: hartë e madhe CarPlay në panelin e treguesve, rreth orëve, me shpejtësi digjitale. Ne e instalojmë dhe e mirëmbajmë, i përfshirë në paketën e plotë.", lcTag: "në paketë", lcBy: "mirëmbahet nga VectraTech" },
+          lc: "Vetëm iDrive 7: hartë e madhe CarPlay/Android Auto në panelin e treguesve, rreth orëve, me shpejtësi digjitale. Ne e instalojmë dhe e mirëmbajmë, i përfshirë në paketën e plotë.", lcTag: "në paketë", lcBy: "mirëmbahet nga VectraTech" },
     it: { stand: "Aggiornato al {d} · {n} app", src: "Fonte", pkg: "Al pacchetto", by: "di", page: "Pagina {p} di {t}", prev: "Pagina precedente", next: "Pagina successiva",
-          lc: "Solo iDrive 7: una grande mappa CarPlay nel quadro strumenti, attorno agli indicatori, con velocità digitale. La installiamo e la gestiamo noi, inclusa nel pacchetto completo.", lcTag: "nel pacchetto", lcBy: "gestita da VectraTech" },
+          lc: "Solo iDrive 7: una grande mappa CarPlay/Android Auto nel quadro strumenti, attorno agli indicatori, con velocità digitale. La installiamo e la gestiamo noi, inclusa nel pacchetto completo.", lcTag: "nel pacchetto", lcBy: "gestita da VectraTech" },
     es: { stand: "Actualizado el {d} · {n} apps", src: "Fuente", pkg: "Ver paquete", by: "de", page: "Página {p} de {t}", prev: "Página anterior", next: "Página siguiente",
-          lc: "Solo iDrive 7: un gran mapa de CarPlay en el cuadro de instrumentos, alrededor de los relojes, con velocidad digital. Lo instalamos y gestionamos nosotros, incluido en el paquete completo.", lcTag: "en el paquete", lcBy: "gestionado por VectraTech" }
+          lc: "Solo iDrive 7: un gran mapa de CarPlay/Android Auto en el cuadro de instrumentos, alrededor de los relojes, con velocidad digital. Lo instalamos y gestionamos nosotros, incluido en el paquete completo.", lcTag: "en el paquete", lcBy: "gestionado por VectraTech" }
   };
   // Von uns eingerichtet und betreut (nicht von uns entwickelt): nur iDrive 7 (KOMBI4), führt zu den Paketen statt zu GitHub
   var FEATURED = { id: "livecockpit", title: "LiveCockpit", author: "VectraTech", hmi: ["ID7"], feat: true, url: "#preis" };
