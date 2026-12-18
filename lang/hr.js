@@ -144,7 +144,7 @@ window.LANDING_I18N.hr = {
     "rv_thanks": "Tvoja recenzija pojavit će se nakon kratke provjere.",
     "rv_thanks_mail": "Ako tvoj e-mail odgovara rezervaciji, uskoro ćeš dobiti link za potvrdu. Jedan klik i recenzija je potvrđena.",
     "q1": "Može li se nešto na autu pokvariti?",
-    "a1": "Ne, bez brige. Ništa ne preinačujemo i ne provlačimo kabele. Instaliramo samo softver na glavnu jedinicu (head unit), upravljačku jedinicu za ekran i infotainment. Motor, kočnice, zračne jastuke, sustave pomoći i ostale upravljačke jedinice ne diramo. MGU Store i aplikacije dodaju se uz postojeće, originalne BMW datoteke ostaju sačuvane i sve se može ukloniti. Nakon BMW ažuriranja softvera aplikacije će možda trebati ponovno postaviti. Cijelu instalaciju gledaš uživo.",
+    "a1": "Rizik je vrlo malen. Ništa ne preinačujemo i ne provlačimo kabele. Instaliramo samo softver na glavnu jedinicu (head unit), upravljačku jedinicu za ekran i infotainment. Motor, kočnice, zračne jastuke, sustave pomoći i ostale upravljačke jedinice ne diramo. MGU Store i aplikacije dodaju se uz postojeće, originalne BMW datoteke ostaju sačuvane i sve se može ukloniti. Nakon BMW ažuriranja softvera aplikacije će možda trebati ponovno postaviti. Cijelu instalaciju gledaš uživo. Više o tome, i o jamstvu proizvođača, u našim općim uvjetima.",
     "safe_eyebrow": "Sigurno za tvoj auto",
     "safe_h2": "Tvoj BMW ostaje kakav jest.",
     "safe_intro": "Instaliramo samo aplikacije na infotainment sustav.",

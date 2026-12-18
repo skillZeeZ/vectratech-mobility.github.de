@@ -144,7 +144,7 @@ window.LANDING_I18N.pl = {
     "rv_thanks": "Twoja opinia pojawi się po krótkiej weryfikacji.",
     "rv_thanks_mail": "Jeśli Twój e-mail pasuje do rezerwacji, za chwilę dostaniesz link potwierdzający. Jedno kliknięcie i opinia jest zweryfikowana.",
     "q1": "Czy w moim aucie coś może się zepsuć?",
-    "a1": "Nie, bez obaw. Niczego nie przerabiamy i nie prowadzimy kabli. Instalujemy tylko oprogramowanie na jednostce głównej (head unit), czyli sterowniku ekranu i multimediów. Nie ruszamy silnika, hamulców, poduszek powietrznych, systemów wspomagania ani innych sterowników. MGU Store i aplikacje dochodzą dodatkowo, oryginalne pliki BMW pozostają zachowane i wszystko można usunąć. Po aktualizacji oprogramowania BMW może być konieczne ponowne skonfigurowanie aplikacji. Całą instalację oglądasz na żywo.",
+    "a1": "Ryzyko jest bardzo małe. Niczego nie przerabiamy i nie prowadzimy kabli. Instalujemy tylko oprogramowanie na jednostce głównej (head unit), czyli sterowniku ekranu i multimediów. Nie ruszamy silnika, hamulców, poduszek powietrznych, systemów wspomagania ani innych sterowników. MGU Store i aplikacje dochodzą dodatkowo, oryginalne pliki BMW pozostają zachowane i wszystko można usunąć. Po aktualizacji oprogramowania BMW może być konieczne ponowne skonfigurowanie aplikacji. Całą instalację oglądasz na żywo. Więcej na ten temat, także o gwarancji producenta, w naszym regulaminie.",
     "safe_eyebrow": "Bezpieczne dla Twojego auta",
     "safe_h2": "Twoje BMW zostaje takie, jakie jest.",
     "safe_intro": "Instalujemy tylko aplikacje w systemie multimedialnym.",

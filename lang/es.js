@@ -144,7 +144,7 @@ window.LANDING_I18N.es = {
     "rv_thanks": "Tu reseña aparecerá tras una breve revisión.",
     "rv_thanks_mail": "Si tu correo coincide con una reserva, recibirás enseguida un enlace de confirmación. Un clic y tu reseña queda verificada.",
     "q1": "¿Se puede estropear algo en mi coche?",
-    "a1": "No, tranquilo. No modificamos nada ni instalamos cables. Solo instalamos software en la unidad principal (head unit), la unidad de control de la pantalla y el infoentretenimiento. No tocamos el motor, los frenos, los airbags, los asistentes de conducción ni ninguna otra unidad de control. El MGU Store y las apps se añaden, los archivos originales de BMW se guardan como copia y todo se puede volver a quitar. Tras una actualización de software de BMW puede que haya que volver a configurar las apps. Ves toda la instalación en directo.",
+    "a1": "El riesgo es muy bajo. No modificamos nada ni instalamos cables. Solo instalamos software en la unidad principal (head unit), la unidad de control de la pantalla y el infoentretenimiento. No tocamos el motor, los frenos, los airbags, los asistentes de conducción ni ninguna otra unidad de control. El MGU Store y las apps se añaden, los archivos originales de BMW se guardan como copia y todo se puede volver a quitar. Tras una actualización de software de BMW puede que haya que volver a configurar las apps. Ves toda la instalación en directo. Más detalles, también sobre la garantía del fabricante, en nuestras condiciones generales.",
     "safe_eyebrow": "Seguro para tu coche",
     "safe_h2": "Tu BMW se queda como está.",
     "safe_intro": "Solo instalamos apps en el sistema de infoentretenimiento.",
