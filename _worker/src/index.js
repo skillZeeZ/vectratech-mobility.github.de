@@ -20,11 +20,6 @@ const CONFIG = {
     fullscreen_only: { label: 'Freischaltung CarPlay & Android Auto Fullscreen View (nur iDrive 7)', price: 45, needsVin: true,
       note: 'Voraussetzung: MGU-Store ist bereits installiert', noteEn: 'Requires MGU-Store to be installed already' },
   },
-  // Gutscheincodes (Groß-/Kleinschreibung egal): fester Rabatt in €, nur für die genannten Leistungen, nicht kombinierbar
-  coupons: {
-    VECTRABESTAND15: { amount: 15, services: ['fullscreen_only'] },
-    VECTRABESTAND20: { amount: 20, services: ['fullscreen_only'] },
-  },
   rescheduleCutoffHours: 24, // Kunden können bis so viele Stunden vor dem Termin selbst verschieben
   // Mit aktivierter Online-Zahlung wird ein Slot erst nach erfolgter Zahlung gebucht. Bis dahin ist er
   // so lange reserviert; danach wird die Reservierung verworfen (SumUp-Checkout läuft zur selben Zeit ab).
@@ -37,11 +32,25 @@ const SERVICE_EN = {
 };
 const serviceLabel = (id, lang) => (!CONFIG.services[id] ? '' : lang ? m(normLang(lang), `svc_${id}`) : CONFIG.services[id].label);
 const servicePrice = (id) => CONFIG.services[id]?.price || 0;
-// Gutschein: Rabatt nur, wenn der Code für die Leistung gilt (wechselt die Leistung, entfällt er automatisch)
-const couponOf = (code) => CONFIG.coupons[String(code || '').trim().toUpperCase()] || null;
-const couponDiscount = (code, service) => { const c = couponOf(code); return c && c.services.includes(service) ? Math.min(c.amount, servicePrice(service)) : 0; };
+// Gutscheine liegen in der Tabelle coupons (im Admin verwaltbar). Der Rabatt wird bei der Buchung festgeschrieben
+// (coupon_discount, coupon_service): spätere Änderungen am Code ändern bestehende Buchungen nicht. Wechselt die
+// Leistung einer Buchung, entfällt der Rabatt.
+const normCoupon = (code) => String(code || '').toUpperCase().replace(/\s/g, '').slice(0, 30);
+const COUPON_RE = /^[A-Z0-9_-]{3,30}$/;
+const COUPON_USED = "status IN ('reserviert', 'offen', 'erledigt', 'nicht_erschienen')";
+const couponRow = (r) => (r ? { code: r.code, amount: Number(r.amount), services: String(r.services || '').split(',').filter(Boolean), active: Boolean(r.active),
+  validUntil: r.valid_until || null, maxUses: r.max_uses == null ? null : Number(r.max_uses), note: r.note || '', createdAt: r.created_at, uses: Number(r.uses || 0) } : null);
+// Einlösbarer Gutschein (aktiv, nicht abgelaufen, Kontingent frei) oder null
+async function loadCoupon(env, code) {
+  const c = normCoupon(code);
+  if (!COUPON_RE.test(c)) return null;
+  const r = couponRow(await env.DB.prepare(`SELECT c.*, (SELECT COUNT(*) FROM bookings b WHERE b.coupon = c.code AND b.${COUPON_USED}) AS uses FROM coupons c WHERE c.code = ?`).bind(c).first().catch(() => null));
+  if (!r || !r.active || (r.validUntil && r.validUntil < todayYMD()) || (r.maxUses != null && r.uses >= r.maxUses)) return null;
+  return r;
+}
+const bookingDiscount = (b) => (b.coupon && b.coupon_service === b.service ? Number(b.coupon_discount) || 0 : 0);
 // Preis dieser Buchung (Listenpreis abzüglich Gutschein) – Grundlage für Zahlung, Mails, Admin und Statistik
-const bookingPrice = (b) => Math.max(0, servicePrice(b.service) - couponDiscount(b.coupon, b.service));
+const bookingPrice = (b) => Math.max(0, servicePrice(b.service) - bookingDiscount(b));
 const euro = (n) => `${Number.isInteger(Number(n)) ? Number(n) : Number(n).toFixed(2).replace('.', ',')} €`;
 const SESSION_MS = 12 * 3_600_000;
 const STATUSES = ['reserviert', 'offen', 'erledigt', 'nicht_erschienen', 'blockiert'];
@@ -298,7 +307,7 @@ function customerDetails(env, b, origin, L = normLang(b.lang)) {
     ...(b.location === 'vorort' ? meetingLines(L) : []),
     ...(b.vin ? [`${m(L, 'lblVin')}: ${b.vin}`] : []),
     `${m(L, 'lblPrice')}: ${euro(bookingPrice(b))}${paid ? m(L, 'paidSuffix') : b.payment_status === 'angezahlt' ? m(L, 'depositPaidSuffix', { paid: euro(amountDue(b)), rest: euro(restDue(b)) }) : isDeposit(b) ? m(L, 'depositDueSuffix', { paid: euro(amountDue(b)), rest: euro(restDue(b)) }) : b.pay_method === 'vorort' ? m(L, 'payOnSiteSuffix') : ''}`,
-    ...(couponDiscount(b.coupon, b.service) ? [`${m(L, 'lblCoupon')}: ${b.coupon} (−${euro(couponDiscount(b.coupon, b.service))})`] : []),
+    ...(bookingDiscount(b) ? [`${m(L, 'lblCoupon')}: ${b.coupon} (−${euro(bookingDiscount(b))})`] : []),
     ...(isDeposit(b) ? [m(L, 'depositNote')] : []),
     `${m(L, 'lblCode')}: ${b.code}`,
     '',
@@ -310,7 +319,7 @@ function customerDetails(env, b, origin, L = normLang(b.lang)) {
 }
 function ownerDetails(b) {
   return [`Termin: ${whenText(b)}`, `Leistung: ${serviceLabel(b.service)} (${euro(bookingPrice(b))})`,
-    `Ort: ${locationText(b)}`, `Bezahlt: ${b.payment_status === 'bezahlt' ? `ja (${providerName(b.checkout_id)})` : b.payment_status === 'angezahlt' ? `Anzahlung ${euro(amountDue(b))} (${providerName(b.checkout_id)}), Rest ${euro(restDue(b))} mit Karte vor Ort` : isDeposit(b) ? `nein – Anzahlung ${euro(amountDue(b))} offen` : b.pay_method === 'vorort' ? 'nein – zahlt vor Ort mit Karte' : 'nein'}`, ...(b.vin ? [`VIN: ${b.vin}`] : []), ...(b.coupon ? [`Gutschein: ${b.coupon} (−${euro(couponDiscount(b.coupon, b.service))})`] : []), `Name: ${b.name}`,
+    `Ort: ${locationText(b)}`, `Bezahlt: ${b.payment_status === 'bezahlt' ? `ja (${providerName(b.checkout_id)})` : b.payment_status === 'angezahlt' ? `Anzahlung ${euro(amountDue(b))} (${providerName(b.checkout_id)}), Rest ${euro(restDue(b))} mit Karte vor Ort` : isDeposit(b) ? `nein – Anzahlung ${euro(amountDue(b))} offen` : b.pay_method === 'vorort' ? 'nein – zahlt vor Ort mit Karte' : 'nein'}`, ...(b.vin ? [`VIN: ${b.vin}`] : []), ...(b.coupon ? [`Gutschein: ${b.coupon} (−${euro(bookingDiscount(b))})`] : []), `Name: ${b.name}`,
     `E-Mail: ${b.email}`, `Telefon: ${b.phone || '–'}`, `Adresse: ${addressText(b) || '–'}`, ...(localTimeText(b) ? [`Ortszeit Kunde: ${localTimeText(b)}`] : []), `Anmerkung: ${b.note || '–'}`, `Sprache: ${LANG_NAMES_DE[b.lang] || 'Deutsch'}`,
     `Code: ${b.code}`].join('\n');
 }
@@ -948,10 +957,10 @@ const publicBooking = (b, env, origin) => ({
 });
 const byCode = (env, code) => env.DB.prepare('SELECT * FROM bookings WHERE code = ?').bind(code).first();
 const insertBooking = (env, b) => env.DB.prepare(
-  'INSERT INTO bookings (code, date, hour, name, email, phone, note, created_at, status, service, vin, lang, location, pay_method, street, zip, city, state, country, tz, terms_version, coupon) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  'INSERT INTO bookings (code, date, hour, name, email, phone, note, created_at, status, service, vin, lang, location, pay_method, street, zip, city, state, country, tz, terms_version, coupon, coupon_discount, coupon_service) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
 ).bind(b.code, b.date, b.hour, b.name, b.email, b.phone || null, b.note || null, b.created_at || new Date().toISOString(), b.status,
   b.service || null, b.vin || null, b.lang || null, b.location || null, b.pay_method || null,
-  b.street || null, b.zip || null, b.city || null, b.state || null, b.country || null, b.tz || null, b.terms_version || null, b.coupon || null).run();
+  b.street || null, b.zip || null, b.city || null, b.state || null, b.country || null, b.tz || null, b.terms_version || null, b.coupon || null, b.coupon_discount || null, b.coupon_service || null).run();
 // ───────────────────────── Statistik ─────────────────────────
 const ymdUTC = (s) => { const [y, mo, d] = s.split('-').map(Number); return new Date(Date.UTC(y, mo - 1, d)); };
 const fmtYMD = (d) => d.toISOString().slice(0, 10);
@@ -1076,10 +1085,10 @@ async function handle(req, env, ctx) {
   if (p === '/api/coupon' && req.method === 'GET') {
     const L = normLang(url.searchParams.get('lang'));
     if (await limited(env, `coupon:${ip}`, 20, 600_000)) return json(429, TOO_MANY);
-    const code = str(url.searchParams.get('code'), 30).toUpperCase().replace(/\s/g, '');
-    const c = couponOf(code);
-    if (!c) return json(404, { error: tr(L, 'Dieser Gutscheincode ist ungültig.', 'This voucher code is not valid.') });
-    return json(200, { code, amount: c.amount, services: c.services });
+    const code = normCoupon(url.searchParams.get('code'));
+    const c = await loadCoupon(env, code);
+    if (!c) return json(404, { error: tr(L, 'Dieser Gutscheincode ist ungültig oder abgelaufen.', 'This voucher code is not valid or has expired.') });
+    return json(200, { code: c.code, amount: c.amount, services: c.services });
   }
   if (p === '/api/config' && req.method === 'GET') {
     return json(200, { businessName: CONFIG.businessName, openingHours: CONFIG.openingHours,
@@ -1140,9 +1149,10 @@ async function handle(req, env, ctx) {
     // Remote immer online im Voraus; vor Ort wahlweise online oder beim Termin mit Karte
     const payMethod = location === 'vorort' && (body.payMethod === 'anzahlung' || body.payMethod === 'vorort') ? (payEnabled(env) ? 'anzahlung' : 'vorort') : 'online';
     if (!serviceLabel(service)) return json(400, { error: tr(L, 'Bitte wähle eine Leistung aus.', 'Please choose a service.') });
-    const couponCode = str(body.coupon, 30).toUpperCase().replace(/\s/g, '');
-    if (couponCode && !couponOf(couponCode)) return json(400, { error: tr(L, 'Dieser Gutscheincode ist ungültig.', 'This voucher code is not valid.'), field: 'coupon' });
-    if (couponCode && !couponDiscount(couponCode, service)) return json(400, { error: tr(L, 'Dieser Gutscheincode gilt nur für die Freischaltung der CarPlay & Android Auto Fullscreen View.', 'This voucher code is only valid for the CarPlay & Android Auto Fullscreen View unlock.'), field: 'coupon' });
+    const couponCode = normCoupon(body.coupon);
+    const coupon = couponCode ? await loadCoupon(env, couponCode) : null;
+    if (couponCode && !coupon) return json(400, { error: tr(L, 'Dieser Gutscheincode ist ungültig oder abgelaufen.', 'This voucher code is not valid or has expired.'), field: 'coupon' });
+    if (coupon && !coupon.services.includes(service)) return json(400, { error: tr(L, 'Dieser Gutscheincode gilt nicht für die gewählte Leistung.', 'This voucher code does not apply to the selected service.'), field: 'coupon' });
     if (!location) return json(400, { error: tr(L, 'Bitte wähle, ob der Termin remote oder vor Ort stattfindet.', 'Please choose whether the appointment is remote or on site.') });
     if (CONFIG.services[service].needsVin && !VIN_RE.test(vin))
       return json(400, { error: tr(L, 'Für diese Leistung brauchen wir deine Fahrgestellnummer (VIN, 17 Zeichen).', 'For this service we need your vehicle identification number (VIN, 17 characters).') });
@@ -1179,7 +1189,7 @@ async function handle(req, env, ctx) {
     const prepay = payEnabled(env) && (payMethod === 'online' || payMethod === 'anzahlung');
     const code = randomCode();
     const booking = { code, date, hour, name, email, phone, note, service, vin: CONFIG.services[service].needsVin ? vin : null,
-      lang: L, location, pay_method: payMethod, street, zip: zip.toUpperCase(), city, state: STATE_REQUIRED.includes(countryCode) ? state : null, country, tz: tz && validTz(tz) ? tz : null, terms_version: TERMS_VERSION, coupon: couponCode || null, status: prepay ? 'reserviert' : 'offen', created_at: new Date().toISOString() };
+      lang: L, location, pay_method: payMethod, street, zip: zip.toUpperCase(), city, state: STATE_REQUIRED.includes(countryCode) ? state : null, country, tz: tz && validTz(tz) ? tz : null, terms_version: TERMS_VERSION, coupon: coupon ? coupon.code : null, coupon_discount: coupon ? Math.min(coupon.amount, servicePrice(service)) : null, coupon_service: coupon ? service : null, status: prepay ? 'reserviert' : 'offen', created_at: new Date().toISOString() };
     try {
       await insertBooking(env, booking);
     } catch (e) {
@@ -1957,6 +1967,46 @@ async function handle(req, env, ctx) {
       await env.DB.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('lead_minutes', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
         .bind(String(n), new Date().toISOString()).run();
       return json(200, { leadMinutes: n });
+    }
+    // Gutscheine: anzeigen, anlegen, (de)aktivieren, löschen
+    if (p === '/api/admin/coupons' && req.method === 'GET') {
+      const { results } = await env.DB.prepare(`SELECT c.*, (SELECT COUNT(*) FROM bookings b WHERE b.coupon = c.code AND b.${COUPON_USED}) AS uses FROM coupons c ORDER BY c.active DESC, c.created_at DESC`).all();
+      return json(200, { coupons: results.map(couponRow), today: todayYMD(),
+        services: Object.entries(CONFIG.services).map(([id, s]) => ({ id, label: s.label, price: s.price })) });
+    }
+    if (p === '/api/admin/coupons' && req.method === 'POST') {
+      let body;
+      try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+      const code = normCoupon(body.code), amount = Math.round(Number(body.amount) * 100) / 100;
+      const services = [...new Set((Array.isArray(body.services) ? body.services : []).filter((s) => CONFIG.services[s]))];
+      const validUntil = body.validUntil ? str(body.validUntil, 10) : null;
+      const maxUses = body.maxUses === '' || body.maxUses == null ? null : Number(body.maxUses);
+      if (!COUPON_RE.test(code)) return json(400, { error: 'Code: 3–30 Zeichen, nur Buchstaben, Ziffern, - und _.' });
+      if (!(amount > 0) || amount > 1000) return json(400, { error: 'Bitte einen Rabatt zwischen 0,01 und 1000 € angeben.' });
+      if (!services.length) return json(400, { error: 'Bitte mindestens eine Leistung auswählen.' });
+      if (validUntil && !/^\d{4}-\d{2}-\d{2}$/.test(validUntil)) return json(400, { error: 'Ungültiges Ablaufdatum.' });
+      if (maxUses != null && (!Number.isInteger(maxUses) || maxUses < 1)) return json(400, { error: 'Max. Einlösungen: ganze Zahl ab 1 oder leer.' });
+      try {
+        await env.DB.prepare('INSERT INTO coupons (code, amount, services, active, valid_until, max_uses, note, created_at) VALUES (?, ?, ?, 1, ?, ?, ?, ?)')
+          .bind(code, amount, services.join(','), validUntil, maxUses, str(body.note, 200) || null, new Date().toISOString()).run();
+      } catch (e) {
+        if (String(e.message).includes('UNIQUE') || String(e.message).includes('PRIMARY')) return json(409, { error: 'Diesen Code gibt es schon.' });
+        throw e;
+      }
+      return json(200, { ok: true, code });
+    }
+    const cpm = p.match(/^\/api\/admin\/coupons\/([A-Za-z0-9_-]{3,30})$/);
+    if (cpm && req.method === 'PATCH') {
+      let body;
+      try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+      const r = await env.DB.prepare('UPDATE coupons SET active = ? WHERE code = ?').bind(body.active ? 1 : 0, normCoupon(cpm[1])).run();
+      if (!r.meta?.changes) return json(404, { error: 'Gutschein nicht gefunden.' });
+      return json(200, { ok: true });
+    }
+    if (cpm && req.method === 'DELETE') {
+      // Bestehende Buchungen behalten ihren festgeschriebenen Rabatt
+      await env.DB.prepare('DELETE FROM coupons WHERE code = ?').bind(normCoupon(cpm[1])).run();
+      return json(200, { ok: true });
     }
     // Bewertungsanfragen: Liste der Kandidaten bzw. Versand an ausgewählte Buchungen
     if (p === '/api/admin/review-invites' && req.method === 'GET') {
