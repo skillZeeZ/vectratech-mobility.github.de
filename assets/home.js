@@ -1,7 +1,7 @@
 (function(){
   // Weitere Sprachen kommen aus lang/<code>.js (window.LANDING_I18N[code] = { dict, meta, wa })
   var EXTRA = window.LANDING_I18N || {};
-  var LANG_NAMES = { de: "Sprache: Deutsch", en: "Language: English", pl: "Język: polski", ru: "Язык: русский", hr: "Jezik: BKS", sq: "Gjuha: shqip", it: "Lingua: italiano", es: "Idioma: español" };
+  var LANG_NAMES = { de: "Sprache: Deutsch", en: "Language: English", pl: "Język: polski", ru: "Язык: русский", hr: "Jezik: BKS", sq: "Gjuha: shqip", it: "Lingua: italiano", es: "Idioma: español", nl: "Taal: Nederlands", ar: "اللغة: العربية" };
   var WA = "4962197506705";
   var WA_TEXT = {
     de: "Hallo, ich möchte prüfen lassen, ob es bei meinem BMW geht.",
@@ -161,6 +161,7 @@
       a.setAttribute("href", lang === "de" ? a.getAttribute("data-href-de") : a.getAttribute("data-href-en").replace("lang=en", "lang=" + lang));
     });
     document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
     var meta = x ? x.meta : META[lang];
     document.title = meta.title;
     var md = document.querySelector('meta[name="description"]');

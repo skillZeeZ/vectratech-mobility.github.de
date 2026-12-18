@@ -308,6 +308,7 @@ function customerDetails(env, b, origin, L = normLang(b.lang)) {
     ...(b.location === 'vorort' ? meetingLines(L) : []),
     ...(b.vin ? [`${m(L, 'lblVin')}: ${b.vin}`] : []),
     `${m(L, 'lblPrice')}: ${euro(bookingPrice(b))}${paid ? m(L, 'paidSuffix') : b.payment_status === 'angezahlt' ? m(L, b.location === 'remote' ? 'depositPaidRemoteSuffix' : 'depositPaidSuffix', { paid: euro(amountDue(b)), rest: euro(restDue(b)) }) : isDeposit(b) ? m(L, 'depositDueSuffix', { paid: euro(amountDue(b)), rest: euro(restDue(b)) }) : b.pay_method === 'vorort' ? m(L, 'payOnSiteSuffix') : ''}`,
+    KU_NOTE[L] || KU_NOTE.de,
     ...(bookingDiscount(b) ? [`${m(L, 'lblCoupon')}: ${b.coupon} (−${euro(bookingDiscount(b))})`] : []),
     ...(isDeposit(b) ? [m(L, 'depositNote')] : []),
     `${m(L, 'lblCode')}: ${b.code}`,
@@ -501,6 +502,7 @@ async function notifyCompleted(env, b) {
     `${m(L, 'lblLocation')}: ${locationText(b, L)}`,
     ...(b.vin ? [`${m(L, 'lblVin')}: ${b.vin}`] : []),
     `${m(L, 'lblPrice')}: ${euro(bookingPrice(b))}${paid ? m(L, 'paidSuffix') : ` – ${m(L, 'unpaidSuffix')}`}`,
+    KU_NOTE[L] || KU_NOTE.de,
     `${m(L, 'lblCode')}: ${b.code}`,
   ].join('\n');
   return sendOne(env, customerMail(env, b, bilingual(b, (L) => m(L, 'subjDone'),
@@ -773,11 +775,13 @@ const KU_NOTE = {
   de: 'Gemäß § 19 UStG wird keine Umsatzsteuer berechnet (Kleinunternehmerregelung).',
   en: 'No VAT is charged under the German small business scheme (§ 19 UStG).',
   pl: 'Zgodnie z § 19 niemieckiej ustawy o VAT (UStG) nie naliczamy podatku VAT (zwolnienie dla małych przedsiębiorców).',
-  ru: 'НДС не начисляется согласно § 19 UStG (особый режим для малого бизнеса в Германии).',
+  ru: 'НДС не начисляется согласно § 19 UStG (немецкий режим для малого предпринимательства).',
   hr: 'PDV se ne obračunava prema § 19 UStG (njemački režim za male poduzetnike).',
   sq: 'Nuk llogaritet TVSH sipas § 19 UStG (regjimi gjerman për bizneset e vogla).',
   it: 'IVA non applicata ai sensi del § 19 UStG (regime tedesco per piccole imprese).',
   es: 'No se aplica IVA conforme al § 19 UStG (régimen alemán de pequeñas empresas).',
+  nl: 'Er wordt geen btw in rekening gebracht op grond van § 19 UStG (Duitse kleineondernemersregeling).',
+  ar: 'لا تُحتسب ضريبة القيمة المضافة وفقاً لـ § 19 من قانون ضريبة المبيعات الألماني (UStG) (نظام المشروعات الصغيرة في ألمانيا).',
 };
 // Stripe-Checkout-Sessions beginnen mit cs_, alles andere ist ein SumUp-Checkout
 const isStripeId = (id) => /^cs_(live|test)_[A-Za-z0-9]+$/.test(String(id || ''));
@@ -791,7 +795,7 @@ const stripe = (env, path, params) => fetch(`https://api.stripe.com/v1${path}`, 
   headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, ...(params ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) },
   ...(params ? { body: new URLSearchParams(params).toString() } : {}),
 });
-const STRIPE_LOCALES = { de: 'de', en: 'en', pl: 'pl', ru: 'ru', hr: 'hr', it: 'it', es: 'es' };
+const STRIPE_LOCALES = { de: 'de', en: 'en', pl: 'pl', ru: 'ru', hr: 'hr', it: 'it', es: 'es', nl: 'nl' };
 async function stripeCheckout(env, b, back, origin) {
   const params = {
     mode: 'payment',
@@ -1942,6 +1946,29 @@ async function handle(req, env, ctx) {
     }
 
     // LiveCockpit-Generator: FIN -> Freigabecode + MGU-Store-Link, optional direkt freischalten
+    // Alle aktuell freigeschalteten Fahrzeuge (öffentliche Liste im livecockpit-Repo) mit FIN, soweit bekannt
+    if (p === '/api/admin/livecockpit/unlocked' && req.method === 'GET') {
+      const res = await fetch('https://raw.githubusercontent.com/' + LC_REPO + '/main/allowlist/vehicles.json?t=' + Date.now(), { headers: { 'User-Agent': 'vectratech-termine' } }).catch(() => null);
+      const list = res && res.ok ? await res.json().catch(() => null) : null;
+      if (!list || !Array.isArray(list.vehicles)) return json(502, { error: 'Freigabeliste von GitHub nicht abrufbar.' });
+      const known = {};
+      const { results: bs } = await env.DB.prepare("SELECT code, name, vin, date, service FROM bookings WHERE vin IS NOT NULL AND vin != '' AND status != 'blockiert'").all();
+      for (const b of bs) { if (!VIN_RE.test(b.vin)) continue; const c = await lcCode(b.vin); (known[c] ||= { vin: b.vin, bookings: [] }).bookings.push({ code: b.code, name: b.name, date: b.date, service: serviceLabel(b.service) }); }
+      try { for (const x of (await env.DB.prepare('SELECT code, vin, note FROM lc_vins').all()).results) (known[x.code] ||= { vin: x.vin, bookings: [] }).note = x.note; } catch { /* Tabelle fehlt noch */ }
+      const vehicles = list.vehicles.map((v) => ({ code: lcFormat(v.code), label: v.label || '', added: v.added || '', channel: v.channel || '', ...(known[v.code] || {}) }))
+        .sort((a, b) => String(b.added).localeCompare(String(a.added)));
+      return json(200, { vehicles, seq: list.seq || null });
+    }
+    // FIN zu einem freigeschalteten Code nachtragen (nur wenn sie zum Code passt)
+    if (p === '/api/admin/livecockpit/unlocked' && req.method === 'POST') {
+      let body;
+      try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+      const vin = str(body.vin, 30).toUpperCase().replace(/[\s-]/g, ''), code = str(body.code, 20).toUpperCase().replace(/-/g, '');
+      if (!VIN_RE.test(vin)) return json(400, { error: 'Bitte eine gültige FIN eingeben (17 Zeichen, ohne I, O, Q).' });
+      if ((await lcCode(vin)) !== code) return json(400, { error: 'Diese FIN gehört nicht zu diesem Freischalt-Code.' });
+      await env.DB.prepare('INSERT OR REPLACE INTO lc_vins (code, vin, note, created_at) VALUES (?, ?, ?, ?)').bind(code, vin, str(body.note, 40) || null, new Date().toISOString()).run();
+      return json(200, { ok: true });
+    }
     if (p === '/api/admin/livecockpit/generate' && req.method === 'POST') {
       let body;
       try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
@@ -1956,6 +1983,8 @@ async function handle(req, env, ctx) {
         const r = await lcDispatch(env, code, label);
         if (!r.ok) return json(502, { error: 'GitHub ' + r.status + ': ' + (await r.text()).slice(0, 160) });
         out.approved = true;
+        // FIN nur intern merken (für die Liste „Freigeschaltete VINs“)
+        await env.DB.prepare('INSERT OR REPLACE INTO lc_vins (code, vin, note, created_at) VALUES (?, ?, ?, ?)').bind(code, vin, str(body.label, 40) || null, new Date().toISOString()).run().catch(() => {});
       }
       return json(200, out);
     }
@@ -2222,12 +2251,12 @@ async function handle(req, env, ctx) {
 }
 
 // Bewertungen übersetzen mit Claude (Anthropic API). Ergebnis wird in review_translations zwischengespeichert.
-const LANG_NAMES = { de: 'German', en: 'English', pl: 'Polish', ru: 'Russian', hr: 'Croatian', sq: 'Albanian', it: 'Italian', es: 'Spanish' };
+const LANG_NAMES = { de: 'German', en: 'English', pl: 'Polish', ru: 'Russian', hr: 'Croatian', sq: 'Albanian', it: 'Italian', es: 'Spanish', nl: 'Dutch', ar: 'Arabic (Modern Standard)' };
 async function translateReview(env, text, from, to) {
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
   const res = await client.beta.messages.create({
     model: 'claude-opus-5-5',
-    max_tokens: 2000,
+    max_tokens: 16000,
     output_config: { effort: 'low' },
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
@@ -2236,7 +2265,7 @@ async function translateReview(env, text, from, to) {
       + 'Do not add, explain, censor or summarize anything. Output only the translated review text, nothing else.',
     messages: [{ role: 'user', content: `Translate this review from ${LANG_NAMES[from]} to ${LANG_NAMES[to]}:\n\n<review>\n${text}\n</review>` }],
   });
-  if (res.stop_reason === 'refusal') throw new Error('abgelehnt');
+  if (res.stop_reason !== 'end_turn') throw new Error('unvollständig: ' + res.stop_reason); // nichts Halbes zwischenspeichern
   const out = res.content.filter((b) => b.type === 'text').map((b) => b.text).join('').trim()
     .replace(/^<review>\s*|\s*<\/review>$/g, '').trim();
   if (!out) throw new Error('leer');

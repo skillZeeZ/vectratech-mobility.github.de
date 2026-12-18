@@ -587,3 +587,23 @@ html.warping .card { animation: warpShake .9s ease-in-out; }
 .coupon-msg { margin: -8px 0 12px; font-size: 13px; color: var(--ok); }
 .coupon-msg:empty { display: none; }
 .coupon-msg.bad { color: var(--bad); }
+
+/* Arabisch (dir=rtl) */
+[dir=rtl] .slot, [dir=rtl] .consent { text-align: right; }
+[dir=rtl] .slot .tag { right: auto; left: 12px; }
+[dir=rtl] .field label { left: auto; right: 16px; }
+[dir=rtl] .dlg-close { right: auto; left: 14px; }
+[dir=rtl] .requirements ul { padding-left: 0; padding-right: 20px; }
+[dir=rtl] .pay-brand { margin-left: 0; margin-right: .55em; }
+[dir=rtl] .summary.ticket { padding-right: 16px; padding-left: 128px; }
+[dir=rtl] .ticket-tag { right: auto; left: 0; border-left: 0; border-right: 2px dashed rgba(233,161,91,.45); }
+[dir=rtl] input[type=tel], [dir=rtl] input[type=email], [dir=rtl] #vin, [dir=rtl] #coupon, [dir=rtl] #zip { direction: ltr; text-align: right; }
+@media (max-width: 640px) {
+  [dir=rtl] .summary.ticket { padding-left: 16px; }
+  [dir=rtl] .ticket-tag { border-right: 0; }
+  [dir=rtl] .ticket-tag small { margin-left: 0; margin-right: auto; }
+}
+[dir=rtl] #prevMonth span, [dir=rtl] #nextMonth span { display: inline-block; transform: scaleX(-1); }
+/* Arabische Schrift: keine Laufweite (sonst reißen die verbundenen Buchstaben auseinander) */
+html[lang=ar] *, html[lang=ar] *::before, html[lang=ar] *::after { letter-spacing: normal !important; }
+[dir=rtl] .select-field select { padding: 22px 16px 8px 40px; background-position: 15px 50%, 20px 50%; }
