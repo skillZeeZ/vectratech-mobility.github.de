@@ -15,9 +15,9 @@ const CONFIG = {
   timezone: 'Europe/Berlin',
   // Buchbare Leistungen (id -> Text + Preis in €). Die ids werden gespeichert, also nicht nachträglich umbenennen.
   services: {
-    mgu_standard: { label: 'Installation MGU-Store inkl. CarPlay Standard View', price: 89 },
-    mgu_fullscreen: { label: 'Installation MGU-Store inkl. CarPlay Fullscreen View (nur iDrive 7)', price: 119, needsVin: true },
-    fullscreen_only: { label: 'Freischaltung CarPlay Fullscreen View (nur iDrive 7)', price: 45, needsVin: true,
+    mgu_standard: { label: 'Installation MGU-Store inkl. CarPlay & Android Auto Standard View', price: 89 },
+    mgu_fullscreen: { label: 'Installation MGU-Store inkl. CarPlay & Android Auto Fullscreen View (nur iDrive 7)', price: 119, needsVin: true },
+    fullscreen_only: { label: 'Freischaltung CarPlay & Android Auto Fullscreen View (nur iDrive 7)', price: 45, needsVin: true,
       note: 'Voraussetzung: MGU-Store ist bereits installiert', noteEn: 'Requires MGU-Store to be installed already' },
   },
   rescheduleCutoffHours: 24, // Kunden können bis so viele Stunden vor dem Termin selbst verschieben
@@ -26,9 +26,9 @@ const CONFIG = {
   paymentHoldMinutes: 30,
 };
 const SERVICE_EN = {
-  mgu_standard: 'MGU-Store installation incl. CarPlay Standard View',
-  mgu_fullscreen: 'MGU-Store installation incl. CarPlay Fullscreen View (iDrive 7 only)',
-  fullscreen_only: 'CarPlay Fullscreen View unlock (iDrive 7 only)',
+  mgu_standard: 'MGU-Store installation incl. CarPlay & Android Auto Standard View',
+  mgu_fullscreen: 'MGU-Store installation incl. CarPlay & Android Auto Fullscreen View (iDrive 7 only)',
+  fullscreen_only: 'CarPlay & Android Auto Fullscreen View unlock (iDrive 7 only)',
 };
 const serviceLabel = (id, lang) => (!CONFIG.services[id] ? '' : lang ? m(normLang(lang), `svc_${id}`) : CONFIG.services[id].label);
 const servicePrice = (id) => CONFIG.services[id]?.price || 0;

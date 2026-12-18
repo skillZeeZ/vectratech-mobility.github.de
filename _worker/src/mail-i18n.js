@@ -69,9 +69,9 @@ export const MAIL = {
     locRemote: 'Remote (online)',
     requirements: 'Bitte halte für die Installation bereit: ein ENET-Kabel, einen Laptop mit Windows 10 oder 11 und eine stabile Internetverbindung am Fahrzeug (z. B. Handy-Hotspot).',
     binding: 'Die Buchung ist verbindlich. Du kannst den Termin bis {h} Stunden vorher selbst verschieben; eine Stornierung ist nicht vorgesehen. Geld zurück, falls die Installation an deinem Fahrzeug technisch nicht funktioniert; keine Erstattung bei Kompatibilitätsproblemen einzelner Apps von Drittanbietern.',
-    svc_mgu_standard: 'Installation MGU-Store inkl. CarPlay Standard View',
-    svc_mgu_fullscreen: 'Installation MGU-Store inkl. CarPlay Fullscreen View (nur iDrive 7)',
-    svc_fullscreen_only: 'Freischaltung CarPlay Fullscreen View (nur iDrive 7)',
+    svc_mgu_standard: 'Installation MGU-Store inkl. CarPlay & Android Auto Standard View',
+    svc_mgu_fullscreen: 'Installation MGU-Store inkl. CarPlay & Android Auto Fullscreen View (nur iDrive 7)',
+    svc_fullscreen_only: 'Freischaltung CarPlay & Android Auto Fullscreen View (nur iDrive 7)',
     noteMguStore: 'Voraussetzung: MGU-Store ist bereits installiert',
   },
   en: {
@@ -138,9 +138,9 @@ export const MAIL = {
     locRemote: 'Remote (online)',
     requirements: 'Please have ready for the installation: an ENET cable, a laptop with Windows 10 or 11 and a stable internet connection at the car (e.g. a phone hotspot).',
     binding: 'This booking is binding. You can reschedule it yourself up to {h} hours in advance; cancellation is not offered. Money back if the installation does not work on your car; no refund for compatibility issues of individual third-party apps.',
-    svc_mgu_standard: 'MGU-Store installation incl. CarPlay Standard View',
-    svc_mgu_fullscreen: 'MGU-Store installation incl. CarPlay Fullscreen View (iDrive 7 only)',
-    svc_fullscreen_only: 'CarPlay Fullscreen View unlock (iDrive 7 only)',
+    svc_mgu_standard: 'MGU-Store installation incl. CarPlay & Android Auto Standard View',
+    svc_mgu_fullscreen: 'MGU-Store installation incl. CarPlay & Android Auto Fullscreen View (iDrive 7 only)',
+    svc_fullscreen_only: 'CarPlay & Android Auto Fullscreen View unlock (iDrive 7 only)',
     noteMguStore: 'Requires MGU-Store to be installed already',
   },
   pl: {
@@ -207,9 +207,9 @@ export const MAIL = {
     "locRemote": "Zdalnie (online)",
     "requirements": "Przygotuj na instalację: kabel ENET, laptop z Windows 10 lub 11 oraz stabilne połączenie z internetem przy samochodzie (np. hotspot z telefonu).",
     "binding": "Rezerwacja jest wiążąca. Możesz samodzielnie przełożyć termin najpóźniej {h} godz. wcześniej; anulowanie nie jest przewidziane. Zwrot pieniędzy, jeśli instalacja w Twoim samochodzie nie zadziała z przyczyn technicznych; brak zwrotu w przypadku problemów z kompatybilnością poszczególnych aplikacji innych firm.",
-    "svc_mgu_standard": "Instalacja MGU-Store z CarPlay Standard View",
-    "svc_mgu_fullscreen": "Instalacja MGU-Store z CarPlay Fullscreen View (tylko iDrive 7)",
-    "svc_fullscreen_only": "Odblokowanie CarPlay Fullscreen View (tylko iDrive 7)",
+    "svc_mgu_standard": "Instalacja MGU-Store z CarPlay & Android Auto Standard View",
+    "svc_mgu_fullscreen": "Instalacja MGU-Store z CarPlay & Android Auto Fullscreen View (tylko iDrive 7)",
+    "svc_fullscreen_only": "Odblokowanie CarPlay & Android Auto Fullscreen View (tylko iDrive 7)",
     "noteMguStore": "Wymaga wcześniej zainstalowanego MGU-Store"
   },
   ru: {
@@ -276,9 +276,9 @@ export const MAIL = {
     "locRemote": "Удалённо (онлайн)",
     "requirements": "Пожалуйста, подготовьте к установке: кабель ENET, ноутбук с Windows 10 или 11 и стабильное интернет-соединение у автомобиля (например, точку доступа на телефоне).",
     "binding": "Запись является обязательной. Вы можете сами перенести её не позднее чем за {h} ч.; отмена не предусмотрена. Деньги вернём, если установка на ваш автомобиль технически не удалась; при проблемах совместимости отдельных сторонних приложений возврат не производится.",
-    "svc_mgu_standard": "Установка MGU-Store вкл. CarPlay Standard View",
-    "svc_mgu_fullscreen": "Установка MGU-Store вкл. CarPlay Fullscreen View (только iDrive 7)",
-    "svc_fullscreen_only": "Активация CarPlay Fullscreen View (только iDrive 7)",
+    "svc_mgu_standard": "Установка MGU-Store вкл. CarPlay & Android Auto Standard View",
+    "svc_mgu_fullscreen": "Установка MGU-Store вкл. CarPlay & Android Auto Fullscreen View (только iDrive 7)",
+    "svc_fullscreen_only": "Активация CarPlay & Android Auto Fullscreen View (только iDrive 7)",
     "noteMguStore": "Требуется уже установленный MGU-Store"
   },
   hr: {
@@ -345,9 +345,9 @@ export const MAIL = {
     "locRemote": "Na daljinu (online)",
     "requirements": "Za instalaciju pripremi: ENET kabel, laptop sa Windowsom 10 ili 11 i stabilnu internet vezu kod auta (npr. hotspot s telefona).",
     "binding": "Rezervacija je obavezujuća. Termin možeš sam/a premjestiti najkasnije {h} sati prije; otkazivanje nije predviđeno. Novac vraćamo ako instalacija na tvom vozilu tehnički ne radi; nema povrata novca zbog problema s kompatibilnošću pojedinih aplikacija trećih strana.",
-    "svc_mgu_standard": "Instalacija MGU-Store uklj. CarPlay Standard View",
-    "svc_mgu_fullscreen": "Instalacija MGU-Store uklj. CarPlay Fullscreen View (samo iDrive 7)",
-    "svc_fullscreen_only": "Otključavanje CarPlay Fullscreen View (samo iDrive 7)",
+    "svc_mgu_standard": "Instalacija MGU-Store uklj. CarPlay & Android Auto Standard View",
+    "svc_mgu_fullscreen": "Instalacija MGU-Store uklj. CarPlay & Android Auto Fullscreen View (samo iDrive 7)",
+    "svc_fullscreen_only": "Otključavanje CarPlay & Android Auto Fullscreen View (samo iDrive 7)",
     "noteMguStore": "Potrebno je da MGU-Store već bude instaliran"
   },
   sq: {
@@ -414,9 +414,9 @@ export const MAIL = {
     "locRemote": "Në distancë (online)",
     "requirements": "Për instalimin të lutem ki gati: një kabllo ENET, një laptop me Windows 10 ose 11 dhe një lidhje të qëndrueshme interneti te makina (p.sh. hotspot nga telefoni).",
     "binding": "Rezervimi është detyrues. Mund ta zhvendosësh takimin vetë deri {h} orë përpara; anulimi nuk ofrohet. Paratë kthehen nëse instalimi nuk funksionon teknikisht në makinën tënde; nuk ka rimbursim për probleme përputhshmërie të aplikacioneve të veçanta të palëve të treta.",
-    "svc_mgu_standard": "Instalim i MGU-Store përfshirë CarPlay Standard View",
-    "svc_mgu_fullscreen": "Instalim i MGU-Store përfshirë CarPlay Fullscreen View (vetëm iDrive 7)",
-    "svc_fullscreen_only": "Aktivizim i CarPlay Fullscreen View (vetëm iDrive 7)",
+    "svc_mgu_standard": "Instalim i MGU-Store përfshirë CarPlay & Android Auto Standard View",
+    "svc_mgu_fullscreen": "Instalim i MGU-Store përfshirë CarPlay & Android Auto Fullscreen View (vetëm iDrive 7)",
+    "svc_fullscreen_only": "Aktivizim i CarPlay & Android Auto Fullscreen View (vetëm iDrive 7)",
     "noteMguStore": "Kërkon që MGU-Store të jetë i instaluar tashmë"
   },
   it: {
@@ -483,9 +483,9 @@ export const MAIL = {
     "locRemote": "Da remoto (online)",
     "requirements": "Per l'installazione tieni pronti: un cavo ENET, un laptop con Windows 10 o 11 e una connessione internet stabile vicino all'auto (ad es. hotspot del telefono).",
     "binding": "La prenotazione è vincolante. Puoi spostare l'appuntamento da solo fino a {h} ore prima; la cancellazione non è prevista. Rimborso se l'installazione sulla tua auto non funziona per motivi tecnici; nessun rimborso per problemi di compatibilità di singole app di terze parti.",
-    "svc_mgu_standard": "Installazione MGU-Store con CarPlay Standard View",
-    "svc_mgu_fullscreen": "Installazione MGU-Store con CarPlay Fullscreen View (solo iDrive 7)",
-    "svc_fullscreen_only": "Sblocco CarPlay Fullscreen View (solo iDrive 7)",
+    "svc_mgu_standard": "Installazione MGU-Store con CarPlay & Android Auto Standard View",
+    "svc_mgu_fullscreen": "Installazione MGU-Store con CarPlay & Android Auto Fullscreen View (solo iDrive 7)",
+    "svc_fullscreen_only": "Sblocco CarPlay & Android Auto Fullscreen View (solo iDrive 7)",
     "noteMguStore": "Requisito: MGU-Store già installato"
   },
   es: {
@@ -552,9 +552,9 @@ export const MAIL = {
     "locRemote": "En remoto (online)",
     "requirements": "Para la instalación, ten preparado: un cable ENET, un portátil con Windows 10 u 11 y una conexión a internet estable junto al coche (p. ej. el hotspot del móvil).",
     "binding": "La reserva es vinculante. Puedes cambiar la cita tú mismo hasta {h} horas antes; no se contempla la cancelación. Te devolvemos el dinero si la instalación no funciona técnicamente en tu coche; no hay reembolso por problemas de compatibilidad de apps concretas de terceros.",
-    "svc_mgu_standard": "Instalación del MGU-Store con CarPlay Standard View",
-    "svc_mgu_fullscreen": "Instalación del MGU-Store con CarPlay Fullscreen View (solo iDrive 7)",
-    "svc_fullscreen_only": "Activación de CarPlay Fullscreen View (solo iDrive 7)",
+    "svc_mgu_standard": "Instalación del MGU-Store con CarPlay & Android Auto Standard View",
+    "svc_mgu_fullscreen": "Instalación del MGU-Store con CarPlay & Android Auto Fullscreen View (solo iDrive 7)",
+    "svc_fullscreen_only": "Activación de CarPlay & Android Auto Fullscreen View (solo iDrive 7)",
     "noteMguStore": "Requiere tener ya instalado el MGU-Store"
   },
   // __MORE_LANGS__
