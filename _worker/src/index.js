@@ -1,7 +1,6 @@
 // VectraTech Terminbuchung – Cloudflare Worker + D1 (Backend für die GitHub-Pages-Seite)
 // Port von ../server.js. Unterschiede: Zeitzone per Intl (Worker laufen in UTC), Admin-Login per
 // signiertem Bearer-Token (Cookies gehen zwischen github.io und workers.dev nicht), Rate-Limits in D1.
-import Anthropic from '@anthropic-ai/sdk';
 import { LANGS, LOCALES, LANG_NAMES_DE, normLang, m } from './mail-i18n.js';
 const mailText = m; // in handle() gibt es eine lokale Variable m
 // Mails per Resend (SMTP-Fallback), Zahlung per SumUp Hosted Checkout (im Voraus; vor Ort mit Karte).
@@ -1465,7 +1464,7 @@ async function handle(req, env, ctx) {
     if (from === to || !r.text) return json(200, { text: r.text, from, to });
     const hit = await env.DB.prepare('SELECT text FROM review_translations WHERE review_id = ? AND lang = ?').bind(r.id, to).first().catch(() => null);
     if (hit) return json(200, { text: hit.text, from, to });
-    if (!env.ANTHROPIC_API_KEY) return json(503, { error: 'Übersetzung nicht verfügbar.' });
+    if (!env.AI) return json(503, { error: 'Übersetzung nicht verfügbar.' });
     if (await limited(env, `tr:${ip}`, 30, 600_000)) return json(429, TOO_MANY);
     try {
       const text = await translateReview(env, r.text, from, to);
@@ -1685,6 +1684,23 @@ async function handle(req, env, ctx) {
     }
 
     // ── Bewertungen moderieren ──
+    // Übersetzungen einer Bewertung ansehen / von Hand korrigieren (leer = löschen, wird dann neu automatisch übersetzt)
+    const rtm = p.match(/^\/api\/admin\/reviews\/(\d+)\/translations$/);
+    if (rtm && req.method === 'GET') {
+      const r = await env.DB.prepare('SELECT id, text, lang FROM reviews WHERE id = ?').bind(Number(rtm[1])).first();
+      if (!r) return json(404, { error: 'Nicht gefunden.' });
+      const { results } = await env.DB.prepare('SELECT lang, text FROM review_translations WHERE review_id = ?').bind(r.id).all();
+      return json(200, { from: LANGS.includes(r.lang) ? r.lang : 'de', text: r.text, langs: LANGS, translations: Object.fromEntries(results.map((x) => [x.lang, x.text])) });
+    }
+    if (rtm && req.method === 'PUT') {
+      let body;
+      try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+      if (!LANGS.includes(body.lang)) return json(400, { error: 'Unbekannte Sprache.' });
+      const text = String(body.text || '').replace(/\r\n/g, '\n').trim().slice(0, 4000);
+      if (!text) await env.DB.prepare('DELETE FROM review_translations WHERE review_id = ? AND lang = ?').bind(Number(rtm[1]), body.lang).run();
+      else await env.DB.prepare('INSERT OR REPLACE INTO review_translations (review_id, lang, text, created_at) VALUES (?, ?, ?, ?)').bind(Number(rtm[1]), body.lang, text, new Date().toISOString()).run();
+      return json(200, { ok: true });
+    }
     if (p === '/api/admin/reviews' && req.method === 'GET') {
       const st = url.searchParams.get('status');
       const rows = (await env.DB.prepare(`SELECT * FROM reviews ${['neu', 'freigegeben', 'ausgeblendet'].includes(st) ? 'WHERE status = ?' : ''} ORDER BY created_at DESC LIMIT 300`)
@@ -2250,25 +2266,22 @@ async function handle(req, env, ctx) {
   return json(404, { error: 'Unbekannter Endpunkt.' });
 }
 
-// Bewertungen übersetzen mit Claude (Anthropic API). Ergebnis wird in review_translations zwischengespeichert.
+// Bewertungen übersetzen mit Cloudflare Workers AI (Gratis-Kontingent). Ergebnis wird in review_translations gespeichert;
+// im Admin lassen sich Übersetzungen ansehen und von Hand korrigieren.
 const LANG_NAMES = { de: 'German', en: 'English', pl: 'Polish', ru: 'Russian', hr: 'Croatian', sq: 'Albanian', it: 'Italian', es: 'Spanish', nl: 'Dutch', ar: 'Arabic (Modern Standard)' };
+const TR_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 async function translateReview(env, text, from, to) {
-  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
-  const res = await client.beta.messages.create({
-    model: 'claude-opus-5-5',
-    max_tokens: 16000,
-    output_config: { effort: 'low' },
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    system: 'You translate customer reviews for a website. The review was written by a customer of VectraTech, a small business that installs apps (CarPlay, Android Auto, etc.) on BMW infotainment systems. '
-      + 'Translate faithfully and naturally: keep the meaning, tone, informality and rating sentiment; quietly fix obvious typos while translating; keep names (people, brands, products) unchanged. '
-      + 'Do not add, explain, censor or summarize anything. Output only the translated review text, nothing else.',
-    messages: [{ role: 'user', content: `Translate this review from ${LANG_NAMES[from]} to ${LANG_NAMES[to]}:\n\n<review>\n${text}\n</review>` }],
+  const res = await env.AI.run(TR_MODEL, {
+    messages: [
+      { role: 'system', content: 'You translate customer reviews for a website. The review was written by a customer of VectraTech, a small business (a father and son) that installs apps (CarPlay, Android Auto, etc.) on BMW infotainment systems. '
+        + 'Translate faithfully and naturally into fluent, native-sounding ' + LANG_NAMES[to] + ': keep the meaning, tone, informality and sentiment; quietly fix obvious typos; keep names (people, brands, products) unchanged. '
+        + 'Do not add, explain, censor or summarize anything. Output only the translated review text, nothing else.' },
+      { role: 'user', content: `Translate this review from ${LANG_NAMES[from]} to ${LANG_NAMES[to]}:\n\n<review>\n${text}\n</review>` },
+    ],
+    max_tokens: 1024, temperature: 0.2,
   });
-  if (res.stop_reason !== 'end_turn') throw new Error('unvollständig: ' + res.stop_reason); // nichts Halbes zwischenspeichern
-  const out = res.content.filter((b) => b.type === 'text').map((b) => b.text).join('').trim()
-    .replace(/^<review>\s*|\s*<\/review>$/g, '').trim();
-  if (!out) throw new Error('leer');
+  const out = String(res?.response || '').trim().replace(/^<review>\s*|\s*<\/review>$/g, '').replace(/^["“„]|["”“]$/g, '').trim();
+  if (!out || out.length > text.length * 4 + 200) throw new Error('unbrauchbar');
   return out;
 }
 

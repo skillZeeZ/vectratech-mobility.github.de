@@ -3,6 +3,11 @@ main = "src/index.js"
 compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat"] # für worker-mailer (SMTP)
 
+# Workers AI: Übersetzung der Bewertungen (Gratis-Kontingent)
+[ai]
+binding = "AI"
+remote = true
+
 [vars]
 # Seiten, die die API aufrufen dürfen (Komma-getrennt). Für lokale Tests in .dev.vars überschreiben.
 ALLOWED_ORIGINS = "https://vectratech.de,https://www.vectratech.de,https://skillzeez.github.io"
