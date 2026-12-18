@@ -225,10 +225,7 @@
     <h2>Kundendaten bearbeiten</h2>
     <p class="muted" id="editInfo"></p>
     <div class="field select-field"><select id="editService"></select><label for="editService">Leistung</label></div>
-    <div class="seg" role="group" aria-label="Ort">
-      <button type="button" class="seg-btn" data-loc="remote">💻 Remote</button>
-      <button type="button" class="seg-btn" data-loc="vorort">📍 Vor Ort</button>
-    </div>
+    <p class="muted loc-line"><span id="editLocLine"></span> <button type="button" class="ghost small" id="editLocBtn">⇄ Ort umstellen</button></p>
     <div class="field"><input id="editName" maxlength="80" autocomplete="off" placeholder=" " required><label for="editName">Name</label></div>
     <div class="field-row new-two">
       <div class="field"><input id="editEmail" type="email" maxlength="120" autocomplete="off" placeholder=" "><label for="editEmail">E-Mail</label></div>
@@ -322,6 +319,21 @@
     <button class="primary" type="button" id="moveSave"><span class="label">Verschieben</span></button>
   </dialog>
 
+  <!-- Remote ⇄ vor Ort (mit Bezahlung) -->
+  <dialog id="locDlg">
+    <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
+    <h2 id="locTitle">Ort umstellen</h2>
+    <p class="muted" id="locInfo"></p>
+    <p id="locPay"></p>
+    <fieldset class="loc-choice" id="locPayWrap" hidden>
+      <legend>Bezahlung vor Ort</legend>
+      <label class="consent"><input type="radio" name="locOnsite" value="anzahlung" checked><span class="box" aria-hidden="true"></span><span id="locDepLabel">Anzahlung online, Rest beim Termin mit Karte</span></label>
+      <label class="consent"><input type="radio" name="locOnsite" value="vorort"><span class="box" aria-hidden="true"></span><span>Alles beim Termin mit Karte</span></label>
+    </fieldset>
+    <label class="consent"><input type="checkbox" id="locNotify" checked><span class="box" aria-hidden="true"></span><span>Kunden per Mail informieren (mit Bezahllink, falls nötig)</span></label>
+    <button class="primary" type="button" id="locSave"><span class="label">Umstellen</span></button>
+  </dialog>
+
   <!-- Nachricht an Kunden -->
   <dialog id="msgDlg">
     <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
@@ -349,6 +361,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="config.js"></script>
-  <script src="admin.js?v=20261218cp"></script>
+  <script src="admin.js?v=20261219loc"></script>
 </body>
 </html>

@@ -1,6 +1,7 @@
 // VectraTech Terminbuchung – Cloudflare Worker + D1 (Backend für die GitHub-Pages-Seite)
 // Port von ../server.js. Unterschiede: Zeitzone per Intl (Worker laufen in UTC), Admin-Login per
 // signiertem Bearer-Token (Cookies gehen zwischen github.io und workers.dev nicht), Rate-Limits in D1.
+import Anthropic from '@anthropic-ai/sdk';
 import { LANGS, LOCALES, LANG_NAMES_DE, normLang, m } from './mail-i18n.js';
 const mailText = m; // in handle() gibt es eine lokale Variable m
 // Mails per Resend (SMTP-Fallback), Zahlung per SumUp Hosted Checkout (im Voraus; vor Ort mit Karte).
@@ -306,7 +307,7 @@ function customerDetails(env, b, origin, L = normLang(b.lang)) {
     `${m(L, 'lblLocation')}: ${locationText(b, L)}`,
     ...(b.location === 'vorort' ? meetingLines(L) : []),
     ...(b.vin ? [`${m(L, 'lblVin')}: ${b.vin}`] : []),
-    `${m(L, 'lblPrice')}: ${euro(bookingPrice(b))}${paid ? m(L, 'paidSuffix') : b.payment_status === 'angezahlt' ? m(L, 'depositPaidSuffix', { paid: euro(amountDue(b)), rest: euro(restDue(b)) }) : isDeposit(b) ? m(L, 'depositDueSuffix', { paid: euro(amountDue(b)), rest: euro(restDue(b)) }) : b.pay_method === 'vorort' ? m(L, 'payOnSiteSuffix') : ''}`,
+    `${m(L, 'lblPrice')}: ${euro(bookingPrice(b))}${paid ? m(L, 'paidSuffix') : b.payment_status === 'angezahlt' ? m(L, b.location === 'remote' ? 'depositPaidRemoteSuffix' : 'depositPaidSuffix', { paid: euro(amountDue(b)), rest: euro(restDue(b)) }) : isDeposit(b) ? m(L, 'depositDueSuffix', { paid: euro(amountDue(b)), rest: euro(restDue(b)) }) : b.pay_method === 'vorort' ? m(L, 'payOnSiteSuffix') : ''}`,
     ...(bookingDiscount(b) ? [`${m(L, 'lblCoupon')}: ${b.coupon} (−${euro(bookingDiscount(b))})`] : []),
     ...(isDeposit(b) ? [m(L, 'depositNote')] : []),
     `${m(L, 'lblCode')}: ${b.code}`,
@@ -418,7 +419,68 @@ function notifyBooked(env, b, origin) {
       (L) => `${greet(b, L)}\n\n${m(L, 'introBooked')}\n\n${customerDetails(env, b, origin, L)}\n\n${bye(L)}`)),
     { to: ownerEmail(env), replyTo: b.email, subject: `Neue Buchung: ${whenText(b)} – ${serviceLabel(b.service)}`,
       text: `Neue Online-Buchung\n\n${ownerDetails(b)}` },
-  ]).finally(() => pushOwner(env, { title: '📅 Neue Buchung: ' + b.name, body: pushWhen(b), tag: 'b-' + b.code }));
+  ]).finally(() => pushOwner(env, { title: '📅 Neue Buchung: ' + b.name, body: pushWhen(b) + (b.visitor ? ' · 👤 ' + b.visitor : ''), tag: 'b-' + b.code }));
+}
+// Besucher-Spitzname für Admin-Pushes: gleiche Person (IP-Netz + Browser) bekommt am selben Tag denselben Namen,
+// damit man mehrere Klicks einer Person zuordnen kann. Nichts davon wird gespeichert; der Name wechselt täglich.
+const V_ADJ = ['Blauer', 'Roter', 'Grüner', 'Gelber', 'Lila', 'Oranger', 'Grauer', 'Weißer', 'Schwarzer', 'Goldener', 'Silberner', 'Türkiser', 'Brauner', 'Rosa', 'Bunter', 'Kleiner'];
+const V_NOUN = ['Fuchs', 'Bär', 'Wolf', 'Adler', 'Falke', 'Luchs', 'Dachs', 'Hirsch', 'Biber', 'Otter', 'Rabe', 'Igel', 'Tiger', 'Panther', 'Hase', 'Hai'];
+async function visitorTag(env, req, ip) {
+  const ua = req.headers.get('User-Agent') || '';
+  const day = new Date().toISOString().slice(0, 10);
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode('visitor|' + (env.CATALOG_PEPPER || env.ADMIN_PASSWORD || 'vt')), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const h = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${day}|${ip}|${ua}`)));
+  const os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '';
+  const br = /Edg\//.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : '';
+  const dev = [os, br].filter(Boolean).join('/');
+  return `${V_ADJ[h[0] % 16]} ${V_NOUN[h[1] % 16]} #${(h[2] * 256 + h[3]).toString(36).toUpperCase().padStart(2, '0').slice(-3)}${dev ? ' (' + dev + ')' : ''}`;
+}
+// Ort umgestellt (Admin): Kunde bekommt die aktualisierten Termindaten, ggf. mit Link für den Restbetrag
+function notifyLocation(env, b, origin, restUrl) {
+  const to = b.location === 'remote' ? 'Remote' : 'OnSite';
+  return sendMails(env, [customerMail(env, b, bilingual(b, (L) => m(L, 'subjTo' + to),
+    (L) => `${greet(b, L)}\n\n${m(L, 'introTo' + to)}\n\n${restUrl ? `${m(L, 'lblPayRest')} (${euro(restDue(b))}): ${restUrl}\n\n` : ''}${customerDetails(env, b, origin, L)}\n\n${bye(L)}`))]);
+}
+// Remote <-> vor Ort umstellen, inkl. Bezahlung:
+//  → remote: bezahlt bleibt bezahlt · angezahlt: Rest per Zahlungslink (Anzahlung bleibt angerechnet) · offen: voller Preis online über den Buchungslink
+//  → vor Ort: bezahlt bleibt bezahlt · angezahlt: Rest beim Termin (offener Rest-Link wird storniert) · offen: Anzahlung online oder alles vor Ort mit Karte
+async function switchLocation(env, ctx, b, to, opts, origin) {
+  if (b.location === to) return { error: 'Der Termin ist schon ' + (to === 'remote' ? 'remote.' : 'vor Ort.') };
+  if (b.checkout_id && !isSettled(b) && payEnabled(env)) b = (await markPaidIfPaid(env, ctx, b.checkout_id, origin)) || b; // vielleicht gerade bezahlt
+  const upd = { location: to }, log = [];
+  let restUrl = null;
+  if (b.payment_status === 'bezahlt') {
+    log.push('bereits bezahlt');
+  } else if (b.payment_status === 'angezahlt') {
+    if (to === 'remote') {
+      const linked = await restLinkedOf(env, b.code), rest = Math.round((restDue(b) - linked) * 100) / 100;
+      if (rest >= 1) {
+        if (!payEnabled(env)) return { error: 'Online-Zahlung ist nicht eingerichtet – der Restbetrag kann nicht per Link bezahlt werden.' };
+        const provider = autoProviderName(env, b, rest);
+        const ins = await env.DB.prepare('INSERT INTO extra_payments (booking_code, date, amount, title, status, provider, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+          .bind(b.code, b.date, rest, REST_TITLE, 'offen', provider, new Date().toISOString()).run();
+        restUrl = await extraUrl(env, origin, ins.meta.last_row_id);
+        log.push(`Rest ${euro(rest)} per Zahlungslink (${provider})`);
+      } else log.push('Rest bereits per Link');
+    } else {
+      const c = await env.DB.prepare("UPDATE extra_payments SET status = 'storniert' WHERE booking_code = ? AND title = ? AND status = 'offen'").bind(b.code, REST_TITLE).run();
+      log.push(`Rest ${euro(Math.max(0, restDue(b) - await restLinkedOf(env, b.code)))} beim Termin${c.meta?.changes ? ', offener Rest-Link storniert' : ''}`);
+    }
+  } else {
+    // noch nichts bezahlt: alte Checkout-Session schließen, damit nicht der alte Betrag gezahlt wird
+    if (isStripeId(b.checkout_id)) await stripeExpire(env, b.checkout_id).catch(() => {});
+    upd.checkout_id = null;
+    if (to === 'remote') { upd.pay_method = 'online'; log.push(`${euro(bookingPrice(b))} online über den Buchungslink`); }
+    else if (opts.onsitePay === 'vorort' || !payEnabled(env)) { upd.pay_method = 'vorort'; log.push(`${euro(bookingPrice(b))} vor Ort mit Karte`); }
+    else { upd.pay_method = 'anzahlung'; log.push(`Anzahlung ${euro(Math.min(DEPOSIT_EUR, bookingPrice(b)))} online, Rest vor Ort`); }
+  }
+  const keys = Object.keys(upd);
+  await env.DB.prepare(`UPDATE bookings SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE code = ?`).bind(...keys.map((k) => upd[k]), b.code).run();
+  const nb = { ...b, ...upd };
+  await addAdminLog(env, nb, `⇄ Umgestellt auf ${to === 'remote' ? 'remote' : 'vor Ort'}: ${log.join(', ')}`);
+  let mailed = false;
+  if (opts.notify && nb.email && mailEnabled(env)) mailed = (await notifyLocation(env, nb, origin, restUrl)).ok;
+  return { booking: await byCode(env, b.code), mailed, restUrl };
 }
 function notifyRescheduled(env, oldB, b, origin) {
   return sendMails(env, [
@@ -685,7 +747,14 @@ const depositWord = (lang) => m(normLang(lang), 'depositWord'); // eigener Name:
 const amountDue = (b) => (isDeposit(b) ? Math.min(DEPOSIT_EUR, bookingPrice(b)) : bookingPrice(b));
 const restDue = (b) => Math.max(0, bookingPrice(b) - amountDue(b));
 // Was beim Termin noch zu kassieren ist (Admin: Knopf „Rest kassieren“ → SumUp-App / Tap to Pay)
-const openOnSite = (b) => (b.payment_status === 'bezahlt' ? 0 : b.payment_status === 'angezahlt' ? restDue(b) : bookingPrice(b));
+// restLinked: Summe der Restbetrag-Links (bezahlt oder offen) – dieser Teil läuft online, nicht vor Ort
+const openOnSite = (b, restLinked = 0) => (b.payment_status === 'bezahlt' ? 0 : b.payment_status === 'angezahlt' ? Math.max(0, restDue(b) - restLinked) : bookingPrice(b));
+// Zahlungslink für den Rest, wenn ein angezahlter Vor-Ort-Termin auf remote umgestellt wird
+const REST_TITLE = 'Restbetrag (Umstellung auf Remote)';
+async function restLinkedOf(env, code) {
+  const r = await env.DB.prepare("SELECT SUM(amount) AS s FROM extra_payments WHERE booking_code = ? AND title = ? AND status IN ('bezahlt', 'offen')").bind(code, REST_TITLE).first().catch(() => null);
+  return Math.round((r?.s || 0) * 100) / 100;
+}
 // Online bezahlter Anteil (Stripe/SumUp-Checkout): Anzahlung bzw. voller Preis
 const onlinePaid = (b) => (b.checkout_id && isSettled(b) ? (isDeposit(b) ? amountDue(b) : bookingPrice(b)) : 0);
 // Tatsächlich eingegangen: voller Preis (bezahlt) bzw. Anzahlung (angezahlt)
@@ -1196,7 +1265,9 @@ async function handle(req, env, ctx) {
       if (String(e.message).includes('UNIQUE')) return json(409, TAKEN);
       throw e;
     }
-    if (!prepay) ctx.waitUntil(notifyBooked(env, booking, url.origin));
+    const visitor = await visitorTag(env, req, ip).catch(() => '');
+    if (visitor) ctx.waitUntil(addAdminLog(env, booking, `👤 Gebucht von Besucher „${visitor}“`).catch(() => {}));
+    if (!prepay) ctx.waitUntil(notifyBooked(env, { ...booking, visitor }, url.origin));
     return json(201, { ...publicBooking(booking, env, url.origin), label: slot.label, mailEnabled: mailEnabled(env) });
   }
 
@@ -1211,8 +1282,11 @@ async function handle(req, env, ctx) {
     // gegen Push-Flut: je Besucher 3 (bzw. 2 beim Formular) pro 10 Min., insgesamt 40 pro Stunde (Antwort bleibt immer gleich)
     if (await limited(env, `interest${form ? '-form' : ''}:${ip}`, form ? 2 : 3, 600_000) || await limited(env, 'interest', 40, 3_600_000)) return json(200, { ok: true });
     const svc = serviceLabel(str(body.service, 40)), L = LANGS.includes(body.lang) ? body.lang : 'de';
-    ctx.waitUntil(pushOwner(env, { title: form ? '✍️ Gibt gerade Daten ein (noch nicht gebucht)' : '👀 Termin ausgewählt (noch nicht gebucht)',
-      body: [whenText({ date, hour }), svc, L !== 'de' ? L.toUpperCase() : ''].filter(Boolean).join(' · '), tag: `i${form ? 'f' : ''}-${date}-${hour}` }).catch(() => {}));
+    const visitor = await visitorTag(env, req, ip).catch(() => '');
+    const n = Number.isInteger(body.n) && body.n > 1 && body.n < 100 ? body.n : 0; // wievielte Auswahl in dieser Sitzung
+    ctx.waitUntil(pushOwner(env, { title: (form ? '✍️ Gibt gerade Daten ein' : '👀 Termin ausgewählt') + (visitor ? ' · ' + visitor.replace(/ \(.*\)$/, '') : ''),
+      body: [whenText({ date, hour }), svc, L !== 'de' ? L.toUpperCase() : '', n ? `${n}. Auswahl` : '', visitor.match(/\((.*)\)$/)?.[1] || '', 'noch nicht gebucht'].filter(Boolean).join(' · '),
+      tag: `i${form ? 'f' : ''}-${date}-${hour}-${visitor.slice(0, 20)}` }).catch(() => {}));
     return json(200, { ok: true });
   }
 
@@ -1387,12 +1461,10 @@ async function handle(req, env, ctx) {
     if (from === to || !r.text) return json(200, { text: r.text, from, to });
     const hit = await env.DB.prepare('SELECT text FROM review_translations WHERE review_id = ? AND lang = ?').bind(r.id, to).first().catch(() => null);
     if (hit) return json(200, { text: hit.text, from, to });
-    if (!env.AI) return json(503, { error: 'Übersetzung nicht verfügbar.' });
+    if (!env.ANTHROPIC_API_KEY) return json(503, { error: 'Übersetzung nicht verfügbar.' });
     if (await limited(env, `tr:${ip}`, 30, 600_000)) return json(429, TOO_MANY);
     try {
-      const out = await env.AI.run('@cf/meta/m2m100-1.2b', { text: r.text, source_lang: from, target_lang: to });
-      const text = String(out?.translated_text || '').trim();
-      if (!text) throw new Error('leer');
+      const text = await translateReview(env, r.text, from, to);
       await env.DB.prepare('INSERT OR REPLACE INTO review_translations (review_id, lang, text, created_at) VALUES (?, ?, ?, ?)').bind(r.id, to, text, new Date().toISOString()).run().catch(() => {});
       return json(200, { text, from, to });
     } catch (e) {
@@ -1599,7 +1671,12 @@ async function handle(req, env, ctx) {
         const xs = await env.DB.prepare("SELECT booking_code, status, SUM(amount) AS sum FROM extra_payments WHERE status IN ('bezahlt', 'offen') GROUP BY booking_code, status").all();
         for (const r of xs.results) (extra[r.booking_code] ||= { extraPaid: 0, extraOpen: 0 })[r.status === 'bezahlt' ? 'extraPaid' : 'extraOpen'] = Math.round(r.sum * 100) / 100;
       } catch { /* Tabelle noch nicht angelegt */ }
-      const rows = await Promise.all(results.map(async (b) => ({ ...b, ...(extra[b.code] || {}), serviceLabel: serviceLabel(b.service), price: bookingPrice(b), openDue: b.status === 'blockiert' ? 0 : openOnSite(b), onlinePaid: onlinePaid(b), onlineProvider: b.checkout_id ? providerName(b.checkout_id) : null, unread: unread[b.code] || 0, ...(await lcInfo(env, b)) })));
+      const restLinked = {};
+      try {
+        const rs = await env.DB.prepare("SELECT booking_code, SUM(amount) AS s FROM extra_payments WHERE title = ? AND status IN ('bezahlt', 'offen') GROUP BY booking_code").bind(REST_TITLE).all();
+        for (const r of rs.results) restLinked[r.booking_code] = Math.round(r.s * 100) / 100;
+      } catch { /* Tabelle noch nicht angelegt */ }
+      const rows = await Promise.all(results.map(async (b) => ({ ...b, ...(extra[b.code] || {}), serviceLabel: serviceLabel(b.service), price: bookingPrice(b), openDue: b.status === 'blockiert' ? 0 : openOnSite(b, restLinked[b.code] || 0), onlinePaid: onlinePaid(b), onlineProvider: b.checkout_id ? providerName(b.checkout_id) : null, unread: unread[b.code] || 0, ...(await lcInfo(env, b)) })));
       return json(200, { bookings: rows });
     }
 
@@ -1748,7 +1825,7 @@ async function handle(req, env, ctx) {
       let body;
       try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
       const nb = { ...b, status: 'erledigt' };
-      if (body.paidOnSite && b.payment_status !== 'bezahlt') { nb.payment_status = 'bezahlt'; nb.paid_at = new Date().toISOString(); nb.onsite_amount = openOnSite(b); }
+      if (body.paidOnSite && b.payment_status !== 'bezahlt') { nb.payment_status = 'bezahlt'; nb.paid_at = new Date().toISOString(); nb.onsite_amount = openOnSite(b, await restLinkedOf(env, b.code)); }
       await env.DB.prepare('UPDATE bookings SET status = ?, payment_status = ?, paid_at = ?, onsite_amount = ? WHERE code = ?')
         .bind('erledigt', nb.payment_status || null, nb.paid_at || null, nb.onsite_amount ?? null, b.code).run();
       let mailed = false;
@@ -1771,7 +1848,7 @@ async function handle(req, env, ctx) {
       const tx = str(body.txCode, 64);
       if (!/^[A-Z0-9]{4,64}$/i.test(tx)) return json(400, { error: 'Ungültiger Transaktionscode.' });
       if (b.payment_status === 'bezahlt') return json(200, { ok: true, already: true, booking: b });
-      const due = openOnSite(b);
+      const due = openOnSite(b, await restLinkedOf(env, b.code));
       let checked = false;
       if (sumupEnabled(env)) {
         const r = await sumup(env, `/me/transactions?transaction_code=${encodeURIComponent(tx)}`);
@@ -1924,6 +2001,18 @@ async function handle(req, env, ctx) {
       return json(200, { ok: true, adminNote: note });
     }
 
+    const locm = p.match(/^\/api\/admin\/bookings\/([A-F0-9]{8})\/location$/);
+    if (locm && req.method === 'POST') {
+      const b = await byCode(env, locm[1]);
+      if (!b || b.status === 'blockiert') return json(404, { error: 'Buchung nicht gefunden.' });
+      if (b.status === 'erledigt') return json(400, { error: 'Der Auftrag ist schon abgeschlossen.' });
+      let body;
+      try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+      if (!['remote', 'vorort'].includes(body.to)) return json(400, { error: 'Bitte remote oder vor Ort wählen.' });
+      const r = await switchLocation(env, ctx, b, body.to, { notify: body.notify === true, onsitePay: body.onsitePay }, url.origin);
+      if (r.error) return json(400, { error: r.error });
+      return json(200, { ok: true, mailed: r.mailed, restUrl: r.restUrl });
+    }
     const xa = p.match(/^\/api\/admin\/bookings\/([A-F0-9]{8})\/extra$/);
     if (xa) {
       const b = await byCode(env, xa[1]);
@@ -2108,13 +2197,13 @@ async function handle(req, env, ctx) {
           }
           if (c.note !== undefined) next.note = str(c.note, 500) || null;
           if (c.service !== undefined) { next.service = str(c.service, 40); if (!serviceLabel(next.service)) return json(400, { error: 'Unbekannte Leistung.' }); }
-          if (c.location !== undefined) { if (!['remote', 'vorort'].includes(c.location)) return json(400, { error: 'Bitte remote oder vor Ort wählen.' }); next.location = c.location; }
+          if (c.location !== undefined && c.location !== (b.location === 'vorort' ? 'vorort' : 'remote')) return json(400, { error: 'Remote/vor Ort bitte über „Ort umstellen“ ändern (wegen der Bezahlung).' });
           if (c.lang !== undefined) { if (!LANGS.includes(c.lang)) return json(400, { error: 'Unbekannte Sprache.' }); next.lang = c.lang; }
           const LABELS = { name: 'Name', email: 'E-Mail', phone: 'Telefon', street: 'Straße', zip: 'PLZ', city: 'Ort', state: 'Bundesstaat', country: 'Land', vin: 'FIN', note: 'Anmerkung', service: 'Leistung', location: 'Ort (remote/vor Ort)', lang: 'Sprache' };
           const changed = Object.keys(next).filter((k) => (next[k] ?? '') !== (b[k] ?? ''));
           if (changed.length) {
             await env.DB.prepare(`UPDATE bookings SET ${changed.map((k) => `${k} = ?`).join(', ')} WHERE code = ?`).bind(...changed.map((k) => next[k]), b.code).run();
-            const svcNote = changed.includes('service') ? ` (${serviceLabel(b.service)} → ${serviceLabel(next.service)}, ${bookingPrice(next)} €)` : '';
+            const svcNote = changed.includes('service') ? ` (${serviceLabel(b.service)} → ${serviceLabel(next.service)}, ${bookingPrice({ ...b, ...next })} €)` : '';
             await addAdminLog(env, b, `✎ Daten geändert: ${changed.map((k) => LABELS[k]).join(', ')}${svcNote}`);
           }
         }
@@ -2130,6 +2219,28 @@ async function handle(req, env, ctx) {
   }
 
   return json(404, { error: 'Unbekannter Endpunkt.' });
+}
+
+// Bewertungen übersetzen mit Claude (Anthropic API). Ergebnis wird in review_translations zwischengespeichert.
+const LANG_NAMES = { de: 'German', en: 'English', pl: 'Polish', ru: 'Russian', hr: 'Croatian', sq: 'Albanian', it: 'Italian', es: 'Spanish' };
+async function translateReview(env, text, from, to) {
+  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+  const res = await client.beta.messages.create({
+    model: 'claude-opus-5-5',
+    max_tokens: 2000,
+    output_config: { effort: 'low' },
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    system: 'You translate customer reviews for a website. The review was written by a customer of VectraTech, a small business that installs apps (CarPlay, Android Auto, etc.) on BMW infotainment systems. '
+      + 'Translate faithfully and naturally: keep the meaning, tone, informality and rating sentiment; quietly fix obvious typos while translating; keep names (people, brands, products) unchanged. '
+      + 'Do not add, explain, censor or summarize anything. Output only the translated review text, nothing else.',
+    messages: [{ role: 'user', content: `Translate this review from ${LANG_NAMES[from]} to ${LANG_NAMES[to]}:\n\n<review>\n${text}\n</review>` }],
+  });
+  if (res.stop_reason === 'refusal') throw new Error('abgelehnt');
+  const out = res.content.filter((b) => b.type === 'text').map((b) => b.text).join('').trim()
+    .replace(/^<review>\s*|\s*<\/review>$/g, '').trim();
+  if (!out) throw new Error('leer');
+  return out;
 }
 
 export default {

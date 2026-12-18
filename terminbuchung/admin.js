@@ -276,6 +276,12 @@ function renderRow(b, i) {
     vb.title = 'Termin verschieben'; vb.setAttribute('aria-label', vb.title);
     vb.addEventListener('click', () => openMove(b));
     delWrap.append(vb);
+    if (b.status !== 'erledigt' && b.status !== 'reserviert') {
+      const lb = el('button', { className: 'del move', type: 'button', textContent: b.location === 'vorort' ? '💻' : '📍' });
+      lb.title = b.location === 'vorort' ? 'Auf Remote umstellen' : 'Auf vor Ort umstellen'; lb.setAttribute('aria-label', lb.title);
+      lb.addEventListener('click', () => openLoc(b));
+      delWrap.append(lb);
+    }
   }
   if (!blocked && b.status !== 'reserviert' && state.info?.payEnabled !== false) {
     const pb = el('button', { className: 'del msg', type: 'button', textContent: '€' });
@@ -368,10 +374,10 @@ const depositText = (b) => `30 € angezahlt · Rest ${Math.max(0, (b.price || 0
 function openDone(b) {
   doneBooking = b;
   $('#doneInfo').textContent = `${b.name} · ${fmtD(b.date)} ${pad(b.hour)}:00 · ${b.serviceLabel || ''}${b.price ? ` · ${b.price} €` : ''}`;
-  const unpaid = b.payment_status !== 'bezahlt';
+  const unpaid = b.payment_status !== 'bezahlt' && !(b.payment_status === 'angezahlt' && (b.openDue || 0) <= 0); // Rest evtl. schon per Zahlungslink
   $('#donePaidWrap').hidden = !unpaid;
   $('#donePaid').checked = unpaid && (b.pay_method === 'vorort' || b.payment_status === 'angezahlt');
-  $('#donePaidLabel').textContent = b.payment_status === 'angezahlt' ? `Restzahlung ${Math.max(0, (b.price || 0) - 30)} € vor Ort erhalten (Karte)` : 'Kartenzahlung vor Ort erhalten';
+  $('#donePaidLabel').textContent = b.payment_status === 'angezahlt' ? `Restzahlung ${b.openDue ?? Math.max(0, (b.price || 0) - 30)} € vor Ort erhalten (Karte)` : 'Kartenzahlung vor Ort erhalten';
   $('#doneNotify').checked = Boolean(b.email && state.mailEnabled);
   $('#doneNotify').disabled = !(b.email && state.mailEnabled);
   $('#doneDlg').showModal();
@@ -440,7 +446,7 @@ const EDIT_FIELDS = ['name', 'email', 'phone', 'vin', 'street', 'zip', 'city', '
 const byName = (a, b) => a[1].localeCompare(b[1], 'de');
 function setEditLoc(loc) {
   editLoc = loc;
-  document.querySelectorAll('#editDlg .seg-btn').forEach((x) => x.classList.toggle('active', x.dataset.loc === loc));
+  $('#editLocLine').textContent = loc === 'vorort' ? '📍 Vor Ort' : '💻 Remote';
 }
 function openEdit(b) {
   editBooking = b;
@@ -458,7 +464,7 @@ function openEdit(b) {
 async function saveEdit() {
   const btn = $('#editSave'); if (!editBooking || btn.disabled) return;
   const customer = Object.fromEntries(EDIT_FIELDS.map((f) => [f, $('#edit' + f[0].toUpperCase() + f.slice(1)).value]));
-  Object.assign(customer, { service: $('#editService').value, country: $('#editCountry').value, lang: $('#editLang').value, location: editLoc });
+  Object.assign(customer, { service: $('#editService').value, country: $('#editCountry').value, lang: $('#editLang').value });
   btn.disabled = true; btn.classList.add('loading');
   const r = await api(`/api/admin/bookings/${editBooking.code}`, { method: 'PATCH', body: JSON.stringify({ customer }) });
   btn.disabled = false; btn.classList.remove('loading');
@@ -467,8 +473,50 @@ async function saveEdit() {
   toast('Gespeichert ✓');
   load();
 }
-document.querySelectorAll('#editDlg .seg-btn').forEach((x) => x.addEventListener('click', () => setEditLoc(x.dataset.loc)));
+$('#editLocBtn').addEventListener('click', () => { const b = editBooking; $('#editDlg').close(); if (b) openLoc(b); });
 $('#editSave').addEventListener('click', saveEdit);
+
+// ───────── Remote ⇄ vor Ort umstellen (inkl. Bezahlung) ─────────
+let locBooking = null;
+function openLoc(b) {
+  locBooking = b;
+  const to = b.location === 'vorort' ? 'remote' : 'vorort';
+  const payOn = state.info?.payEnabled !== false, price = b.price || 0;
+  $('#locTitle').textContent = to === 'remote' ? 'Auf Remote umstellen' : 'Auf vor Ort umstellen';
+  $('#locInfo').textContent = `${b.name} · ${fmtD(b.date)} ${pad(b.hour)}:00 · ${b.location === 'vorort' ? '📍 vor Ort' : '💻 remote'} → ${to === 'remote' ? '💻 remote' : '📍 vor Ort'}`;
+  let txt, choice = false;
+  if (b.payment_status === 'bezahlt') txt = 'Schon voll bezahlt – an der Bezahlung ändert sich nichts.';
+  else if (b.payment_status === 'angezahlt') {
+    if (to === 'remote') txt = b.openDue >= 1
+      ? `Angezahlt. Remote kann nicht vor Ort mit Karte bezahlt werden: Für den Rest von ${eur(b.openDue)} wird ein Zahlungslink erstellt (Anzahlung bleibt angerechnet).`
+      : 'Angezahlt, der Rest ist schon über einen Zahlungslink abgedeckt.';
+    else txt = `Angezahlt. Der Rest wird beim Termin mit Karte bezahlt${b.extraOpen ? ', der offene Rest-Link wird storniert' : ''}.`;
+  } else if (to === 'remote') txt = payOn ? `Noch nicht bezahlt. Remote wird vorab bezahlt: Der Kunde zahlt ${eur(price)} online über seinen Bezahllink (steht in der Mail).` : `Noch nicht bezahlt (${eur(price)}). Online-Zahlung ist aus – bitte selbst klären.`;
+  else if (payOn) { txt = `Noch nicht bezahlt (${eur(price)}). Wie soll vor Ort bezahlt werden?`; choice = true; }
+  else txt = `Noch nicht bezahlt – ${eur(price)} werden beim Termin mit Karte bezahlt.`;
+  $('#locPay').textContent = txt;
+  $('#locPayWrap').hidden = !choice;
+  $('#locDepLabel').textContent = `Anzahlung ${eur(Math.min(30, price))} online, Rest ${eur(Math.max(0, price - 30))} beim Termin mit Karte`;
+  document.querySelector('#locDlg input[value="anzahlung"]').checked = true;
+  $('#locNotify').checked = Boolean(b.email && state.mailEnabled);
+  $('#locNotify').disabled = !(b.email && state.mailEnabled);
+  $('#locDlg').showModal();
+}
+async function saveLoc() {
+  const btn = $('#locSave'), b = locBooking; if (!b || btn.disabled) return;
+  const to = b.location === 'vorort' ? 'remote' : 'vorort';
+  const onsitePay = $('#locPayWrap').hidden ? undefined : document.querySelector('#locDlg input[name="locOnsite"]:checked').value;
+  btn.disabled = true; btn.classList.add('loading');
+  const r = await api(`/api/admin/bookings/${b.code}/location`, { method: 'POST', body: JSON.stringify({ to, onsitePay, notify: $('#locNotify').checked && !$('#locNotify').disabled }) });
+  btn.disabled = false; btn.classList.remove('loading');
+  if (!r.ok) return toast(r.data.error || 'Fehler', true);
+  $('#locDlg').close();
+  let msg = `Umgestellt auf ${to === 'remote' ? 'remote' : 'vor Ort'} ✓${r.data.mailed ? ' · Mail gesendet' : ''}`;
+  if (r.data.restUrl && !r.data.mailed) { try { await navigator.clipboard.writeText(r.data.restUrl); msg += ' · Rest-Zahlungslink kopiert'; } catch { msg += ' · Rest-Link: ' + r.data.restUrl; } }
+  toast(msg);
+  load();
+}
+$('#locSave').addEventListener('click', saveLoc);
 
 // ───────── Zahlungslink mit eigenem Betrag ─────────
 let payBooking = null, payMeta = { providers: [], stripeFrom: null }, payProvPick = null; // payProvPick: manuell gewählt, sonst günstigster
@@ -1433,6 +1481,7 @@ function renderLive() {
   if (b.email) { const m = el('button', { className: 'ghost small', type: 'button', textContent: '✉ Nachricht' }); m.addEventListener('click', () => openMsg(b, null)); acts.append(m); }
   if (b.status !== 'erledigt') { const d = el('button', { className: 'ghost small', type: 'button', textContent: '✓ Abschließen' }); d.addEventListener('click', () => openDone(b)); acts.append(d); }
   if (!cur) { const v = el('button', { className: 'ghost small', type: 'button', textContent: '⇄ Verschieben' }); v.addEventListener('click', () => openMove(b)); acts.append(v); }
+  if (b.status !== 'erledigt' && b.status !== 'reserviert') { const o = el('button', { className: 'ghost small', type: 'button', textContent: b.location === 'vorort' ? '💻 Auf Remote' : '📍 Auf vor Ort' }); o.addEventListener('click', () => openLoc(b)); acts.append(o); }
   if (b.vin) acts.append(vinLink(b, 'ghost small', '🔍 VIN prüfen'));
   { const e = el('button', { className: 'ghost small', type: 'button', textContent: '✎ Bearbeiten' }); e.addEventListener('click', () => openEdit(b)); acts.append(e); }
   if (b.status !== 'reserviert') { const z = el('button', { className: 'ghost small', type: 'button', textContent: '💶 Zahlungslink' }); z.addEventListener('click', () => openPay(b)); acts.append(z); }

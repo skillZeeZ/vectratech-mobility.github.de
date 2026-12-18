@@ -24,35 +24,36 @@
 
   // ───────── Liste ─────────
   var data = null, showAll = false;
+  var trCache = {}; // id|sprache -> übersetzter Text
   function card(r) {
-    var text = el('p', { textContent: r.text.length > 420 ? r.text.slice(0, 400).trimEnd() + ' …' : r.text });
-    if (r.lang) text.setAttribute('lang', r.lang);
+    var to = lang(), src = r.lang || 'de';
+    var cut = function (t) { return t.length > 420 ? t.slice(0, 400).trimEnd() + ' …' : t; };
+    var shown = r.text, showingTr = false;
+    var text = el('p', { textContent: cut(r.text) });
+    text.setAttribute('lang', src);
     var c = el('article', { className: 'rv-card' }, starsEl(r.rating), text);
-    var more = null;
-    if (r.text.length > 420) {
-      more = el('button', { type: 'button', className: 'rv-more-txt', textContent: S('rv_readmore') });
-      more.addEventListener('click', function () { text.textContent = r.text; more.remove(); more = null; relayout(); });
-      c.append(more);
-    }
-    // Übersetzen: nur wenn die Bewertung in einer anderen Sprache geschrieben wurde (maschinell, serverseitig zwischengespeichert)
-    var to = lang();
-    if (r.text && (r.lang || 'de') !== to) {
-      var tb = el('button', { type: 'button', className: 'rv-more-txt rv-tr', textContent: S('rv_translate') });
-      var original = null, before = null;
+    var more = el('button', { type: 'button', className: 'rv-more-txt', textContent: S('rv_readmore') });
+    more.hidden = r.text.length <= 420;
+    more.addEventListener('click', function () { text.textContent = shown; more.hidden = true; relayout(); });
+    c.append(more);
+    var show = function (t, l) { shown = t; text.textContent = cut(t); text.setAttribute('lang', l); more.hidden = t.length <= 420; };
+    // Andere Sprache: automatisch in der eingestellten Sprache anzeigen, darunter "Original anzeigen"
+    if (r.text && src !== to) {
+      var key = r.id + '|' + to, tr = r.tr || trCache[key];
+      var tb = el('button', { type: 'button', className: 'rv-more-txt rv-tr', textContent: S('rv_original') });
+      tb.hidden = true;
       tb.addEventListener('click', function () {
-        if (original !== null) { text.textContent = before; text.setAttribute('lang', r.lang || 'de'); original = null; tb.textContent = S('rv_translate'); relayout(); return; }
-        tb.disabled = true;
-        fetch(API + '/api/reviews/' + r.id + '/translate?to=' + encodeURIComponent(to))
-          .then(function (res) { return res.ok ? res.json() : Promise.reject(); })
-          .then(function (d) {
-            before = text.textContent; original = r.text;
-            if (more) { more.remove(); more = null; }
-            text.textContent = d.text; text.setAttribute('lang', to); tb.textContent = S('rv_original');
-          })
-          .catch(function () { tb.textContent = S('rv_tr_err'); })
-          .then(function () { tb.disabled = false; relayout(); });
+        if (showingTr) { show(r.text, src); tb.textContent = S('rv_translate'); }
+        else { show(trCache[key], to); tb.textContent = S('rv_original'); }
+        showingTr = !showingTr; relayout();
       });
       c.append(tb);
+      var apply = function (t) { trCache[key] = t; show(t, to); showingTr = true; tb.hidden = false; relayout(); };
+      if (tr) apply(tr);
+      else fetch(API + '/api/reviews/' + r.id + '/translate?to=' + encodeURIComponent(to))
+        .then(function (res) { return res.ok ? res.json() : Promise.reject(); })
+        .then(function (d) { if (d.text && lang() === to) apply(d.text); })
+        .catch(function () { /* dann bleibt das Original stehen */ });
     }
     if (r.images.length) {
       var pics = el('div', { className: 'rv-pics' });
