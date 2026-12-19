@@ -11,7 +11,7 @@ window.I18N.nl = {
   "couponInvalid": "Deze kortingscode is ongeldig of verlopen.",
   "priceWas": "(in plaats van € {old})",
   "termsShort": "Algemene voorwaarden",
-  "terms": "Ik ga akkoord met de <a href=\"../agb.html#en\" target=\"_blank\" rel=\"noopener\">algemene voorwaarden</a> en spreek in het bijzonder af: VectraTech werkt onafhankelijk van BMW en kan niet toezeggen dat fabrieksgaranties, verlengde garanties of occasiongaranties (bijv. BMW Premium Selection) na de installatie ongewijzigd blijven gelden. Na latere BMW-updates of bij afzonderlijke apps van andere aanbieders kan het gebeuren dat iets niet of maar gedeeltelijk werkt. *",
+  "terms": "Ik ga akkoord met de <a href=\"../agb.html#en\" target=\"_blank\" rel=\"noopener\">algemene voorwaarden</a> en spreek in het bijzonder af: VectraTech werkt onafhankelijk van BMW en kan niet toezeggen dat fabrieksgaranties, verlengde garanties of occasiongaranties (bijv. BMW Premium Selection) na de installatie ongewijzigd blijven gelden. *",
   "errTerms": "Accepteer de algemene voorwaarden en de informatie over de garantie.",
   "vatNote": "Alle prijzen zijn eindprijzen. Er wordt geen btw in rekening gebracht op grond van § 19 UStG (Duitse kleineondernemersregeling).",
   "earlyStart": "Ik verzoek uitdrukkelijk dat jullie al vóór het einde van de herroepingstermijn van 14 dagen met de geboekte dienst beginnen, als de afspraak binnen die termijn valt. Ik weet dat ik mijn herroepingsrecht verlies zodra jullie de dienst volledig hebben uitgevoerd. *",

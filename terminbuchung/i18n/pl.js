@@ -11,7 +11,7 @@ window.I18N.pl = {
   "couponInvalid": "Ten kod rabatowy jest nieprawidłowy lub wygasł.",
   "priceWas": "(zamiast {old} €)",
   "termsShort": "Regulamin",
-  "terms": "Akceptuję <a href=\"../agb.html#en\" target=\"_blank\" rel=\"noopener\">regulamin (AGB)</a> i wyraźnie uzgadniam: VectraTech działa niezależnie od BMW i nie gwarantuje, że gwarancja producenta, gwarancja przedłużona lub gwarancja na samochód używany (np. BMW Premium Selection) pozostanie niezmieniona po instalacji. Po aktualizacjach oprogramowania BMW lub w przypadku poszczególnych aplikacji innych firm oprogramowanie może nie działać lub działać tylko częściowo. *",
+  "terms": "Akceptuję <a href=\"../agb.html#en\" target=\"_blank\" rel=\"noopener\">regulamin (AGB)</a> i wyraźnie uzgadniam: VectraTech działa niezależnie od BMW i nie gwarantuje, że gwarancja producenta, gwarancja przedłużona lub gwarancja na samochód używany (np. BMW Premium Selection) pozostanie niezmieniona po instalacji. *",
   "errTerms": "Zaakceptuj regulamin i informację o gwarancji.",
   "vatNote": "Wszystkie ceny są cenami końcowymi. Zgodnie z § 19 niemieckiej ustawy o VAT (UStG) nie naliczamy podatku VAT (zwolnienie dla małych przedsiębiorców).",
   "earlyStart": "Wyraźnie żądam, abyście rozpoczęli zarezerwowaną usługę przed upływem 14-dniowego terminu na odstąpienie od umowy, jeśli termin wizyty przypada w tym okresie. Wiem, że tracę prawo odstąpienia od umowy, gdy usługa zostanie w pełni wykonana. *",

@@ -11,7 +11,7 @@ window.I18N.sq = {
   "couponInvalid": "Ky kod zbritjeje nuk është i vlefshëm ose ka skaduar.",
   "priceWas": "(në vend të {old} €)",
   "termsShort": "Kushtet e përgjithshme",
-  "terms": "Pranoj <a href=\"../agb.html#en\" target=\"_blank\" rel=\"noopener\">kushtet e përgjithshme (AGB)</a> dhe bie dakord shprehimisht: VectraTech punon i pavarur nga BMW dhe nuk garanton që garancia e prodhuesit, garancia e zgjatur ose garancia për makina të përdorura (p.sh. BMW Premium Selection) mbetet e pandryshuar pas instalimit. Pas përditësimeve të softuerit nga BMW ose me disa aplikacione të palëve të treta, softueri mund të mos funksionojë ose të funksionojë vetëm pjesërisht. *",
+  "terms": "Pranoj <a href=\"../agb.html#en\" target=\"_blank\" rel=\"noopener\">kushtet e përgjithshme (AGB)</a> dhe bie dakord shprehimisht: VectraTech punon i pavarur nga BMW dhe nuk garanton që garancia e prodhuesit, garancia e zgjatur ose garancia për makina të përdorura (p.sh. BMW Premium Selection) mbetet e pandryshuar pas instalimit. *",
   "errTerms": "Të lutem prano kushtet e përgjithshme dhe shënimin për garancinë.",
   "vatNote": "Të gjitha çmimet janë përfundimtare. Nuk llogaritet TVSH sipas § 19 UStG (regjimi gjerman për bizneset e vogla).",
   "earlyStart": "Kërkoj shprehimisht që të filloni shërbimin e rezervuar para përfundimit të afatit 14-ditor të tërheqjes, nëse takimi bie brenda këtij afati. E di që e humbas të drejtën e tërheqjes sapo shërbimi të jetë kryer plotësisht. *",
