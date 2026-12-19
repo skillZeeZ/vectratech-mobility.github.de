@@ -38,8 +38,9 @@
     feat_intro: "One installation, and your iDrive has its own app store with apps BMW never offered from the factory.",
     feat_main_h3: "Navigation in your cluster and head-up display",
     feat_main_p: "The map from Google Maps, Apple Maps or Waze (via CarPlay or Android Auto) shows up right in your instrument cluster and head-up display. Your eyes stay on the road.",
-    cluster_alt: "BMW gauge cluster with a Google Maps map in the middle",
-    cluster_caption: "A real photo from our 5 Series, not an animation.",
+    cluster_alt: "BMW gauge cluster showing the navigation map from CarPlay or Android Auto",
+    cluster_caption: "Real photos from a BMW with iDrive 7, not an animation.",
+    cl_sys: "Phone system", cl_map: "Maps app", cl_only_cp: "Apple Maps is only available with CarPlay.",
     apps_h3: "Plus more apps",
     app1: "Fault scanner", app1d: "Read fault codes, no OBD dongle needed.",
     app2: "Virtual dyno", app2d: "A power curve like on a real dyno.",
@@ -217,7 +218,7 @@
   if (!reduce && "IntersectionObserver" in window) {
     document.documentElement.classList.add("anim");
     var groups = [
-      [".sec-head", ""], [".feat-main", "rv-zoom"], [".apps li, .apps > *", ""], [".steps li", ""],
+      [".sec-head", ""], [".feat-main", "rv-scale"], [".apps li, .apps > *", ""], [".steps li", ""],
       [".plans .plan", ""], [".plan-facts li, .plan-facts > *", ""], [".refund", ""], [".needs", ""],
       [".compat > div", ""], [".unsure", ""], [".faq details", "rv-left"], [".cta .wrap > *", ""]
     ];
@@ -352,5 +353,44 @@
     var update = function(){ bar.classList.toggle("show", !heroVisible && !ctaVisible); };
     new IntersectionObserver(function(e){ heroVisible = e[0].isIntersecting; update(); }).observe(hero);
     if (cta) new IntersectionObserver(function(e){ ctaVisible = e[0].isIntersecting; update(); }).observe(cta);
+  }
+})();
+
+// Tacho-Vorschau: CarPlay / Android Auto × Karten-App (echte Fotos)
+(function () {
+  var box = document.getElementById("clDemo");
+  if (!box) return;
+  var sys = "cp", map = "gmaps", hintT;
+  var NAMES = { cp: "CarPlay", aa: "Android Auto", gmaps: "Google Maps", amaps: "Apple Maps", waze: "Waze" };
+  var sysBtns = box.querySelectorAll("[data-sys]"), mapBtns = box.querySelectorAll("[data-map]");
+  var hint = document.getElementById("clHint");
+  function render() {
+    if (sys === "aa" && map === "amaps") map = "gmaps";
+    sysBtns.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-sys") === sys)); });
+    mapBtns.forEach(function (b) {
+      var m = b.getAttribute("data-map");
+      b.setAttribute("aria-pressed", String(m === map));
+      if (m === "amaps") { if (sys === "aa") b.setAttribute("aria-disabled", "true"); else b.removeAttribute("aria-disabled"); }
+    });
+    var k = sys + "-" + map;
+    box.querySelectorAll(".cl-img").forEach(function (im) {
+      var on = im.getAttribute("data-k") === k;
+      im.classList.toggle("on", on);
+      if (on) { im.removeAttribute("aria-hidden"); im.loading = "eager"; } else im.setAttribute("aria-hidden", "true");
+    });
+    document.getElementById("clBadge").textContent = NAMES[sys] + " · " + NAMES[map];
+  }
+  sysBtns.forEach(function (b) { b.addEventListener("click", function () { sys = b.getAttribute("data-sys"); hint.hidden = true; render(); }); });
+  mapBtns.forEach(function (b) {
+    b.addEventListener("click", function () {
+      var m = b.getAttribute("data-map");
+      if (m === "amaps" && sys === "aa") { hint.hidden = false; clearTimeout(hintT); hintT = setTimeout(function () { hint.hidden = true; }, 4000); return; }
+      map = m; hint.hidden = true; render();
+    });
+  });
+  // Bilder vorladen, sobald der Bereich in Sicht kommt
+  if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (e) { if (e[0].isIntersecting) { box.querySelectorAll(".cl-img").forEach(function (im) { im.loading = "eager"; }); io.disconnect(); } }, { rootMargin: "300px" });
+    io.observe(box);
   }
 })();
