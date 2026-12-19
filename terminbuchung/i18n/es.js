@@ -11,7 +11,7 @@ window.I18N.es = {
   "couponInvalid": "Este código de descuento no es válido o ha caducado.",
   "priceWas": "(en lugar de {old} €)",
   "termsShort": "Condiciones generales",
-  "terms": "Acepto las <a href=\"../agb.html#en\" target=\"_blank\" rel=\"noopener\">condiciones generales (AGB)</a> y acuerdo expresamente: VectraTech trabaja de forma independiente de BMW y no garantiza que la garantía del fabricante, las garantías ampliadas o la garantía de vehículo usado (p. ej., BMW Premium Selection) sigan vigentes sin cambios tras la instalación. Tras actualizaciones de software de BMW o con algunas apps de terceros, el software puede no funcionar o funcionar solo en parte. *",
+  "terms": "Acepto las <a href=\"../agb.html#en\" target=\"_blank\" rel=\"noopener\">condiciones generales (AGB)</a> y acuerdo expresamente: VectraTech trabaja de forma independiente de BMW y no garantiza que la garantía del fabricante, las garantías ampliadas o la garantía de vehículo usado (p. ej., BMW Premium Selection) sigan vigentes sin cambios tras la instalación. *",
   "errTerms": "Acepta las condiciones generales y la nota sobre la garantía.",
   "vatNote": "Todos los precios son precios finales. No se aplica IVA conforme al § 19 UStG (régimen alemán de pequeñas empresas).",
   "earlyStart": "Solicito expresamente que empecéis el servicio reservado antes de que termine el plazo de desistimiento de 14 días, si la cita cae dentro de ese plazo. Sé que pierdo mi derecho de desistimiento una vez que el servicio se haya prestado por completo. *",

@@ -11,7 +11,7 @@ window.I18N.it = {
   "couponInvalid": "Questo codice sconto non è valido o è scaduto.",
   "priceWas": "(invece di {old} €)",
   "termsShort": "Condizioni generali",
-  "terms": "Accetto le <a href=\"../agb.html#en\" target=\"_blank\" rel=\"noopener\">condizioni generali (AGB)</a> e concordo espressamente: VectraTech opera in modo indipendente da BMW e non garantisce che la garanzia del costruttore, le estensioni di garanzia o la garanzia sull’usato (ad es. BMW Premium Selection) restino invariate dopo l’installazione. Dopo aggiornamenti software BMW o con singole app di terze parti, il software potrebbe non funzionare o funzionare solo in parte. *",
+  "terms": "Accetto le <a href=\"../agb.html#en\" target=\"_blank\" rel=\"noopener\">condizioni generali (AGB)</a> e concordo espressamente: VectraTech opera in modo indipendente da BMW e non garantisce che la garanzia del costruttore, le estensioni di garanzia o la garanzia sull’usato (ad es. BMW Premium Selection) restino invariate dopo l’installazione. *",
   "errTerms": "Accetta le condizioni generali e la nota sulla garanzia.",
   "vatNote": "Tutti i prezzi sono prezzi finali. IVA non applicata ai sensi del § 19 UStG (regime tedesco per piccole imprese).",
   "earlyStart": "Chiedo espressamente che iniziate il servizio prenotato prima della scadenza del periodo di recesso di 14 giorni, se l'appuntamento cade in questo periodo. Sono consapevole di perdere il diritto di recesso una volta che il servizio sia stato interamente eseguito. *",
