@@ -531,6 +531,7 @@ function validate() {
   if (bad.length) { bad.forEach(([id]) => $('#' + id).parentElement.classList.add('invalid')); return err('errAddress', null, bad.map(([id]) => $('#' + id))); }
   if (!$('#consent').checked) return err('errConsent', null, [$('#consent')]);
   if (!$('#earlyStart').checked) return err('errEarlyStart', null, [$('#earlyStart')]);
+  if (!$('#softwareNote').checked) return err('errSoftware', null, [$('#softwareNote')]);
   if (!$('#terms').checked) return err('errTerms', null, [$('#terms')]);
   return true;
 }
@@ -566,6 +567,7 @@ async function submit(e) {
     consent: $('#consent').checked,
     coupon: state.coupon?.code || $('#coupon').value.trim(),
     terms: $('#terms').checked,
+    softwareNote: $('#softwareNote').checked,
     lang,
   };
   const { ok, status, data } = await api('/api/bookings', { method: 'POST', body: JSON.stringify(payload) });
