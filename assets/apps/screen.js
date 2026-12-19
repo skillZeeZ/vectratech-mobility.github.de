@@ -191,7 +191,9 @@
   function start() {
     if (started || !data) return; started = true;
     dash.classList.add("on");
-    setTimeout(function () { setHmi(hmi, true); }, reduce ? 0 : 450);
+    // Apps sofort anzeigen (kein blockierender Boot-Screen beim ersten Sichtbarwerden);
+    // die Boot-Animation spielt nur noch beim manuellen Umschalten ID7 <-> ID8.
+    setHmi(hmi, false);
     if (!reduce) timer = setInterval(tick, 2600);
   }
 
