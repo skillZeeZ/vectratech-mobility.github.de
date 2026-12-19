@@ -236,6 +236,7 @@
     if (!("IntersectionObserver" in window)) { visible = true; start(); return; }
     new IntersectionObserver(function (e) {
       visible = e[0].isIntersecting;
+      dash.classList.toggle("vis", visible); // Glanz-Animation nur, solange sichtbar
       if (visible) start();
     }, { threshold: 0.2 }).observe(dash);
   }).catch(function () { stand.textContent = ""; dash.classList.add("on"); });

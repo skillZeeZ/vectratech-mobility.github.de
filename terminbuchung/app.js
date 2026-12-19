@@ -71,6 +71,8 @@ function applyLang(next, { persist = true } = {}) {
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   document.title = t('title');
+  const canon = document.querySelector('link[rel="canonical"]');
+  if (canon) canon.setAttribute('href', 'https://vectratech.de/terminbuchung/' + (lang === 'de' ? '' : '?lang=' + lang));
   document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); });
   document.querySelectorAll('[data-t-html]').forEach((el) => { el.innerHTML = t(el.dataset.tHtml); });
   document.querySelectorAll('[data-t-aria]').forEach((el) => { el.setAttribute('aria-label', t(el.dataset.tAria)); });

@@ -2056,7 +2056,8 @@ async function handle(req, env, ctx) {
       if (!['remote', 'vorort'].includes(body.to)) return json(400, { error: 'Bitte remote oder vor Ort wählen.' });
       const r = await switchLocation(env, ctx, b, body.to, { notify: body.notify === true, onsitePay: body.onsitePay }, url.origin);
       if (r.error) return json(400, { error: r.error });
-      return json(200, { ok: true, mailed: r.mailed, restUrl: r.restUrl });
+      const nb = r.booking || {};
+      return json(200, { ok: true, mailed: r.mailed, restUrl: r.restUrl, booking: { code: nb.code, location: nb.location, pay_method: nb.pay_method, payment_status: nb.payment_status, admin_note: nb.admin_note, checkout_id: nb.checkout_id } });
     }
     const xa = p.match(/^\/api\/admin\/bookings\/([A-F0-9]{8})\/extra$/);
     if (xa) {

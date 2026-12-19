@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /terminbuchung/admin
+Disallow: /_worker/
+
+Sitemap: https://vectratech.de/sitemap.xml
