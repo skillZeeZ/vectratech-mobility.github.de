@@ -288,7 +288,7 @@ function localTimeText(b, L) {
 const langParam = (b) => (b.lang && b.lang !== 'de' && LANGS.includes(b.lang) ? `&lang=${b.lang}` : '');
 const manageUrl = (env, b) => (env.PUBLIC_URL ? `${env.PUBLIC_URL}?code=${b.code}${langParam(b)}` : '');
 // Fassung der AGB (agb.html), wird pro Online-Buchung in bookings.terms_version gespeichert. Bei Änderung der AGB anpassen.
-const TERMS_VERSION = '2026-12-18';
+const TERMS_VERSION = '2026-12-19';
 const termsUrl = (L) => 'https://vectratech.de/agb.html' + (L === 'de' ? '' : '#en');
 const bindingText = (lang) => m(lang, 'binding', { h: CONFIG.rescheduleCutoffHours });
 const requirementsText = (lang) => m(lang, 'requirements');
@@ -1245,6 +1245,7 @@ async function handle(req, env, ctx) {
     const country = countryName(countryCode);
     if (!EMAIL_RE.test(email)) return json(400, { error: tr(L, 'Bitte gib eine gültige E-Mail-Adresse an.', 'Please enter a valid email address.') });
     if (body.consent !== true) return json(400, { error: tr(L, 'Bitte bestätige die Datenschutzhinweise.', 'Please confirm the privacy notice.') });
+    if (body.softwareNote !== true) return json(400, { error: tr(L, 'Bitte bestätige den Hinweis zur Software.', 'Please confirm the software notice.') });
     if (body.terms !== true) return json(400, { error: tr(L, 'Bitte akzeptiere die AGB und den Hinweis zur Garantie.', 'Please accept the terms and the warranty notice.') });
     if (location === 'remote' && body.requirements !== true)
       return json(400, { error: tr(L, 'Bitte bestätige, dass ENET-Kabel, Windows-Laptop und Internet bereitstehen.', 'Please confirm that you have an ENET cable, a Windows laptop and internet ready.') });
