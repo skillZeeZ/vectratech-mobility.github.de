@@ -1,11 +1,11 @@
 {
- "updated": "2026-12-18",
+ "updated": "2026-12-19",
  "count": 35,
  "apps": [
   {
    "id": "ambient_config",
    "title": "Ambient config",
-   "version": "2.8.19",
+   "version": "2.8.23",
    "hmi": [
     "ID7",
     "ID8"
@@ -316,7 +316,7 @@
   {
    "id": "redline",
    "title": "Redline",
-   "version": "2.1.28",
+   "version": "2.1.34",
    "hmi": [
     "ID7",
     "ID8"
@@ -467,7 +467,7 @@
   {
    "id": "robertn_waze_cluster",
    "title": "Waze on Cluster",
-   "version": "0.7.2",
+   "version": "0.8.0",
    "hmi": [
     "ID7"
    ],
