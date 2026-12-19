@@ -8,9 +8,9 @@
     en: "Hi, I'd like to check if it works on my BMW."
   };
   var META = {
-    de: { title: "VectraTech | Google Maps im BMW-Tacho für iDrive 7 und 8",
+    de: { title: "Google Maps im BMW-Tacho & CarPlay Vollbild (iDrive 7/8) | VectraTech",
           desc: "Google Maps, Apple Maps oder Waze im Tacho und im Head-up-Display deines BMW mit iDrive 7 oder 8. Reine Software, ohne Umbau. Einmalig ab 45 €, remote weltweit oder vor Ort in Mannheim." },
-    en: { title: "VectraTech | Google Maps in your BMW cluster for iDrive 7 and 8",
+    en: { title: "Google Maps in your BMW cluster & CarPlay fullscreen (iDrive 7/8) | VectraTech",
           desc: "Google Maps, Apple Maps or Waze in the gauge cluster and head-up display of your BMW with iDrive 7 or 8. Software only, no retrofit. One-time from €45, remote worldwide." }
   };
   var EN = {
@@ -167,6 +167,10 @@
     document.title = meta.title;
     var md = document.querySelector('meta[name="description"]');
     if (md) md.setAttribute("content", meta.desc);
+    // Canonical/og:url zeigen auf die Sprachversion (passend zu den hreflang-Verweisen)
+    var canon = "https://vectratech.de/" + (lang === "de" ? "" : "?lang=" + lang);
+    var cl = document.querySelector('link[rel="canonical"]'); if (cl) cl.setAttribute("href", canon);
+    var ou = document.querySelector('meta[property="og:url"]'); if (ou) ou.setAttribute("content", canon);
     var href = "https://wa.me/" + WA + "?text=" + encodeURIComponent(x ? x.wa : WA_TEXT[lang]);
     document.querySelectorAll("[data-wa]").forEach(function(a){ a.href = href; });
     var sel = document.getElementById("langSelect");
@@ -209,12 +213,19 @@
   // ── Animationen: Elemente beim Scrollen einblenden, Ablauf-Linie zeichnen, Kopfzeile + Lesefortschritt ──
   var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   var hdr = document.querySelector(".hdr"), prog = document.getElementById("progress");
+  var docH = 0, scrolledOn = null, sTick = false;
+  var measure = function(){ docH = document.documentElement.scrollHeight - innerHeight; };
   var onScroll = function(){
-    var y = window.scrollY || 0;
-    if (hdr) hdr.classList.toggle("scrolled", y > 10);
-    if (prog) { var h = document.documentElement.scrollHeight - innerHeight; prog.style.transform = "scaleX(" + (h > 0 ? Math.min(1, y / h) : 0) + ")"; }
+    sTick = false;
+    var y = window.scrollY || 0, on = y > 10;
+    if (hdr && on !== scrolledOn) { scrolledOn = on; hdr.classList.toggle("scrolled", on); }
+    if (prog) prog.style.transform = "scaleX(" + (docH > 0 ? Math.min(1, y / docH) : 0) + ")";
   };
-  addEventListener("scroll", onScroll, { passive: true }); onScroll();
+  measure();
+  addEventListener("scroll", function(){ if (!sTick) { sTick = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  addEventListener("resize", measure);
+  if ("ResizeObserver" in window) new ResizeObserver(measure).observe(document.body);
+  onScroll();
   if (!reduce && "IntersectionObserver" in window) {
     document.documentElement.classList.add("anim");
     var groups = [
@@ -249,12 +260,17 @@
       secs.forEach(function(sec){ sec.style.top = Math.min(hdrH(), innerHeight - sec.offsetHeight) + "px"; });
     };
     var ticking = false;
+    var lastP = [];
     var stackFrame = function(){
       ticking = false;
-      for (var i = 0; i < secs.length - 1; i++) {
+      var ps = [], i;
+      for (i = 0; i < secs.length - 1; i++) {
         var nt = secs[i + 1].getBoundingClientRect().top;
-        var p = Math.max(0, Math.min(1, (innerHeight - nt) / innerHeight));
-        secs[i].style.setProperty("--p", p.toFixed(3));
+        ps.push(Math.round(Math.max(0, Math.min(1, (innerHeight - nt) / innerHeight)) * 1000) / 1000);
+      }
+      for (i = 0; i < ps.length; i++) {
+        var p = ps[i]; if (lastP[i] === p) continue; lastP[i] = p;
+        secs[i].style.setProperty("--p", p);
         secs[i].style.transform = p > 0 ? "scale(" + (1 - p * 0.07).toFixed(4) + ") translateY(" + (p * -18).toFixed(1) + "px)" : "";
       }
     };

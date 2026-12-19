@@ -514,7 +514,11 @@ async function saveLoc() {
   let msg = `Umgestellt auf ${to === 'remote' ? 'remote' : 'vor Ort'} ✓${r.data.mailed ? ' · Mail gesendet' : ''}`;
   if (r.data.restUrl && !r.data.mailed) { try { await navigator.clipboard.writeText(r.data.restUrl); msg += ' · Rest-Zahlungslink kopiert'; } catch { msg += ' · Rest-Link: ' + r.data.restUrl; } }
   toast(msg);
-  load();
+  // sofort anzeigen, dann frisch vom Server nachladen
+  const nb = r.data.booking;
+  if (nb) { const i = state.bookings.findIndex((x) => x.code === nb.code); if (i >= 0) state.bookings[i] = { ...state.bookings[i], ...nb }; render(); renderLive(); }
+  await load();
+  renderLive();
 }
 $('#locSave').addEventListener('click', saveLoc);
 
