@@ -10,7 +10,7 @@ const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
 
 // ───────── Sprache ─────────
 // Neue Sprache: Datei i18n/<code>.js anlegen, in index.html einbinden und hier eintragen
-const LANGS = { de: 'de-DE', en: 'en-GB', pl: 'pl-PL', ru: 'ru-RU', hr: 'hr-HR', sq: 'sq-AL', it: 'it-IT', es: 'es-ES', nl: 'nl-NL', ar: 'ar-u-nu-latn' };
+const LANGS = { de: 'de-DE', en: 'en-GB', fr: 'fr-FR', pl: 'pl-PL', ru: 'ru-RU', hr: 'hr-HR', sq: 'sq-AL', it: 'it-IT', es: 'es-ES', nl: 'nl-NL', ar: 'ar-u-nu-latn' };
 let lang = 'de';
 const locale = () => LANGS[lang] || 'de-DE';
 const langQuery = (sep = '?') => (lang === 'de' ? '' : `${sep}lang=${lang}`);
