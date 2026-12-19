@@ -438,8 +438,9 @@ async function visitorTag(env, req, ip) {
 // Ort umgestellt (Admin): Kunde bekommt die aktualisierten Termindaten, ggf. mit Link für den Restbetrag
 function notifyLocation(env, b, origin, restUrl) {
   const to = b.location === 'remote' ? 'Remote' : 'OnSite';
-  return sendMails(env, [customerMail(env, b, bilingual(b, (L) => m(L, 'subjTo' + to),
-    (L) => `${greet(b, L)}\n\n${m(L, 'introTo' + to)}\n\n${restUrl ? `${m(L, 'lblPayRest')} (${euro(restDue(b))}): ${restUrl}\n\n` : ''}${customerDetails(env, b, origin, L)}\n\n${bye(L)}`))]);
+  // sendOne liefert { ok } zurück (sendMails gibt nichts zurück → .ok warf einen Serverfehler nach dem Versand)
+  return sendOne(env, customerMail(env, b, bilingual(b, (L) => m(L, 'subjTo' + to),
+    (L) => `${greet(b, L)}\n\n${m(L, 'introTo' + to)}\n\n${restUrl ? `${m(L, 'lblPayRest')} (${euro(restDue(b))}): ${restUrl}\n\n` : ''}${customerDetails(env, b, origin, L)}\n\n${bye(L)}`)));
 }
 // Remote <-> vor Ort umstellen, inkl. Bezahlung:
 //  → remote: bezahlt bleibt bezahlt · angezahlt: Rest per Zahlungslink (Anzahlung bleibt angerechnet) · offen: voller Preis online über den Buchungslink
