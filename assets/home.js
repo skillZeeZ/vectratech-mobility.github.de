@@ -126,6 +126,7 @@
     q4: "Do I need technical skills?", a4: "No. You plug in the cable and start a remote access program. We do the rest, and you can watch the whole time.",
     q5: "Is there a subscription?", a5: "No. You pay once: €89 (Standard View), €119 (Fullscreen View, iDrive 7 only) or €45 (Fullscreen unlock, iDrive 7 only, requires MGU-Store to be installed). Payment is made in advance when booking; for on-site appointments you can also pay by card at the appointment.",
     q6: "Did you develop the MGU Store?", a6: "No. The MGU Store is a free open-source project. We take care of the installation and setup, so you don't have to.",
+    q7: "Does it void my BMW warranty?", a7: "Good question <span aria-hidden=\"true\">👍🏻</span> The warranty doesn't simply disappear completely. At most, BMW can refuse to cover damage that is related to the change <span aria-hidden=\"true\">🙌🏻</span>",
     final_h2: "Check if it works on your BMW.",
     final_p: "A photo of your gauge cluster is all we need. The check is free and with no obligation.",
     cta_write: "Message us on WhatsApp",

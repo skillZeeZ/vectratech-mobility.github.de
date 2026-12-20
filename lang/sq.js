@@ -169,6 +169,8 @@ window.LANDING_I18N.sq = {
     "a5": "Jo. Paguan vetëm një herë: 89 € (Standard View), 119 € (Fullscreen View, vetëm iDrive 7) ose 45 € (aktivizim i Fullscreen, vetëm iDrive 7, kërkon që MGU-Store të jetë i instaluar). Pagesa bëhet paraprakisht gjatë rezervimit; për takimet në vend mund të paguash edhe me kartë në takim.",
     "q6": "A e keni zhvilluar ju MGU Store?",
     "a6": "Jo. MGU Store është një projekt falas me burim të hapur. Ne kujdesemi për instalimin dhe konfigurimin, që të mos merresh ti me to.",
+    "q7": "A humbet garancia e BMW-së?",
+    "a7": "Pyetje e mirë <span aria-hidden=\"true\">👍🏻</span> Garancia nuk humbet plotësisht. BMW mund të refuzojë më së shumti dëmet që lidhen me ndryshimin <span aria-hidden=\"true\">🙌🏻</span>",
     "final_h2": "Kontrollo nëse funksionon në BMW-në tënde.",
     "final_p": "Na mjafton një foto e panelit të instrumenteve. Kontrolli është falas dhe pa asnjë detyrim.",
     "cta_write": "Na shkruaj në WhatsApp",

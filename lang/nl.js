@@ -169,6 +169,8 @@ window.LANDING_I18N.nl = {
     "a5": "Nee. Je betaalt eenmalig € 89 (Standard View), € 119 (Fullscreen View, alleen iDrive 7) of € 45 (Fullscreen-vrijschakeling, alleen iDrive 7, vereist een geïnstalleerde MGU-Store). Je betaalt vooraf bij het boeken; bij een afspraak ter plaatse kan het ook met je kaart tijdens de afspraak.",
     "q6": "Hebben jullie de MGU Store ontwikkeld?",
     "a6": "Nee. De MGU Store is een gratis opensourceproject. Wij zorgen voor de installatie en de configuratie, zodat jij nergens naar hoeft om te kijken.",
+    "q7": "Vervalt de BMW-garantie?",
+    "a7": "Goede vraag <span aria-hidden=\"true\">👍🏻</span> De garantie vervalt niet zomaar helemaal. BMW kan hooguit schade weigeren die met de aanpassing te maken heeft <span aria-hidden=\"true\">🙌🏻</span>",
     "final_h2": "Check nu of het werkt in jouw BMW.",
     "final_p": "Een foto van je instrumentenpaneel is genoeg. De check is gratis en vrijblijvend.",
     "cta_write": "Stuur ons een WhatsApp",

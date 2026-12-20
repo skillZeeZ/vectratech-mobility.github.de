@@ -169,6 +169,8 @@ window.LANDING_I18N.it = {
     "a5": "No. Paghi una sola volta: 89 € (Standard View), 119 € (Fullscreen View, solo iDrive 7) o 45 € (sblocco Fullscreen, solo iDrive 7, richiede il MGU-Store installato). Il pagamento è anticipato alla prenotazione; per gli appuntamenti di persona puoi anche pagare con carta sul posto.",
     "q6": "Avete sviluppato voi il MGU Store?",
     "a6": "No. Il MGU Store è un progetto open source gratuito. Noi ci occupiamo dell'installazione e della configurazione, così non devi farlo tu.",
+    "q7": "La garanzia BMW decade?",
+    "a7": "Bella domanda <span aria-hidden=\"true\">👍🏻</span> La garanzia non decade del tutto. Al massimo BMW può rifiutare i danni collegati alla modifica <span aria-hidden=\"true\">🙌🏻</span>",
     "final_h2": "Scopri se funziona sulla tua BMW.",
     "final_p": "Ci basta una foto del quadro strumenti. La verifica è gratuita e senza impegno.",
     "cta_write": "Scrivici su WhatsApp",

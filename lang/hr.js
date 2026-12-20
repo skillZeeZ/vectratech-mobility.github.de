@@ -169,6 +169,8 @@ window.LANDING_I18N.hr = {
     "a5": "Ne. Plaćaš jednom: 89 € (Standard View), 119 € (Fullscreen View, samo iDrive 7) ili 45 € (otključavanje Fullscreen, samo iDrive 7, potrebno je da MGU-Store već bude instaliran). Plaća se unaprijed pri zakazivanju; za termine na licu mjesta možeš platiti i karticom na terminu.",
     "q6": "Jeste li vi razvili MGU Store?",
     "a6": "Ne. MGU Store je besplatno open-source rješenje. Mi se brinemo o instalaciji i podešavanju, da ti ne moraš.",
+    "q7": "Prestaje li BMW jamstvo?",
+    "a7": "Dobro pitanje <span aria-hidden=\"true\">👍🏻</span> Jamstvo ne prestaje u potpunosti. BMW može najviše odbiti štete koje su povezane s promjenom <span aria-hidden=\"true\">🙌🏻</span>",
     "final_h2": "Provjeri hoće li raditi na tvom BMW-u.",
     "final_p": "Treba nam samo fotografija tvoje instrument ploče. Provjera je besplatna i bez obaveze.",
     "cta_write": "Piši nam na WhatsAppu",
