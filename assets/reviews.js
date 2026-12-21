@@ -49,7 +49,11 @@
         showingTr = !showingTr; relayout();
       });
       c.append(tb);
-      var apply = function (t) { trCache[key] = t; show(t, to); showingTr = true; tb.hidden = false; relayout(); };
+      var apply = function (t) {
+        trCache[key] = t;
+        if (t.trim() === r.text.trim()) return; // schon in der eingestellten Sprache geschrieben: nichts umschalten
+        show(t, to); showingTr = true; tb.hidden = false; relayout();
+      };
       if (tr) apply(tr);
       else fetch(API + '/api/reviews/' + r.id + '/translate?to=' + encodeURIComponent(to))
         .then(function (res) { return res.ok ? res.json() : Promise.reject(); })
