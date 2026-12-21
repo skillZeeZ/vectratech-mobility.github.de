@@ -410,6 +410,17 @@ function updateStateField() {
   const need = (state.config?.stateRequired || []).includes($('#country').value);
   $('#stateField').hidden = !need;
 }
+// „Standard View“ / „Fullscreen View“ (in allen Sprachen englisch) nach vorne ziehen und orange hervorheben,
+// damit man auf einen Blick sieht, welche Variante man wählt: „Fullscreen View: Installation MGU-Store …“
+function serviceTitle(text) {
+  const strong = document.createElement('strong');
+  const m = text.match(/\s*\b(Standard View|Fullscreen View)\b/);
+  if (!m) { strong.textContent = text; return strong; }
+  const key = Object.assign(document.createElement('span'), { className: 'svc-key', lang: 'en' });
+  key.append(Object.assign(document.createElement('bdi'), { textContent: m[1] }), ':');
+  strong.append(key, ' ' + (text.slice(0, m.index) + text.slice(m.index + m[0].length)).replace(/\s+\(/, ' (').trim());
+  return strong;
+}
 function renderServices() {
   const box = $('#services');
   const keep = checked('service') || state.preService;
@@ -422,7 +433,7 @@ function renderServices() {
     const dot = Object.assign(document.createElement('span'), { className: 'radio' });
     dot.setAttribute('aria-hidden', 'true');
     const nameEl = Object.assign(document.createElement('span'), { className: 'service-name' });
-    nameEl.append(Object.assign(document.createElement('strong'), { textContent: svcLabel(s) }));
+    nameEl.append(serviceTitle(svcLabel(s)));
     const note = s.notes?.[lang] || (lang === 'de' ? s.note : s.noteEn);
     if (note) nameEl.append(Object.assign(document.createElement('small'), { className: 'service-note', textContent: `ⓘ ${note}` }));
     label.append(input, dot, nameEl,
