@@ -1452,6 +1452,7 @@ async function handle(req, env, ctx) {
     const dist = [0, 0, 0, 0, 0];
     rows.forEach((r) => { dist[r.rating - 1]++; });
     const count = rows.length, avg = count ? Math.round((rows.reduce((s, r) => s + r.rating, 0) / count) * 10) / 10 : 0;
+    if (env.AI && rows.length) ctx.waitUntil(checkReviewLangs(env, rows).catch((e) => console.error('Spracherkennung fehlgeschlagen:', e?.message || e)));
     return json(200, { count, avg, dist, verifiedCount: rows.filter((r) => r.verified).length,
       reviews: rows.map((r) => ({ id: r.id, name: displayName(r.name), rating: r.rating, text: r.text, date: r.created_at.slice(0, 10), lang: r.lang || null,
         verified: Boolean(r.verified), images: imgs[r.id] || [] })) });
@@ -1459,17 +1460,17 @@ async function handle(req, env, ctx) {
   const rtr = p.match(/^\/api\/reviews\/(\d+)\/translate$/);
   if (rtr && req.method === 'GET') {
     const to = url.searchParams.get('to');
-    if (!LANGS.includes(to)) return json(400, { error: 'Unbekannte Sprache.' });
+    if (!langName(to)) return json(400, { error: 'Unbekannte Sprache.' });
     const r = await env.DB.prepare("SELECT id, text, lang FROM reviews WHERE id = ? AND status = 'freigegeben'").bind(Number(rtr[1])).first().catch(() => null);
     if (!r) return json(404, { error: 'Nicht gefunden.' });
-    const from = LANGS.includes(r.lang) ? r.lang : 'de';
+    const from = langName(r.lang) ? r.lang : 'de';
     if (from === to || !r.text) return json(200, { text: r.text, from, to });
     const hit = await env.DB.prepare('SELECT text FROM review_translations WHERE review_id = ? AND lang = ?').bind(r.id, to).first().catch(() => null);
     if (hit) return json(200, { text: hit.text, from, to });
     if (!env.AI) return json(503, { error: 'Übersetzung nicht verfügbar.' });
     if (await limited(env, `tr:${ip}`, 30, 600_000)) return json(429, TOO_MANY);
     try {
-      const text = await translateReview(env, r.text, from, to);
+      const text = await translateReview(env, r.text, to);
       await env.DB.prepare('INSERT OR REPLACE INTO review_translations (review_id, lang, text, created_at) VALUES (?, ?, ?, ?)').bind(r.id, to, text, new Date().toISOString()).run().catch(() => {});
       return json(200, { text, from, to });
     } catch (e) {
@@ -1692,12 +1693,12 @@ async function handle(req, env, ctx) {
       const r = await env.DB.prepare('SELECT id, text, lang FROM reviews WHERE id = ?').bind(Number(rtm[1])).first();
       if (!r) return json(404, { error: 'Nicht gefunden.' });
       const { results } = await env.DB.prepare('SELECT lang, text FROM review_translations WHERE review_id = ?').bind(r.id).all();
-      return json(200, { from: LANGS.includes(r.lang) ? r.lang : 'de', text: r.text, langs: LANGS, translations: Object.fromEntries(results.map((x) => [x.lang, x.text])) });
+      return json(200, { from: langName(r.lang) ? r.lang : 'de', text: r.text, langs: REVIEW_LANGS, translations: Object.fromEntries(results.map((x) => [x.lang, x.text])) });
     }
     if (rtm && req.method === 'PUT') {
       let body;
       try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
-      if (!LANGS.includes(body.lang)) return json(400, { error: 'Unbekannte Sprache.' });
+      if (!langName(body.lang)) return json(400, { error: 'Unbekannte Sprache.' });
       const text = String(body.text || '').replace(/\r\n/g, '\n').trim().slice(0, 4000);
       if (!text) await env.DB.prepare('DELETE FROM review_translations WHERE review_id = ? AND lang = ?').bind(Number(rtm[1]), body.lang).run();
       else await env.DB.prepare('INSERT OR REPLACE INTO review_translations (review_id, lang, text, created_at) VALUES (?, ?, ?, ?)').bind(Number(rtm[1]), body.lang, text, new Date().toISOString()).run();
@@ -2271,21 +2272,66 @@ async function handle(req, env, ctx) {
 
 // Bewertungen übersetzen mit Cloudflare Workers AI (Gratis-Kontingent). Ergebnis wird in review_translations gespeichert;
 // im Admin lassen sich Übersetzungen ansehen und von Hand korrigieren.
-const LANG_NAMES = { de: 'German', en: 'English', pl: 'Polish', ru: 'Russian', hr: 'Croatian', sq: 'Albanian', it: 'Italian', es: 'Spanish', nl: 'Dutch', ar: 'Arabic (Modern Standard)' };
+// Sprachen der Website (Sprachwahl oben). Übersetzt wird auch in jede andere gültige Sprache (z. B. später neu
+// hinzugefügte), der Name kommt dann aus Intl.DisplayNames – so muss bei einer neuen Seitensprache hier nichts geändert werden.
+const REVIEW_LANGS = ['de', 'en', 'fr', 'pl', 'ru', 'hr', 'sq', 'it', 'es', 'nl', 'ar'];
+const LANG_NAMES = { de: 'German', en: 'English', fr: 'French', pl: 'Polish', ru: 'Russian', hr: 'Croatian', sq: 'Albanian', it: 'Italian', es: 'Spanish', nl: 'Dutch', ar: 'Arabic (Modern Standard)' };
+function langName(code) {
+  if (typeof code !== 'string') return null;
+  if (LANG_NAMES[code]) return LANG_NAMES[code];
+  if (!/^[a-z]{2,3}$/.test(code)) return null;
+  try { const n = new Intl.DisplayNames(['en'], { type: 'language' }).of(code); return n && n !== code ? n : null; } catch { return null; }
+}
 const TR_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
-async function translateReview(env, text, from, to) {
+// Die Quellsprache wird nicht vorgegeben: gespeichert war früher die Seitensprache beim Absenden, nicht die Sprache des Texts.
+async function translateReview(env, text, to) {
   const res = await env.AI.run(TR_MODEL, {
     messages: [
       { role: 'system', content: 'You translate customer reviews for a website. The review was written by a customer of VectraTech, a small business (a father and son) that installs apps (CarPlay, Android Auto, etc.) on BMW infotainment systems. '
-        + 'Translate faithfully and naturally into fluent, native-sounding ' + LANG_NAMES[to] + ': keep the meaning, tone, informality and sentiment; quietly fix obvious typos; keep names (people, brands, products) unchanged. '
+        + 'Detect the language of the review yourself. Translate faithfully and naturally into fluent, native-sounding ' + langName(to) + ': keep the meaning, tone, informality and sentiment; quietly fix obvious typos; keep names (people, brands, products) unchanged. '
+        + 'If the review is already in ' + langName(to) + ', return it unchanged. '
         + 'Do not add, explain, censor or summarize anything. Output only the translated review text, nothing else.' },
-      { role: 'user', content: `Translate this review from ${LANG_NAMES[from]} to ${LANG_NAMES[to]}:\n\n<review>\n${text}\n</review>` },
+      { role: 'user', content: `Translate this review into ${langName(to)}:\n\n<review>\n${text}\n</review>` },
     ],
     max_tokens: 1024, temperature: 0.2,
   });
   const out = String(res?.response || '').trim().replace(/^<review>\s*|\s*<\/review>$/g, '').replace(/^["“„]|["”“]$/g, '').trim();
   if (!out || out.length > text.length * 4 + 200) throw new Error('unbrauchbar');
   return out;
+}
+
+// Sprache einer Bewertung am Text erkennen (ISO-639-1). Bosnisch/Serbisch zählen wie auf der Seite als „hr“ (BKS).
+async function detectReviewLang(env, text) {
+  const res = await env.AI.run(TR_MODEL, {
+    messages: [
+      { role: 'system', content: 'Identify the main language of the customer review. Reply with only its ISO 639-1 code (two lowercase letters, e.g. de, en, fr), nothing else.' },
+      { role: 'user', content: `<review>\n${String(text).slice(0, 1500)}\n</review>` },
+    ],
+    max_tokens: 5, temperature: 0,
+  });
+  let c = String(res?.response || '').trim().toLowerCase().replace(/[^a-z]/g, '').slice(0, 2);
+  if (c === 'bs' || c === 'sr' || c === 'sh') c = 'hr';
+  return c.length === 2 && langName(c) ? c : null;
+}
+
+// Freigegebene Bewertungen einmal prüfen: Bisher wurde als Sprache die eingestellte Seitensprache gespeichert
+// (z. B. englischer Text auf der deutschen Seite -> „de“). Stimmt sie nicht, wird sie korrigiert – dann übersetzt
+// die Seite die Bewertung automatisch und „Original anzeigen“ zeigt den echten Text. Geprüfte IDs stehen in settings.
+async function checkReviewLangs(env, rows) {
+  const KEY = 'review_lang_checked';
+  const row = await env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(KEY).first().catch(() => null);
+  let done = [];
+  try { done = JSON.parse(row?.value || '[]'); } catch { /* neu anfangen */ }
+  const todo = rows.filter((r) => r.text && !done.includes(r.id)).slice(0, 5);
+  if (!todo.length) return;
+  for (const r of todo) {
+    const lang = await detectReviewLang(env, r.text).catch(() => null);
+    if (!lang) break; // KI gerade nicht erreichbar: beim nächsten Seitenaufruf erneut versuchen
+    if (lang !== r.lang) await env.DB.prepare('UPDATE reviews SET lang = ? WHERE id = ?').bind(lang, r.id).run();
+    done.push(r.id);
+  }
+  await env.DB.prepare('INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
+    .bind(KEY, JSON.stringify(done.slice(-1000)), new Date().toISOString()).run();
 }
 
 export default {
