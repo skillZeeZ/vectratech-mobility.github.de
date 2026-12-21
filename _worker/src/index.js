@@ -774,6 +774,7 @@ function payProvider(env, b, amount = amountDue(b)) {
 const KU_NOTE = {
   de: 'Gemäß § 19 UStG wird keine Umsatzsteuer berechnet (Kleinunternehmerregelung).',
   en: 'No VAT is charged under the German small business scheme (§ 19 UStG).',
+  fr: 'Aucune TVA n\'est facturée conformément au § 19 UStG (régime allemand des petites entreprises).',
   pl: 'Zgodnie z § 19 niemieckiej ustawy o VAT (UStG) nie naliczamy podatku VAT (zwolnienie dla małych przedsiębiorców).',
   ru: 'НДС не начисляется согласно § 19 UStG (немецкий режим для малого предпринимательства).',
   hr: 'PDV se ne obračunava prema § 19 UStG (njemački režim za male poduzetnike).',
@@ -795,7 +796,7 @@ const stripe = (env, path, params) => fetch(`https://api.stripe.com/v1${path}`, 
   headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, ...(params ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) },
   ...(params ? { body: new URLSearchParams(params).toString() } : {}),
 });
-const STRIPE_LOCALES = { de: 'de', en: 'en', pl: 'pl', ru: 'ru', hr: 'hr', it: 'it', es: 'es', nl: 'nl' };
+const STRIPE_LOCALES = { de: 'de', en: 'en', fr: 'fr', pl: 'pl', ru: 'ru', hr: 'hr', it: 'it', es: 'es', nl: 'nl' };
 async function stripeCheckout(env, b, back, origin) {
   const params = {
     mode: 'payment',

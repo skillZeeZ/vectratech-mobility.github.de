@@ -1,6 +1,10 @@
 // Buchungsseite (fr) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.fr = {
+  "svc_mgu_standard": "Installation du MGU-Store avec CarPlay & Android Auto Standard View",
+  "svc_mgu_fullscreen": "Installation du MGU-Store avec CarPlay & Android Auto Fullscreen View (iDrive 7 uniquement)",
+  "svc_fullscreen_only": "Activation de CarPlay & Android Auto Fullscreen View (iDrive 7 uniquement)",
+  "noteMguStore": "Nécessite que le MGU-Store soit déjà installé",
   "rvMini": "Voir {n} avis clients",
   "rvMini1": "Voir 1 avis client",
   "withdrawalShort": "Droit de rétractation",
