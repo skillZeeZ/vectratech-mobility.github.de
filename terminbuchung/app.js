@@ -684,6 +684,8 @@ function validate() {
     focusFirst(fields[0] || el);
     return false;
   };
+  // mehrere Fahrzeuge: für jedes Fahrzeug muss ein Termin gewählt sein (sonst zurück zur Terminauswahl)
+  if (multi() && state.picks.length < state.count) { toast(t('vehPickNext', { i: state.picks.length + 1, n: state.count }), true); goBack(); return false; }
   // je Fahrzeug: Leistung gewählt, VIN gültig (falls nötig); keine VIN doppelt
   const vs = vehicles();
   for (const v of vs) if (!v.svc) return err('errService', svcBoxEl(v.i));
