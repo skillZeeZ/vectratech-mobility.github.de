@@ -607,3 +607,12 @@ html.warping .card { animation: warpShake .9s ease-in-out; }
 /* Arabische Schrift: keine Laufweite (sonst reißen die verbundenen Buchstaben auseinander) */
 html[lang=ar] *, html[lang=ar] *::before, html[lang=ar] *::after { letter-spacing: normal !important; }
 [dir=rtl] .select-field select { padding: 22px 16px 8px 40px; background-position: 15px 50%, 20px 50%; }
+
+/* Sprachwahl: größer und klar erkennbar (Globus + Kürzel + Pfeil), natives Select liegt unsichtbar darüber */
+.lang-switch { position: relative; display: inline-flex; }
+.lang-switch .lang-face { display: flex; align-items: center; gap: 7px; height: 42px; padding: 0 12px 0 11px; border: 1.5px solid rgba(255, 255, 255, 0.5); border-radius: 999px; background: rgba(255, 255, 255, 0.08); color: var(--text); font: 600 14px/1 inherit; letter-spacing: .03em; white-space: nowrap; pointer-events: none; transition: background-color .15s, border-color .15s; }
+.lang-switch .lang-face svg { width: 18px; height: 18px; flex: none; }
+.lang-switch .lang-face .lang-chev { width: 14px; height: 14px; opacity: .85; }
+.lang-switch select#langSelect { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; max-width: none; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; font-size: 16px; }
+.lang-switch:hover .lang-face { background: rgba(255, 255, 255, 0.16); border-color: #fff; }
+.lang-switch select#langSelect:focus-visible + .lang-face { outline: 3px solid var(--accent); outline-offset: 3px; }

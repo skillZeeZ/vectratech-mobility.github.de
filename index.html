@@ -95,10 +95,22 @@ main:focus{outline:none}
 .logo i{display:block;width:6px;height:22px;background:var(--accent);transform:skewX(-14deg)}
 .logo small{font:500 13px/1 var(--sans);letter-spacing:.04em;text-transform:none;color:var(--on-dark-muted);margin-left:4px;padding-left:12px;border-left:1px solid var(--on-dark-line)}
 .nav{display:flex;gap:26px;margin-left:auto}
-.nav a{color:var(--on-dark-muted);text-decoration:none;font-weight:500;font-size:15px}
+.nav a{color:var(--on-dark-muted);text-decoration:none;font-weight:500;font-size:15px;white-space:nowrap}
 .nav a:hover{color:#fff}
 .hdr-right{display:flex;align-items:center;gap:12px}
-.lang{display:flex}
+.lang{position:relative;display:inline-flex}
+.lang-face{display:flex;align-items:center;gap:8px;height:44px;padding:0 12px 0 11px;border:1.5px solid rgba(255,255,255,.5);border-radius:10px;background:rgba(255,255,255,.08);color:#fff;font:600 15px/1 var(--sans);letter-spacing:.03em;white-space:nowrap;pointer-events:none;transition:background-color .15s,border-color .15s}
+.lang-face svg{width:19px;height:19px;flex:none}
+.lang-face .lang-chev{width:15px;height:15px;opacity:.85}
+.lang-name{display:none;font-weight:500;letter-spacing:0}
+.lang select#langSelect{position:absolute;inset:0;z-index:1;width:100%;height:100%;max-width:none;margin:0;padding:0;border:0;opacity:0;cursor:pointer;font-size:16px}
+.lang:hover .lang-face{background:rgba(255,255,255,.16);border-color:#fff}
+.lang select#langSelect:focus-visible + .lang-face{outline:3px solid var(--accent);outline-offset:3px}
+@media (min-width:961px){.logo small{display:none}}
+@media (max-width:800px){.logo small{display:none}}
+@media (max-width:1100px){.nav{display:none}.hdr-right{margin-left:auto}}
+@media (min-width:961px) and (max-width:1240px){.nav{gap:18px}}
+@media (min-width:641px) and (max-width:1240px){.hdr .hdr-wa{padding:10px}.hdr .hdr-wa .hdr-wa-txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}}
 .lang select{appearance:none;-webkit-appearance:none;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:8px;font:600 13px/1 var(--sans);letter-spacing:.04em;padding:8px 11px;cursor:pointer;max-width:7.5em;text-overflow:ellipsis}
 .lang select option{color:#111}
 .lang button{background:none;border:0;color:var(--on-dark-muted);font:600 13px/1 var(--sans);letter-spacing:.08em;padding:8px 11px;cursor:pointer}
@@ -681,6 +693,8 @@ html[lang=ar] *,html[lang=ar] *::before,html[lang=ar] *::after{letter-spacing:no
 <body>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-globe" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></g></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10l5 5 5-5"/></g></symbol>
   <symbol id="i-cal" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M9 15l2 2 4-4"/></g></symbol>
 <symbol id="i-chat" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 19.5l1.3-3.9A8 8 0 1 1 8.4 18.7z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M9 10.5h6M9 13.5h4"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#E9A15B"/><path fill="none" stroke="#0E121A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M7 12.4l3.2 3.1L17 8.8"/></symbol>
@@ -701,7 +715,7 @@ html[lang=ar] *,html[lang=ar] *::before,html[lang=ar] *::after{letter-spacing:no
     </nav>
     <div class="hdr-right">
       <div class="lang">
-        <select id="langSelect" aria-label="Sprache / Language">
+        <select id="langSelect" aria-label="Sprache wählen / Choose language">
           <option value="de" lang="de">DE · Deutsch</option>
           <option value="en" lang="en">EN · English</option>
           <option value="fr" lang="fr">FR · Français</option>
@@ -714,6 +728,7 @@ html[lang=ar] *,html[lang=ar] *::before,html[lang=ar] *::after{letter-spacing:no
           <option value="nl" lang="nl">NL · Nederlands</option>
           <option value="ar" lang="ar" dir="rtl">AR · العربية</option>
         </select>
+        <span class="lang-face" aria-hidden="true"><svg><use href="#i-globe"/></svg><span class="lang-code">DE</span><span class="lang-name" lang="de">Deutsch</span><svg class="lang-chev"><use href="#i-chev"/></svg></span>
       </div>
       <a class="btn btn-ghost hdr-wa" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener"><svg aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span class="hdr-wa-txt">WhatsApp</span><span class="sr-only" data-i18n="newtab"> (öffnet WhatsApp in neuem Tab)</span></a>
       <a class="btn btn-primary hdr-book" href="terminbuchung/" data-href-en="terminbuchung/?lang=en"><svg aria-hidden="true" focusable="false"><use href="#i-cal"/></svg><span data-i18n="nav_book">Termin buchen</span></a>
