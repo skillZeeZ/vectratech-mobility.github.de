@@ -59,9 +59,11 @@ function renderRvMini() {
   if (!a || !rvMini || !rvMini.count) return;
   a.href = `../${langQuery()}#bewertungen`;
   document.getElementById('rvMiniStars').style.setProperty('--f', `${(rvMini.avg / 5) * 100}%`);
-  document.getElementById('rvMiniAvg').textContent = rvMini.avg.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const avgEl = document.getElementById('rvMiniAvg');
+  avgEl.textContent = rvMini.avg.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  avgEl.append(Object.assign(document.createElement('span'), { className: 'sr-only', textContent: ' / 5' }));
   document.getElementById('rvMiniTxt').textContent = t(rvMini.count === 1 ? 'rvMini1' : 'rvMini', { n: rvMini.count });
-  a.setAttribute('aria-label', `${rvMini.avg} / 5 · ${t(rvMini.count === 1 ? 'rvMini1' : 'rvMini', { n: rvMini.count })}`);
+  a.removeAttribute('aria-label');
   a.hidden = false;
 }
 fetch(`${API}/api/reviews`).then((r) => (r.ok ? r.json() : null)).then((d) => { rvMini = d; renderRvMini(); }).catch(() => {});
@@ -77,6 +79,7 @@ function applyLang(next, { persist = true } = {}) {
   document.querySelectorAll('[data-t-html]').forEach((el) => { el.innerHTML = t(el.dataset.tHtml); });
   document.querySelectorAll('[data-t-aria]').forEach((el) => { el.setAttribute('aria-label', t(el.dataset.tAria)); });
   $('#langSelect').value = lang;
+  { const o = $('#langSelect').options[$('#langSelect').selectedIndex]; const fc = document.querySelector('.lang-switch .lang-code'); if (o && fc) fc.textContent = o.textContent.split(' · ')[0]; }
   $('#weekdays').replaceChildren(...t('weekdays').map((w) => Object.assign(document.createElement('span'), { textContent: w })));
   const q = langQuery();
   $('#homeLink').href = `../${q}`; $('#homeLink').title = t('homeTitle');
