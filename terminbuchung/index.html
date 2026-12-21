@@ -24,7 +24,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=20261219b">
+  <link rel="stylesheet" href="styles.css?v=20261221mv">
 </head>
 <body>
   <div class="bg" aria-hidden="true">
@@ -85,6 +85,15 @@
     <div class="card" id="card">
       <!-- Schritt 1 + 2: Kalender & Slots -->
       <div class="panel active" id="panel-pick">
+        <!-- Mehrere Fahrzeuge: je Fahrzeug ein Termin, eine gemeinsame Zahlung -->
+        <div class="veh-bar" id="vehBar" hidden>
+          <div class="veh-row">
+            <span class="veh-label" id="vehLabel" data-t="vehCount">Wie viele Fahrzeuge?</span>
+            <div class="veh-seg" id="vehSeg" role="radiogroup" aria-labelledby="vehLabel"></div>
+          </div>
+          <p class="veh-hint muted" id="vehHint" data-t="vehHint" hidden>Pro Fahrzeug wählst du einen eigenen Termin. Bezahlt wird alles zusammen in einem Schritt.</p>
+          <div class="veh-picks" id="vehPicks" aria-live="polite" hidden></div>
+        </div>
         <div class="pick-grid">
           <div class="calendar">
             <div class="cal-head">
@@ -137,6 +146,7 @@
             <label for="vin" data-t="vin">Fahrgestellnummer (VIN) *</label>
             <small class="hint" data-t="vinHint">17 Zeichen, steht im Fahrzeugschein unter Feld E.</small>
           </div>
+          <div id="vehExtra"></div>
 
           <fieldset class="services" id="locations">
             <legend data-t="chooseLocation">Wo soll die Installation stattfinden? *</legend>
@@ -300,12 +310,13 @@
           <h2 id="doneTitle">Termin bestätigt!</h2>
           <p class="done-vip" id="doneVip" hidden></p>
           <p id="doneText" class="muted"></p>
+          <ul class="done-list" id="doneList" hidden></ul>
           <div class="mail-box" id="doneMailBox" role="status" hidden>
             <span class="mail-icon" aria-hidden="true">📧</span>
             <div><strong id="doneMailTitle"></strong><span id="doneMailText"></span></div>
           </div>
           <div class="code-box">
-            <span class="muted" data-t="yourCode">Dein Buchungscode</span>
+            <span class="muted" id="yourCodeLabel" data-t="yourCode">Dein Buchungscode</span>
             <strong id="doneCode">–</strong>
             <button class="ghost small" type="button" id="copyBtn" data-t="copy">Kopieren</button>
           </div>
@@ -338,17 +349,17 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="config.js?v=20261214"></script>
-  <script src="i18n.js?v=20261219agb"></script>
-  <script src="i18n/fr.js?v=20261219fr"></script>
-  <script src="i18n/pl.js?v=20261219agb"></script>
-  <script src="i18n/ru.js?v=20261219agb"></script>
-  <script src="i18n/hr.js?v=20261219agb"></script>
-  <script src="i18n/sq.js?v=20261219agb"></script>
-  <script src="i18n/it.js?v=20261219agb"></script>
-  <script src="i18n/es.js?v=20261219agb"></script>
-  <script src="i18n/nl.js?v=20261219agb"></script>
-  <script src="i18n/ar.js?v=20261219agb"></script>
-  <script src="app.js?v=20261219fr"></script>
+  <script src="i18n.js?v=20261221mv"></script>
+  <script src="i18n/fr.js?v=20261221mv"></script>
+  <script src="i18n/pl.js?v=20261221mv"></script>
+  <script src="i18n/ru.js?v=20261221mv"></script>
+  <script src="i18n/hr.js?v=20261221mv"></script>
+  <script src="i18n/sq.js?v=20261221mv"></script>
+  <script src="i18n/it.js?v=20261221mv"></script>
+  <script src="i18n/es.js?v=20261221mv"></script>
+  <script src="i18n/nl.js?v=20261221mv"></script>
+  <script src="i18n/ar.js?v=20261221mv"></script>
+  <script src="app.js?v=20261221mv"></script>
   <script src="space.js?v=20261217"></script>
 </body>
 </html>

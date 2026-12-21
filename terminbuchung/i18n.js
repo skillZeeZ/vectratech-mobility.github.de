@@ -86,6 +86,7 @@ window.I18N = {
     payExpired: 'Die Reservierung ist abgelaufen, weil die Zahlung nicht rechtzeitig abgeschlossen wurde. Bitte buche neu.',
     payNotYet: 'Die Zahlung ist noch nicht eingegangen.',
     vinLabel: 'VIN', location: 'Ort',
+    vehCount: 'Wie viele Fahrzeuge?', vehHint: 'Pro Fahrzeug wählst du einen eigenen Termin. Bezahlt wird alles zusammen in einem Schritt.', vehN: 'Fahrzeug {n}', vehPickNext: 'Wähle jetzt den Termin für Fahrzeug {i} von {n}.', vehAllPicked: 'Alle {n} Termine gewählt.', vehNext: 'Weiter zu deinen Daten', vehRemove: 'Termin entfernen', vehCountN: '{n} Fahrzeuge', errVinDup: 'Jedes Fahrzeug braucht seine eigene Fahrgestellnummer (VIN).', doneTextMulti: '{name}, deine {n} Termine sind gebucht.', payPendingMulti: 'Die Zahlung über {price} ist noch nicht bei uns eingegangen – sie wurde abgebrochen, ist nicht durchgegangen oder wird noch verarbeitet. Deine {n} Termine sind noch bis {until} Uhr für dich reserviert, aber nicht bestätigt. Falls du nicht bezahlt hast, versuche es erneut; falls doch, tippe auf „Ich habe bezahlt“. Ohne Zahlung werden die Slots um {until} Uhr wieder freigegeben.', yourCodes: 'Deine Buchungscodes', groupNote: 'Teil einer Buchung mit {n} Fahrzeugen – bezahlt wird gemeinsam.',
   },
   en: {
     rvMini: "See {n} customer reviews", rvMini1: "See 1 customer review",
@@ -172,5 +173,6 @@ window.I18N = {
     payExpired: 'The reservation has expired because payment was not completed in time. Please book again.',
     payNotYet: 'The payment has not arrived yet.',
     vinLabel: 'VIN', location: 'Location',
+    vehCount: 'How many vehicles?', vehHint: 'You pick a separate appointment for each vehicle. Everything is paid together in one step.', vehN: 'Vehicle {n}', vehPickNext: 'Now pick the appointment for vehicle {i} of {n}.', vehAllPicked: 'All {n} appointments picked.', vehNext: 'Continue to your details', vehRemove: 'Remove appointment', vehCountN: '{n} vehicles', errVinDup: 'Each vehicle needs its own VIN.', doneTextMulti: '{name}, your {n} appointments are booked.', payPendingMulti: 'The payment of {price} has not reached us yet – it was cancelled, did not go through or is still being processed. Your {n} appointments are still reserved for you until {until} but not confirmed. If you have not paid, please try again; if you have, tap “I have paid”. Without payment the slots will be released at {until}.', yourCodes: 'Your booking codes', groupNote: 'Part of a booking with {n} vehicles – paid together.',
   },
 };

@@ -194,6 +194,8 @@ function renderRow(b, i) {
     if (b.lang === 'en') who.append(el('span', { className: 'pay-tag', textContent: 'EN' }));
     if (b.vin) who.append(vinLink(b, 'pay-tag vin-link', `VIN ${b.vin} 🔍`));
     if (b.lcCode) who.append(lcBox(b));
+    // Teil einer Buchung mit mehreren Fahrzeugen (gemeinsam bezahlt): Fahrzeug x von y
+    if (b.groupSize > 1) who.append(el('span', { className: 'pay-tag', textContent: `🚗 Fahrzeug ${b.groupIndex}/${b.groupSize}`, title: `Mehrfachbuchung, gemeinsam bezahlt (Gruppe ${b.group_code})` }));
     if (b.reschedules) who.append(el('span', { className: 'pay-tag', textContent: `${b.reschedules}× verschoben` }));
     if (canTapPay(b)) who.append(tapPayBtn(b));
   }

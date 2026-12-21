@@ -185,5 +185,18 @@ window.I18N.fr = {
   "payExpired": "La réservation a expiré car le paiement n'a pas été finalisé à temps. Réservez à nouveau.",
   "payNotYet": "Le paiement n'est pas encore arrivé.",
   "vinLabel": "VIN",
-  "location": "Lieu"
+  "location": "Lieu",
+  "vehCount": "Combien de véhicules ?",
+  "vehHint": "Vous choisissez un rendez-vous distinct pour chaque véhicule. Tout est payé ensemble, en une seule fois.",
+  "vehN": "Véhicule {n}",
+  "vehPickNext": "Choisissez maintenant le rendez-vous du véhicule {i} sur {n}.",
+  "vehAllPicked": "Les {n} rendez-vous sont choisis.",
+  "vehNext": "Continuer vers vos coordonnées",
+  "vehRemove": "Retirer le rendez-vous",
+  "vehCountN": "{n} véhicules",
+  "errVinDup": "Chaque véhicule doit avoir son propre numéro VIN.",
+  "doneTextMulti": "{name}, vos {n} rendez-vous sont réservés.",
+  "payPendingMulti": "Le paiement de {price} ne nous est pas encore parvenu : il a été annulé, n'a pas abouti ou est encore en cours de traitement. Vos {n} rendez-vous restent réservés jusqu'à {until}, mais ne sont pas confirmés. Si vous n'avez pas payé, réessayez ; sinon, appuyez sur « J'ai payé ». Sans paiement, les créneaux seront libérés à {until}.",
+  "yourCodes": "Vos codes de réservation",
+  "groupNote": "Fait partie d'une réservation de {n} véhicules, payée en une fois."
 };

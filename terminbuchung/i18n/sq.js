@@ -185,5 +185,18 @@ window.I18N.sq = {
   "payExpired": "Rezervimi skadoi sepse pagesa nuk u krye në kohë. Të lutem rezervo përsëri.",
   "payNotYet": "Pagesa nuk ka mbërritur ende.",
   "vinLabel": "VIN",
-  "location": "Vendndodhja"
+  "location": "Vendndodhja",
+  "vehCount": "Sa automjete?",
+  "vehHint": "Për çdo automjet zgjedh një takim të veçantë. Paguan gjithçka së bashku, me një hap.",
+  "vehN": "Automjeti {n}",
+  "vehPickNext": "Tani zgjidh takimin për automjetin {i} nga {n}.",
+  "vehAllPicked": "Të gjitha takimet u zgjodhën ({n}).",
+  "vehNext": "Vazhdo te të dhënat e tua",
+  "vehRemove": "Hiq takimin",
+  "vehCountN": "{n} automjete",
+  "errVinDup": "Çdo automjet ka nevojë për VIN-in e vet.",
+  "doneTextMulti": "{name}, takimet e tua ({n}) u rezervuan.",
+  "payPendingMulti": "Pagesa prej {price} nuk ka mbërritur ende tek ne – u anulua, nuk kaloi ose po përpunohet ende. Takimet e tua ({n}) janë të rezervuara për ty deri në {until}, por nuk janë konfirmuar. Nëse nuk ke paguar, provo përsëri; nëse ke paguar, prek „Kam paguar“. Pa pagesë, oraret do të lirohen në {until}.",
+  "yourCodes": "Kodet e tua të rezervimit",
+  "groupNote": "Pjesë e një rezervimi me {n} automjete – paguhet së bashku."
 };
