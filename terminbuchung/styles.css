@@ -618,3 +618,5 @@ html[lang=ar] *, html[lang=ar] *::before, html[lang=ar] *::after { letter-spacin
 .lang-switch select#langSelect:focus-visible + .lang-face { outline: 3px solid var(--accent); outline-offset: 3px; }
 /* Footer-Links: mindestens 24 px hoch (WCAG 2.5.8), auch wenn sie umbrechen */
 .foot nav a { display: inline-flex; align-items: center; min-height: 24px; }
+/* Variante (Standard/Fullscreen View) vorne in Orange + fett – nicht nur Farbe, auch Position und Doppelpunkt */
+.service .service-name .svc-key { color: var(--accent-2); font-weight: 700; }
