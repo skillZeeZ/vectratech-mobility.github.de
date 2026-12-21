@@ -49,7 +49,7 @@ function localFull(ymd, hour) {
   const tm = (x) => new Date(x).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   return t('localFull', { tz: USER_TZ, date: d, time: `${tm(ms)}–${tm(ms + 3600000)}` });
 }
-const svcLabel = (s) => s.labels?.[lang] || (lang === 'de' ? s.label : s.labelEn || s.label);
+const svcLabel = (s) => s.labels?.[lang] || window.I18N[lang]?.[`svc_${s.id}`] || (lang === 'de' ? s.label : s.labelEn || s.label);
 const svcById = (id) => (state.config?.services || []).find((s) => s.id === id);
 
 // Kompakter Hinweis auf die Kundenbewertungen (Startseite), nur wenn es freigegebene gibt
@@ -434,7 +434,7 @@ function renderServices() {
     dot.setAttribute('aria-hidden', 'true');
     const nameEl = Object.assign(document.createElement('span'), { className: 'service-name' });
     nameEl.append(serviceTitle(svcLabel(s)));
-    const note = s.notes?.[lang] || (lang === 'de' ? s.note : s.noteEn);
+    const note = s.notes?.[lang] || (s.note && window.I18N[lang]?.noteMguStore) || (lang === 'de' ? s.note : s.noteEn);
     if (note) nameEl.append(Object.assign(document.createElement('small'), { className: 'service-note', textContent: `ⓘ ${note}` }));
     label.append(input, dot, nameEl,
       Object.assign(document.createElement('span'), { className: 'service-price', textContent: `${s.price} €` }));
