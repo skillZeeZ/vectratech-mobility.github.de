@@ -1387,6 +1387,7 @@ async function loadCoupons() {
   const { ok, data } = await api('/api/admin/coupons');
   if (!ok) { $('#cpList').replaceChildren(el('p', { className: 'muted', textContent: data.error || 'Fehler' })); return; }
   const svcName = Object.fromEntries(data.services.map((s) => [s.id, s.label]));
+  if (data.maxVehicles) $('#cpMin').max = data.maxVehicles;
   if (!$('#cpSvcs').childElementCount) {
     $('#cpSvcs').replaceChildren(...data.services.map((s) => el('label', { className: 'consent' },
       Object.assign(el('input', { type: 'checkbox', value: s.id }), { checked: s.id === 'fullscreen_only' }),
@@ -1411,7 +1412,8 @@ async function loadCoupons() {
       toast(`${c.code} gelöscht`); loadCoupons();
     });
     const meta = [`−${cpEuro(c.amount)}`, c.services.map((s) => svcName[s] || s).join(', '),
-      `${c.uses}× eingelöst${c.maxUses != null ? ` von ${c.maxUses}` : ''}`, ...(c.validUntil ? [`bis ${cpDate(c.validUntil)}`] : []), ...(c.note ? [c.note] : [])];
+      `${c.uses}× eingelöst${c.maxUses != null ? ` von ${c.maxUses}` : ''}`, ...(c.minVehicles ? [`ab ${c.minVehicles} Fahrzeugen`] : []),
+      ...(c.validUntil ? [`bis ${cpDate(c.validUntil)}`] : []), ...(c.note ? [c.note] : [])];
     return el('div', { className: 'cp-row' + (state === 'aktiv' ? '' : ' off') },
       el('div', { className: 'cp-main' }, el('strong', { className: 'cp-code', textContent: c.code }), el('span', { className: 'cp-state cp-' + state, textContent: state })),
       el('p', { className: 'muted small-text', textContent: meta.join(' · ') }),
@@ -1425,14 +1427,15 @@ async function openCoupons() {
 }
 async function saveCoupon() {
   const body = { code: $('#cpCode').value.trim().toUpperCase().replace(/\s/g, ''), amount: Number(String($('#cpAmount').value).replace(',', '.')),
-    maxUses: $('#cpMax').value ? Number($('#cpMax').value) : null, validUntil: $('#cpUntil').value || null, note: $('#cpNote').value.trim(),
+    maxUses: $('#cpMax').value ? Number($('#cpMax').value) : null, minVehicles: $('#cpMin').value ? Number($('#cpMin').value) : null,
+    validUntil: $('#cpUntil').value || null, note: $('#cpNote').value.trim(),
     services: [...$('#cpSvcs').querySelectorAll('input:checked')].map((i) => i.value) };
   const btn = $('#cpSave'); btn.disabled = true; btn.classList.add('loading');
   const r = await api('/api/admin/coupons', { method: 'POST', body: JSON.stringify(body) });
   btn.disabled = false; btn.classList.remove('loading');
   if (!r.ok) return toast(r.data.error || 'Fehler', true);
   toast(`✓ Gutschein ${r.data.code} angelegt`);
-  ['#cpCode', '#cpAmount', '#cpMax', '#cpUntil', '#cpNote'].forEach((s) => { $(s).value = ''; });
+  ['#cpCode', '#cpAmount', '#cpMax', '#cpMin', '#cpUntil', '#cpNote'].forEach((s) => { $(s).value = ''; });
   loadCoupons();
 }
 $('#cpBtn').addEventListener('click', openCoupons);

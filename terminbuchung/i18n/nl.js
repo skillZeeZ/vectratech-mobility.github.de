@@ -8,6 +8,7 @@ window.I18N.nl = {
   "couponApply": "Toepassen",
   "couponOk": "Kortingscode {code} toegepast: € {amount} korting.",
   "couponNotForSvc": "Kortingscode {code} (€ {amount} korting) geldt niet voor de gekozen dienst en wordt daar niet verrekend.",
+  "couponMinVeh": "Kortingscode {code} geldt pas vanaf {n} voertuigen per boeking – kies meer voertuigen of verwijder de code.",
   "couponInvalid": "Deze kortingscode is ongeldig of verlopen.",
   "priceWas": "(in plaats van € {old})",
   "termsShort": "Algemene voorwaarden",

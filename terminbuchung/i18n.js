@@ -4,7 +4,7 @@ window.I18N = {
   de: {
     rvMini: "{n} Kundenbewertungen ansehen", rvMini1: "1 Kundenbewertung ansehen",
     withdrawalShort: 'Widerrufsbelehrung',
-    coupon: 'Gutscheincode (optional)', couponApply: 'Einlösen', couponOk: 'Gutschein {code} eingelöst: {amount} € Rabatt.', couponNotForSvc: 'Gutschein {code} ({amount} € Rabatt) gilt nicht für die gewählte Leistung und wird dort nicht angerechnet.', couponInvalid: 'Dieser Gutscheincode ist ungültig oder abgelaufen.', priceWas: '(statt {old} €)',
+    coupon: 'Gutscheincode (optional)', couponApply: 'Einlösen', couponOk: 'Gutschein {code} eingelöst: {amount} € Rabatt.', couponNotForSvc: 'Gutschein {code} ({amount} € Rabatt) gilt nicht für die gewählte Leistung und wird dort nicht angerechnet.', couponMinVeh: 'Gutschein {code} gilt erst ab {n} Fahrzeugen pro Buchung – wähle mehr Fahrzeuge oder lösche den Code.', couponInvalid: 'Dieser Gutscheincode ist ungültig oder abgelaufen.', priceWas: '(statt {old} €)',
     termsShort: 'AGB', terms: "Ich akzeptiere die <a href=\"../agb.html\" target=\"_blank\" rel=\"noopener\">AGB</a>. *", privacyNote: "Infos zum Datenschutz: <a href=\"../datenschutz.html#termin\" target=\"_blank\" rel=\"noopener\">Datenschutzhinweise</a>", errTerms: "Bitte akzeptiere die AGB.",
     vatNote: "Alle Preise sind Endpreise. Gemäß § 19 UStG wird keine Umsatzsteuer berechnet (Kleinunternehmerregelung).",
     earlyStart: "Ich verlange ausdrücklich, dass ihr schon vor Ende der Widerrufsfrist beginnt, und weiß, dass mein Widerrufsrecht mit vollständiger Leistung erlischt. *",
@@ -91,7 +91,7 @@ window.I18N = {
   en: {
     rvMini: "See {n} customer reviews", rvMini1: "See 1 customer review",
     withdrawalShort: 'Right of withdrawal',
-    coupon: 'Voucher code (optional)', couponApply: 'Apply', couponOk: 'Voucher {code} applied: {amount} € off.', couponNotForSvc: 'Voucher {code} ({amount} € off) does not apply to the selected service and is not deducted.', couponInvalid: 'This voucher code is not valid or has expired.', priceWas: '(instead of {old} €)',
+    coupon: 'Voucher code (optional)', couponApply: 'Apply', couponOk: 'Voucher {code} applied: {amount} € off.', couponNotForSvc: 'Voucher {code} ({amount} € off) does not apply to the selected service and is not deducted.', couponMinVeh: 'Voucher {code} only applies to bookings with at least {n} vehicles – add more vehicles or remove the code.', couponInvalid: 'This voucher code is not valid or has expired.', priceWas: '(instead of {old} €)',
     termsShort: 'Terms', terms: "I accept the <a href=\"../agb.html#en\" target=\"_blank\" rel=\"noopener\">terms and conditions</a>. *", privacyNote: "Privacy: see our <a href=\"../privacy.html#termin\" target=\"_blank\" rel=\"noopener\">privacy notice</a>.", errTerms: "Please accept the terms and conditions.",
     vatNote: "All prices are final prices. No VAT is charged under the German small business scheme (§ 19 UStG).",
     earlyStart: "I expressly request that you start before the withdrawal period ends, and I know that my right of withdrawal expires once the service is fully performed. *",

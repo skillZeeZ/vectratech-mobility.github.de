@@ -8,6 +8,7 @@ window.I18N.pl = {
   "couponApply": "Zastosuj",
   "couponOk": "Kod {code} zastosowany: {amount} € rabatu.",
   "couponNotForSvc": "Kod {code} ({amount} € rabatu) nie dotyczy wybranej usługi i nie zostanie naliczony.",
+  "couponMinVeh": "Minimalna liczba pojazdów dla kodu {code}: {n}. Wybierz więcej pojazdów lub usuń kod.",
   "couponInvalid": "Ten kod rabatowy jest nieprawidłowy lub wygasł.",
   "priceWas": "(zamiast {old} €)",
   "termsShort": "Regulamin",
