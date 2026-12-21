@@ -8,6 +8,7 @@ window.I18N.hr = {
   "couponApply": "Primijeni",
   "couponOk": "Kod {code} primijenjen: {amount} € popusta.",
   "couponNotForSvc": "Kod {code} ({amount} € popusta) ne vrijedi za odabranu uslugu i neće se obračunati.",
+  "couponMinVeh": "Minimalan broj vozila za kod {code}: {n}. Odaberi više vozila ili ukloni kod.",
   "couponInvalid": "Ovaj kod za popust nije važeći ili je istekao.",
   "priceWas": "(umjesto {old} €)",
   "termsShort": "Opći uvjeti",

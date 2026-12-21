@@ -34,12 +34,15 @@ const serviceLabel = (id, lang) => (!CONFIG.services[id] ? '' : lang ? m(normLan
 const servicePrice = (id) => CONFIG.services[id]?.price || 0;
 // Gutscheine liegen in der Tabelle coupons (im Admin verwaltbar). Der Rabatt wird bei der Buchung festgeschrieben
 // (coupon_discount, coupon_service): spätere Änderungen am Code ändern bestehende Buchungen nicht. Wechselt die
-// Leistung einer Buchung, entfällt der Rabatt.
+// Leistung einer Buchung, entfällt der Rabatt. min_vehicles: Gutschein gilt erst ab so vielen Fahrzeugen in einer Buchung
+// (zählt alle Fahrzeuge; der Rabatt bleibt einmal pro Buchung). Fällt eine Buchung später darunter, bleibt der Rabatt.
 const normCoupon = (code) => String(code || '').toUpperCase().replace(/\s/g, '').slice(0, 30);
 const COUPON_RE = /^[A-Z0-9_-]{3,30}$/;
 const COUPON_USED = "status IN ('reserviert', 'offen', 'erledigt', 'nicht_erschienen')";
 const couponRow = (r) => (r ? { code: r.code, amount: Number(r.amount), services: String(r.services || '').split(',').filter(Boolean), active: Boolean(r.active),
-  validUntil: r.valid_until || null, maxUses: r.max_uses == null ? null : Number(r.max_uses), note: r.note || '', createdAt: r.created_at, uses: Number(r.uses || 0) } : null);
+  validUntil: r.valid_until || null, maxUses: r.max_uses == null ? null : Number(r.max_uses), minVehicles: Number(r.min_vehicles) > 1 ? Number(r.min_vehicles) : null,
+  note: r.note || '', createdAt: r.created_at, uses: Number(r.uses || 0) } : null);
+const couponMinText = (L, n) => tr(L, `Dieser Gutscheincode gilt erst ab ${n} Fahrzeugen in einer Buchung.`, `This voucher code only applies to bookings with at least ${n} vehicles.`);
 // Einlösbarer Gutschein (aktiv, nicht abgelaufen, Kontingent frei) oder null
 async function loadCoupon(env, code) {
   const c = normCoupon(code);
@@ -1264,7 +1267,7 @@ async function handle(req, env, ctx) {
     const code = normCoupon(url.searchParams.get('code'));
     const c = await loadCoupon(env, code);
     if (!c) return json(404, { error: tr(L, 'Dieser Gutscheincode ist ungültig oder abgelaufen.', 'This voucher code is not valid or has expired.') });
-    return json(200, { code: c.code, amount: c.amount, services: c.services });
+    return json(200, { code: c.code, amount: c.amount, services: c.services, minVehicles: c.minVehicles });
   }
   if (p === '/api/config' && req.method === 'GET') {
     return json(200, { businessName: CONFIG.businessName, openingHours: CONFIG.openingHours,
@@ -1334,6 +1337,7 @@ async function handle(req, env, ctx) {
     // Gutschein gilt einmal pro Buchung – für das erste Fahrzeug mit passender Leistung
     const couponAt = coupon ? items.findIndex((it) => coupon.services.includes(it.service)) : -1;
     if (coupon && couponAt < 0) return json(400, { error: tr(L, 'Dieser Gutscheincode gilt nicht für die gewählte Leistung.', 'This voucher code does not apply to the selected service.'), field: 'coupon' });
+    if (coupon?.minVehicles && items.length < coupon.minVehicles) return json(400, { error: couponMinText(L, coupon.minVehicles), field: 'coupon' });
     if (!location) return json(400, { error: tr(L, 'Bitte wähle, ob der Termin remote oder vor Ort stattfindet.', 'Please choose whether the appointment is remote or on site.') });
     if (items.some((it) => CONFIG.services[it.service].needsVin && !VIN_RE.test(it.vin)))
       return json(400, { error: tr(L, 'Für diese Leistung brauchen wir deine Fahrgestellnummer (VIN, 17 Zeichen).', 'For this service we need your vehicle identification number (VIN, 17 characters).') });
@@ -2248,7 +2252,7 @@ async function handle(req, env, ctx) {
     if (p === '/api/admin/coupons' && req.method === 'GET') {
       const { results } = await env.DB.prepare(`SELECT c.*, (SELECT COUNT(*) FROM bookings b WHERE b.coupon = c.code AND b.${COUPON_USED}) AS uses FROM coupons c ORDER BY c.active DESC, c.created_at DESC`).all();
       return json(200, { coupons: results.map(couponRow), today: todayYMD(),
-        services: Object.entries(CONFIG.services).map(([id, s]) => ({ id, label: s.label, price: s.price })) });
+        services: Object.entries(CONFIG.services).map(([id, s]) => ({ id, label: s.label, price: s.price })), maxVehicles: MAX_VEHICLES });
     }
     if (p === '/api/admin/coupons' && req.method === 'POST') {
       let body;
@@ -2257,14 +2261,17 @@ async function handle(req, env, ctx) {
       const services = [...new Set((Array.isArray(body.services) ? body.services : []).filter((s) => CONFIG.services[s]))];
       const validUntil = body.validUntil ? str(body.validUntil, 10) : null;
       const maxUses = body.maxUses === '' || body.maxUses == null ? null : Number(body.maxUses);
+      const minVehicles = body.minVehicles === '' || body.minVehicles == null ? null : Number(body.minVehicles);
       if (!COUPON_RE.test(code)) return json(400, { error: 'Code: 3–30 Zeichen, nur Buchstaben, Ziffern, - und _.' });
       if (!(amount > 0) || amount > 1000) return json(400, { error: 'Bitte einen Rabatt zwischen 0,01 und 1000 € angeben.' });
       if (!services.length) return json(400, { error: 'Bitte mindestens eine Leistung auswählen.' });
       if (validUntil && !/^\d{4}-\d{2}-\d{2}$/.test(validUntil)) return json(400, { error: 'Ungültiges Ablaufdatum.' });
       if (maxUses != null && (!Number.isInteger(maxUses) || maxUses < 1)) return json(400, { error: 'Max. Einlösungen: ganze Zahl ab 1 oder leer.' });
+      if (minVehicles != null && (!Number.isInteger(minVehicles) || minVehicles < 1 || minVehicles > MAX_VEHICLES))
+        return json(400, { error: `Ab Fahrzeugen: ganze Zahl von 1 bis ${MAX_VEHICLES} oder leer.` });
       try {
-        await env.DB.prepare('INSERT INTO coupons (code, amount, services, active, valid_until, max_uses, note, created_at) VALUES (?, ?, ?, 1, ?, ?, ?, ?)')
-          .bind(code, amount, services.join(','), validUntil, maxUses, str(body.note, 200) || null, new Date().toISOString()).run();
+        await env.DB.prepare('INSERT INTO coupons (code, amount, services, active, valid_until, max_uses, min_vehicles, note, created_at) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?)')
+          .bind(code, amount, services.join(','), validUntil, maxUses, minVehicles > 1 ? minVehicles : null, str(body.note, 200) || null, new Date().toISOString()).run();
       } catch (e) {
         if (String(e.message).includes('UNIQUE') || String(e.message).includes('PRIMARY')) return json(409, { error: 'Diesen Code gibt es schon.' });
         throw e;

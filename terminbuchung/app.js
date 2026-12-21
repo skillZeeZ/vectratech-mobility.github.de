@@ -112,7 +112,7 @@ const state = {
   selectedSlot: null,
   move: null,
   pending: null, // Buchung, die noch auf die Zahlung wartet
-  coupon: null, // eingelöster Gutschein { code, amount, services }
+  coupon: null, // eingelöster Gutschein { code, amount, services, minVehicles }
   count: 1, // Anzahl Fahrzeuge (je Fahrzeug ein Termin, eine gemeinsame Zahlung)
   picks: [], // gewählte Termine [{ date, hour }], sortiert; Fahrzeug 1 = frühester
   slotsData: null, // zuletzt geladene Slots des gewählten Tages
@@ -131,9 +131,11 @@ const vinFieldEl = (i) => (i ? document.getElementById(`vinField-${i}`) : $('#vi
 const svcBoxEl = (i) => (i ? document.getElementById(`services-${i}`) : $('#services'));
 const vehicles = () => Array.from({ length: multi() ? state.count : 1 }, (_, i) => ({ i, svc: svcById(checked(svcName(i))), vin: vinEl(i) }));
 const normVin = (v) => String(v || '').toUpperCase().replace(/[\s-]/g, '');
+// Gutschein mit Mindestanzahl Fahrzeuge (zählt alle Fahrzeuge der Buchung), aber zu wenige gewählt
+const couponTooFew = () => Boolean(state.coupon?.minVehicles) && vehicles().length < state.coupon.minVehicles;
 // Preise je Fahrzeug; der Gutschein gilt einmal pro Buchung (erstes Fahrzeug mit passender Leistung) – der Server rechnet genauso
 function priceInfo() {
-  let left = Boolean(state.coupon);
+  let left = Boolean(state.coupon) && !couponTooFew();
   const items = vehicles().map(({ svc }) => {
     if (!svc) return { svc, price: 0, list: 0, disc: 0 };
     let disc = 0;
@@ -667,8 +669,9 @@ function couponMessage() {
   if (!c) return;
   const pi = priceInfo();
   const applies = !pi.any || pi.items.some((x) => x.svc && c.services.includes(x.svc.id));
-  msg.textContent = t(applies ? 'couponOk' : 'couponNotForSvc', { code: c.code, amount: c.amount });
-  msg.classList.toggle('bad', !applies);
+  const few = applies && couponTooFew();
+  msg.textContent = t(few ? 'couponMinVeh' : applies ? 'couponOk' : 'couponNotForSvc', { code: c.code, amount: c.amount, n: c.minVehicles });
+  msg.classList.toggle('bad', !applies || few);
 }
 async function applyCoupon() {
   const inp = $('#coupon'), msg = $('#couponMsg'), code = inp.value.trim().toUpperCase().replace(/\s/g, '');
@@ -691,10 +694,10 @@ function validate() {
     const target = el && (el.matches('input, select, textarea') ? el : el.querySelector('input:not([type=hidden]), select, textarea'));
     if (target) target.focus();
   };
-  const err = (key, el, fields = []) => {
+  const err = (key, el, fields = [], vars) => {
     if (el) shake(el);
     fields.forEach((f) => f.setAttribute('aria-invalid', 'true'));
-    $('#formError').textContent = t(key);
+    $('#formError').textContent = t(key, vars);
     focusFirst(fields[0] || el);
     return false;
   };
@@ -712,6 +715,7 @@ function validate() {
     if (seen.has(vin)) { field.classList.add('invalid'); return err('errVinDup', null, [v.vin]); }
     seen.set(vin, v.i);
   }
+  if (couponTooFew()) return err('couponMinVeh', null, [$('#coupon')], { code: state.coupon.code, n: state.coupon.minVehicles });
   const loc = checked('location');
   if (!loc) return err('errLocation', $('#locations'));
   if (loc === 'vorort' && state.config.payEnabled && !checked('payMethod')) return err('errPay', $('#payMethods'));

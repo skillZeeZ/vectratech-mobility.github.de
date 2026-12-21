@@ -137,7 +137,8 @@ CREATE TABLE IF NOT EXISTS coupons (
   valid_until TEXT,
   max_uses INTEGER,
   note TEXT,
-  created_at TEXT
+  created_at TEXT,
+  min_vehicles INTEGER -- gilt erst ab so vielen Fahrzeugen in einer Buchung (NULL = immer)
 );
 
 -- LiveCockpit: FIN zu manuell freigeschalteten Fahrzeugen (die öffentliche Freigabeliste enthält nur den Code)

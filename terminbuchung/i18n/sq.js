@@ -8,6 +8,7 @@ window.I18N.sq = {
   "couponApply": "Apliko",
   "couponOk": "Kodi {code} u aplikua: {amount} € zbritje.",
   "couponNotForSvc": "Kodi {code} ({amount} € zbritje) nuk vlen për shërbimin e zgjedhur dhe nuk llogaritet.",
+  "couponMinVeh": "Kodi {code} vlen vetëm për rezervime me të paktën {n} automjete – zgjidh më shumë automjete ose fshi kodin.",
   "couponInvalid": "Ky kod zbritjeje nuk është i vlefshëm ose ka skaduar.",
   "priceWas": "(në vend të {old} €)",
   "termsShort": "Kushtet e përgjithshme",

@@ -8,6 +8,7 @@ window.I18N.it = {
   "couponApply": "Applica",
   "couponOk": "Codice {code} applicato: {amount} € di sconto.",
   "couponNotForSvc": "Il codice {code} ({amount} € di sconto) non vale per il servizio scelto e non viene applicato.",
+  "couponMinVeh": "Il codice {code} vale solo per prenotazioni con almeno {n} veicoli: aggiungi altri veicoli o cancella il codice.",
   "couponInvalid": "Questo codice sconto non è valido o è scaduto.",
   "priceWas": "(invece di {old} €)",
   "termsShort": "Condizioni generali",
