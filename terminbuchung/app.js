@@ -532,7 +532,6 @@ function validate() {
   addr.forEach(([id]) => $('#' + id).parentElement.classList.remove('invalid'));
   const bad = addr.filter(([id, min]) => $('#' + id).value.trim().length < min);
   if (bad.length) { bad.forEach(([id]) => $('#' + id).parentElement.classList.add('invalid')); return err('errAddress', null, bad.map(([id]) => $('#' + id))); }
-  if (!$('#consent').checked) return err('errConsent', null, [$('#consent')]);
   if (!$('#earlyStart').checked) return err('errEarlyStart', null, [$('#earlyStart')]);
   if (!$('#terms').checked) return err('errTerms', null, [$('#terms')]);
   return true;
@@ -566,7 +565,7 @@ async function submit(e) {
     state: $('#state').value,
     tz: USER_TZ,
     note: $('#note').value,
-    consent: $('#consent').checked,
+    consent: true, // kein Häkchen mehr: Datenschutzhinweis steht als Link im Formular (Art. 6 Abs. 1 lit. b DSGVO, keine Einwilligung nötig)
     coupon: state.coupon?.code || $('#coupon').value.trim(),
     terms: $('#terms').checked,
     softwareNote: $('#terms').checked, // Software-Hinweis steht jetzt im AGB-Häkchen (eigenes Häkchen entfernt)
