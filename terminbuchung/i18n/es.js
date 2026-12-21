@@ -186,5 +186,18 @@ window.I18N.es = {
   "payExpired": "La reserva ha caducado porque el pago no se completó a tiempo. Vuelve a reservar.",
   "payNotYet": "El pago todavía no ha llegado.",
   "vinLabel": "VIN",
-  "location": "Lugar"
+  "location": "Lugar",
+  "vehCount": "¿Cuántos vehículos?",
+  "vehHint": "Para cada vehículo eliges una cita distinta. Pagas todo junto, en un solo paso.",
+  "vehN": "Vehículo {n}",
+  "vehPickNext": "Ahora elige la cita para el vehículo {i} de {n}.",
+  "vehAllPicked": "Has elegido las {n} citas.",
+  "vehNext": "Continuar con tus datos",
+  "vehRemove": "Quitar cita",
+  "vehCountN": "{n} vehículos",
+  "errVinDup": "Cada vehículo necesita su propio número VIN.",
+  "doneTextMulti": "{name}, tus {n} citas están reservadas.",
+  "payPendingMulti": "El pago de {price} aún no nos ha llegado: se canceló, no se completó o todavía se está procesando. Tus {n} citas siguen reservadas para ti hasta las {until}, pero no están confirmadas. Si no has pagado, inténtalo de nuevo; si ya pagaste, pulsa «Ya he pagado». Sin pago, las franjas se liberarán a las {until}.",
+  "yourCodes": "Tus códigos de reserva",
+  "groupNote": "Forma parte de una reserva con {n} vehículos, pagada en conjunto."
 };

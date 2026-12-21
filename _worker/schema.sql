@@ -33,8 +33,10 @@ CREATE TABLE IF NOT EXISTS bookings (
   coupon TEXT, -- eingelöster Gutscheincode
   coupon_discount REAL, -- bei der Buchung festgeschriebener Rabatt in €
   coupon_service TEXT, -- Leistung, für die der Rabatt gilt
+  group_code TEXT, -- Mehrfachbuchung (mehrere Fahrzeuge): Code der ersten Buchung der Gruppe, sonst NULL
   UNIQUE (date, hour)
 );
+CREATE INDEX IF NOT EXISTS idx_bookings_group ON bookings (group_code);
 
 -- Rate-Limits (Login, Buchung, Code-Abfrage); Einträge älter als 1 h werden automatisch gelöscht
 CREATE TABLE IF NOT EXISTS hits (

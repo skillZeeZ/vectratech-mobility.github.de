@@ -186,5 +186,18 @@ window.I18N.nl = {
   "payExpired": "De reservering is verlopen omdat de betaling niet op tijd is afgerond. Boek opnieuw.",
   "payNotYet": "De betaling is nog niet binnen.",
   "vinLabel": "VIN",
-  "location": "Locatie"
+  "location": "Locatie",
+  "vehCount": "Hoeveel voertuigen?",
+  "vehHint": "Per voertuig kies je een eigen afspraak. Je betaalt alles samen in één stap.",
+  "vehN": "Voertuig {n}",
+  "vehPickNext": "Kies nu de afspraak voor voertuig {i} van {n}.",
+  "vehAllPicked": "Alle {n} afspraken gekozen.",
+  "vehNext": "Verder naar je gegevens",
+  "vehRemove": "Afspraak verwijderen",
+  "vehCountN": "{n} voertuigen",
+  "errVinDup": "Elk voertuig heeft een eigen VIN nodig.",
+  "doneTextMulti": "{name}, je {n} afspraken zijn geboekt.",
+  "payPendingMulti": "De betaling van {price} is nog niet bij ons binnen – ze is afgebroken, niet gelukt of wordt nog verwerkt. Je {n} afspraken zijn tot {until} voor je gereserveerd, maar nog niet bevestigd. Heb je niet betaald, probeer het dan opnieuw; heb je wel betaald, tik dan op „Ik heb betaald”. Zonder betaling worden de tijdslots om {until} weer vrijgegeven.",
+  "yourCodes": "Je boekingscodes",
+  "groupNote": "Onderdeel van een boeking met {n} voertuigen – samen betaald."
 };

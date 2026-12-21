@@ -297,16 +297,37 @@ const requirementsText = (lang) => m(lang, 'requirements');
 const maintenanceOn = (env) => env.MAINTENANCE === "1";
 // Direkter Windows-Download, steht in jeder Bestätigung für Remote-Termine
 const ANYDESK_URL = 'https://anydesk.com/de/downloads/thank-you?dv=win_exe';
+// Preiszeile mit Zahlungsstand (bezahlt / angezahlt / Anzahlung offen / zahlt vor Ort)
+const priceLine = (b, L) => `${m(L, 'lblPrice')}: ${euro(bookingPrice(b))}${b.payment_status === 'bezahlt' ? m(L, 'paidSuffix') : b.payment_status === 'angezahlt' ? m(L, b.location === 'remote' ? 'depositPaidRemoteSuffix' : 'depositPaidSuffix', { paid: euro(amountDue(b)), rest: euro(restDue(b)) }) : isDeposit(b) ? m(L, 'depositDueSuffix', { paid: euro(amountDue(b)), rest: euro(restDue(b)) }) : b.pay_method === 'vorort' ? m(L, 'payOnSiteSuffix') : ''}`;
+const serviceLine = (b, L) => `${m(L, 'lblService')}: ${serviceLabel(b.service, L)}${CONFIG.services[b.service]?.note ? ` (${m(L, 'noteMguStore')})` : ''}`;
+// Mehrere Fahrzeuge: je Fahrzeug Termin, Leistung, VIN, Preis, Code und Verwalten-Link; Ort, Summe und Hinweise einmal
+function groupDetails(env, rows, origin, L) {
+  const b = rows[0];
+  const lines = [];
+  rows.forEach((r, i) => {
+    lines.push(`── ${m(L, 'lblVehicle', { n: i + 1 })} ──`, `${m(L, 'lblAppointment')}: ${whenText(r, L)}`,
+      ...(localTimeText(r, L) ? [`${m(L, 'lblLocalTime')}: ${localTimeText(r, L)}`] : []),
+      serviceLine(r, L), ...(r.vin ? [`${m(L, 'lblVin')}: ${r.vin}`] : []), priceLine(r, L),
+      ...(bookingDiscount(r) ? [`${m(L, 'lblCoupon')}: ${r.coupon} (−${euro(bookingDiscount(r))})`] : []),
+      `${m(L, 'lblCode')}: ${r.code}`, ...(manageUrl(env, r) ? [`${m(L, 'lblReschedule')}: ${manageUrl(env, r)}`] : []), '');
+  });
+  const total = rows.reduce((s, r) => s + bookingPrice(r), 0);
+  lines.push(`${m(L, 'lblLocation')}: ${locationText(b, L)}`, ...(b.location === 'vorort' ? meetingLines(L) : []),
+    `${m(L, 'lblTotal')}: ${euro(Math.round(total * 100) / 100)}${rows.every((r) => r.payment_status === 'bezahlt') ? m(L, 'paidSuffix') : ''}`,
+    KU_NOTE[L] || KU_NOTE.de, ...(rows.some(isDeposit) ? [m(L, 'depositNote')] : []), '');
+  if (rows.some((r) => !isSettled(r) && r.pay_method !== 'vorort') && payEnabled(env)) lines.push(`${m(L, 'lblPayOnline')}: ${origin}/api/bookings/${b.code}/pay`, '');
+  lines.push(`${m(L, 'lblCalendar')}: ${origin}/api/bookings/${b.code}.ics`, '', ...(b.location === 'vorort' ? [] : [requirementsText(L), '', `${m(L, 'lblAnyDesk')}: ${ANYDESK_URL}`, '']), bindingText(L), '', `${m(L, 'lblTerms')}: ${termsUrl(L)}`);
+  return lines.join('\n');
+}
 function customerDetails(env, b, origin, L = normLang(b.lang)) {
-  const paid = b.payment_status === 'bezahlt';
   const lines = [
     `${m(L, 'lblAppointment')}: ${whenText(b, L)}`,
     ...(localTimeText(b, L) ? [`${m(L, 'lblLocalTime')}: ${localTimeText(b, L)}`] : []),
-    `${m(L, 'lblService')}: ${serviceLabel(b.service, L)}${CONFIG.services[b.service]?.note ? ` (${m(L, 'noteMguStore')})` : ''}`,
+    serviceLine(b, L),
     `${m(L, 'lblLocation')}: ${locationText(b, L)}`,
     ...(b.location === 'vorort' ? meetingLines(L) : []),
     ...(b.vin ? [`${m(L, 'lblVin')}: ${b.vin}`] : []),
-    `${m(L, 'lblPrice')}: ${euro(bookingPrice(b))}${paid ? m(L, 'paidSuffix') : b.payment_status === 'angezahlt' ? m(L, b.location === 'remote' ? 'depositPaidRemoteSuffix' : 'depositPaidSuffix', { paid: euro(amountDue(b)), rest: euro(restDue(b)) }) : isDeposit(b) ? m(L, 'depositDueSuffix', { paid: euro(amountDue(b)), rest: euro(restDue(b)) }) : b.pay_method === 'vorort' ? m(L, 'payOnSiteSuffix') : ''}`,
+    priceLine(b, L),
     KU_NOTE[L] || KU_NOTE.de,
     ...(bookingDiscount(b) ? [`${m(L, 'lblCoupon')}: ${b.coupon} (−${euro(bookingDiscount(b))})`] : []),
     ...(isDeposit(b) ? [m(L, 'depositNote')] : []),
@@ -413,7 +434,19 @@ async function pushOwner(env, msg) {
 }
 const pushWhen = (b) => (b ? whenText(b) + ' · ' + serviceLabel(b.service) : '');
 
-function notifyBooked(env, b, origin) {
+// Bestätigung: eine Buchung oder mehrere Fahrzeuge (Array) – bei mehreren eine Sammelmail an Kunde und Inhaber
+function notifyBooked(env, bs, origin) {
+  const rows = Array.isArray(bs) ? bs : [bs];
+  const b = rows[0];
+  if (rows.length > 1) {
+    const n = rows.length;
+    return sendMails(env, [
+      customerMail(env, b, bilingual(b, (L) => m(L, 'subjBooked'),
+        (L) => `${greet(b, L)}\n\n${m(L, 'introBookedMulti', { n })}\n\n${groupDetails(env, rows, origin, L)}\n\n${bye(L)}`)),
+      { to: ownerEmail(env), replyTo: b.email, subject: `Neue Buchung (${n} Fahrzeuge): ${b.name} – ${whenText(b)}`,
+        text: `Neue Online-Buchung mit ${n} Fahrzeugen (gemeinsam bezahlt)\n\n${rows.map((r, i) => `── Fahrzeug ${i + 1} ──\n${ownerDetails(r)}`).join('\n\n')}` },
+    ]).finally(() => pushOwner(env, { title: `📅 Neue Buchung (${n} Fahrzeuge): ${b.name}`, body: rows.map(pushWhen).join(' | ') + (b.visitor ? ' · 👤 ' + b.visitor : ''), tag: 'b-' + b.code }));
+  }
   return sendMails(env, [
     customerMail(env, b, bilingual(b, (L) => m(L, 'subjBooked'),
       (L) => `${greet(b, L)}\n\n${m(L, 'introBooked')}\n\n${customerDetails(env, b, origin, L)}\n\n${bye(L)}`)),
@@ -447,7 +480,7 @@ function notifyLocation(env, b, origin, restUrl) {
 //  → vor Ort: bezahlt bleibt bezahlt · angezahlt: Rest beim Termin (offener Rest-Link wird storniert) · offen: Anzahlung online oder alles vor Ort mit Karte
 async function switchLocation(env, ctx, b, to, opts, origin) {
   if (b.location === to) return { error: 'Der Termin ist schon ' + (to === 'remote' ? 'remote.' : 'vor Ort.') };
-  if (b.checkout_id && !isSettled(b) && payEnabled(env)) b = (await markPaidIfPaid(env, ctx, b.checkout_id, origin)) || b; // vielleicht gerade bezahlt
+  if (b.checkout_id && !isSettled(b) && payEnabled(env)) b = (await markPaidIfPaid(env, ctx, b.checkout_id, origin, b.code)) || b; // vielleicht gerade bezahlt
   const upd = { location: to }, log = [];
   let restUrl = null;
   if (b.payment_status === 'bezahlt') {
@@ -707,12 +740,15 @@ async function runScheduled(env, ctx) {
     if (res.meta?.changes && !late) await notifyReminder(env, b, apiOrigin);
   }
 }
-function notifyPaid(env, b) {
+function notifyPaid(env, bs) {
+  const rows = Array.isArray(bs) ? bs : [bs];
+  const b = rows[0];
+  const sum = euro(Math.round(rows.reduce((s, r) => s + bookingPrice(r), 0) * 100) / 100);
   // Push und Mail gemeinsam abwarten – sonst beendet Cloudflare den Worker, bevor die Push-Nachricht raus ist
   return Promise.all([
-    pushOwner(env, { title: '💶 Zahlung eingegangen: ' + b.name, body: euro(bookingPrice(b)) + ' · ' + pushWhen(b), tag: 'p-' + b.code }).catch(() => {}),
-    sendMails(env, [{ to: ownerEmail(env), subject: `Zahlung eingegangen: ${b.name} (${euro(bookingPrice(b))})`,
-      text: `Online-Zahlung per ${providerName(b.checkout_id)} eingegangen.\n\n${ownerDetails(b)}` }]),
+    pushOwner(env, { title: '💶 Zahlung eingegangen: ' + b.name + (rows.length > 1 ? ` (${rows.length} Fahrzeuge)` : ''), body: sum + ' · ' + rows.map(pushWhen).join(' | '), tag: 'p-' + b.code }).catch(() => {}),
+    sendMails(env, [{ to: ownerEmail(env), subject: `Zahlung eingegangen: ${b.name} (${sum})`,
+      text: `Online-Zahlung per ${providerName(b.checkout_id)} eingegangen.\n\n${rows.map((r, i) => (rows.length > 1 ? `── Fahrzeug ${i + 1} ──\n` : '') + ownerDetails(r)).join('\n\n')}` }]),
   ]);
 }
 function notifyOrphanPayment(env, c) {
@@ -797,19 +833,19 @@ const stripe = (env, path, params) => fetch(`https://api.stripe.com/v1${path}`, 
   ...(params ? { body: new URLSearchParams(params).toString() } : {}),
 });
 const STRIPE_LOCALES = { de: 'de', en: 'en', fr: 'fr', pl: 'pl', ru: 'ru', hr: 'hr', it: 'it', es: 'es', nl: 'nl' };
-async function stripeCheckout(env, b, back, origin) {
+// rows: alle Fahrzeuge, die mit dieser Zahlung bezahlt werden (je Fahrzeug eine Position, eine Gebühr für alle).
+// Referenz ist der Gruppencode (= Code der ersten Buchung), Einzelbuchungen behalten ihren eigenen Code.
+async function stripeCheckout(env, b, back, origin, rows = [b]) {
+  const ref = b.group_code || b.code;
   const params = {
     mode: 'payment',
     'allowed_payment_method_types[0]': 'card', // nur Karte inkl. Apple/Google Pay (günstigste Gebühren)
-    'line_items[0][quantity]': '1',
-    'line_items[0][price_data][currency]': 'eur',
-    'line_items[0][price_data][unit_amount]': String(Math.round(amountDue(b) * 100)),
-    'line_items[0][price_data][product_data][name]': `${isDeposit(b) ? depositWord(b.lang) + ': ' : ''}${serviceLabel(b.service, normLang(b.lang))} – ${fmtDE(b.date)}`,
-    'line_items[0][price_data][product_data][description]': `${CONFIG.businessName}, Code ${b.code}`,
-    client_reference_id: b.code,
-    'metadata[code]': b.code,
-    'payment_intent_data[description]': `${CONFIG.businessName}: ${serviceLabel(b.service)} (${fmtDE(b.date)}, Code ${b.code})`,
-    'payment_intent_data[metadata][code]': b.code,
+    client_reference_id: ref,
+    'metadata[code]': ref,
+    'payment_intent_data[description]': rows.length > 1
+      ? `${CONFIG.businessName}: ${rows.length} Termine (Codes ${rows.map((r) => r.code).join(', ')})`
+      : `${CONFIG.businessName}: ${serviceLabel(b.service)} (${fmtDE(b.date)}, Code ${b.code})`,
+    'payment_intent_data[metadata][code]': ref,
     success_url: `${back}&zahlung=zurueck`,
     cancel_url: `${back}&zahlung=zurueck`,
     locale: STRIPE_LOCALES[normLang(b.lang)] || 'auto',
@@ -818,6 +854,14 @@ async function stripeCheckout(env, b, back, origin) {
     // Stripe verlangt mind. 30 Min. Laufzeit; nach Ablauf der Reservierung wird die Session aktiv beendet (purgeExpiredHolds)
     expires_at: String(Math.floor(Date.now() / 1000) + 31 * 60),
   };
+  rows.forEach((r, i) => {
+    const li = `line_items[${i}]`;
+    params[`${li}[quantity]`] = '1';
+    params[`${li}[price_data][currency]`] = 'eur';
+    params[`${li}[price_data][unit_amount]`] = String(Math.round(amountDue(r) * 100));
+    params[`${li}[price_data][product_data][name]`] = `${isDeposit(r) ? depositWord(r.lang) + ': ' : ''}${serviceLabel(r.service, normLang(r.lang))} – ${fmtDE(r.date)}${rows.length > 1 ? `, ${pad(r.hour)}:00` : ''}`;
+    params[`${li}[price_data][product_data][description]`] = `${CONFIG.businessName}, Code ${r.code}`;
+  });
   if (b.email) params.customer_email = b.email;
   const r = await stripe(env, '/checkout/sessions', params);
   const s = await r.json().catch(() => ({}));
@@ -873,27 +917,41 @@ async function fetchPayment(env, checkoutId) {
   return { id: c.id, paid: c.status === 'PAID', code: String(c.checkout_reference || '').slice(0, 8).toUpperCase(),
     amount: Number(c.amount), currency: c.currency, provider: 'SumUp', ref: c.checkout_reference };
 }
-async function markPaidIfPaid(env, ctx, checkoutId, origin) {
+// Eine Zahlung kann mehrere Fahrzeuge (Zeilen einer Gruppe) abdecken: Referenz = Gruppencode bzw. Code der Einzelbuchung.
+// Bezahlt werden die offenen Zeilen mit genau dieser checkout_id (Fallback: alle online zu zahlenden offenen Zeilen,
+// falls ein älterer Checkout bezahlt wurde). Der Betrag muss die Summe abdecken – sonst wird nichts als bezahlt gewertet.
+// want: Code der Buchung, die der Aufrufer zurückhaben will (Geschwister einer Gruppe teilen sich die checkout_id).
+async function markPaidIfPaid(env, ctx, checkoutId, origin, want) {
   const c = await fetchPayment(env, checkoutId);
   if (!c) return null;
   if (/^EX\d+/i.test(String(c.ref || c.code || ''))) { await markExtraPaid(env, c); return null; } // Zusatzzahlung, keine Buchungszahlung
   const code = c.code;
   if (!c.paid || !/^[A-F0-9]{8}$/.test(code)) return null;
-  const b = await byCode(env, code);
-  if (!b) { later(ctx, notifyOrphanPayment(env, c)); return null; }
-  if (isSettled(b)) return b;
-  if (c.currency !== 'EUR' || Number(c.amount) < amountDue(b)) return null; // Betrag passt nicht – nicht als bezahlt werten
-  const ps = isDeposit(b) && restDue(b) > 0 ? 'angezahlt' : 'bezahlt';
-  const res = await env.DB.prepare(
+  const rows = await byRef(env, code);
+  if (!rows.length) { later(ctx, notifyOrphanPayment(env, c)); return null; }
+  const pick = (list) => (want ? list.find((r) => r.code === want) || null : list.find((r) => r.code === code) || list[0]);
+  const open = rows.filter((r) => !isSettled(r) && r.status !== 'blockiert');
+  let target = open.filter((r) => r.checkout_id === c.id);
+  if (!target.length) target = rows.length > 1 ? open.filter((r) => r.pay_method !== 'vorort') : open;
+  if (!target.length) return pick(rows); // schon bezahlt
+  if (c.currency !== 'EUR' || Math.round(Number(c.amount) * 100) < Math.round(sumDue(target) * 100)) return null; // Betrag passt nicht
+  const now = new Date().toISOString();
+  const updated = target.map((r) => ({ ...r, payment_status: isDeposit(r) && restDue(r) > 0 ? 'angezahlt' : 'bezahlt', paid_at: now, checkout_id: c.id,
+    status: r.status === 'reserviert' ? 'offen' : r.status, wasReserved: r.status === 'reserviert' }));
+  // Ein Batch = eine Transaktion: Webhook und Rücksprung gleichzeitig → nur einer bekommt changes und verschickt Mails
+  const res = await env.DB.batch(updated.map((r) => env.DB.prepare(
     "UPDATE bookings SET payment_status = ?, paid_at = ?, checkout_id = ?, status = CASE WHEN status = 'reserviert' THEN 'offen' ELSE status END " +
     "WHERE code = ? AND (payment_status IS NULL OR payment_status NOT IN ('bezahlt', 'angezahlt'))"
-  ).bind(ps, new Date().toISOString(), c.id, code).run();
-  const nb = { ...b, payment_status: ps, status: b.status === 'reserviert' ? 'offen' : b.status };
-  if (res.meta?.changes) { // nur der erste Aufruf (Webhook oder Rücksprung) verschickt Mails
-    later(ctx, b.status === 'reserviert' ? notifyBooked(env, nb, origin || apiOrigin) : notifyPaid(env, nb));
-    if (ps === 'bezahlt' && lcEligible(nb)) later(ctx, lcApprove(env, nb, 'online bezahlt'));
+  ).bind(r.payment_status, now, c.id, r.code)));
+  const changed = updated.filter((r, i) => res[i]?.meta?.changes).map(({ wasReserved, ...r }) => ({ ...r, _new: wasReserved }));
+  if (changed.length) {
+    const booked = changed.filter((r) => r._new), paidLater = changed.filter((r) => !r._new);
+    if (booked.length) later(ctx, notifyBooked(env, booked, origin || apiOrigin));
+    if (paidLater.length) later(ctx, notifyPaid(env, paidLater));
+    for (const r of changed) if (r.payment_status === 'bezahlt' && lcEligible(r)) later(ctx, lcApprove(env, r, 'online bezahlt'));
   }
-  return nb;
+  const clean = updated.map(({ wasReserved, ...r }) => r);
+  return pick([...clean, ...rows.filter((r) => !clean.some((u) => u.code === r.code))]);
 }
 // ───────── Zahlungslink mit eigenem Betrag (Zusatzzahlung zu einer Buchung) ─────────
 // Öffentlicher Link /api/extra/<id>.<token>: erzeugt bei jedem Klick einen frischen Checkout (SumUp oder Stripe,
@@ -975,17 +1033,32 @@ async function archiveBooking(env, b, reason) {
   } catch (e) { console.error('Archiv fehlgeschlagen:', e?.message || e); }
 }
 
+// Abgelaufene Reservierung freigeben – immer die ganze Gruppe (mehrere Fahrzeuge) zusammen:
+// offene Checkouts erst schließen, dann final prüfen, ob doch bezahlt wurde; sonst alle noch reservierten Zeilen löschen.
+// true = freigegeben (nicht bezahlt)
+async function releaseHold(env, ctx, b) {
+  const rows = (await groupRows(env, b)).filter((r) => r.status === 'reserviert');
+  if (payEnabled(env)) {
+    for (const id of new Set(rows.map((r) => r.checkout_id).filter(Boolean))) {
+      if (isStripeId(id) && stripeEnabled(env)) await stripeExpire(env, id); // erst schließen, dann final prüfen
+      await markPaidIfPaid(env, ctx, id).catch(() => null);
+    }
+  }
+  let released = false;
+  for (const r of (await groupRows(env, b)).filter((x) => holdExpired(x))) {
+    const del = await env.DB.prepare("DELETE FROM bookings WHERE code = ? AND status = 'reserviert'").bind(r.code).run();
+    if (del.meta?.changes) { await archiveBooking(env, r, 'abgelaufen'); released = true; }
+  }
+  return released;
+}
 async function purgeExpiredHolds(env, ctx) {
   const limit = new Date(Date.now() - CONFIG.paymentHoldMinutes * 60_000).toISOString();
   const { results } = await env.DB.prepare("SELECT * FROM bookings WHERE status = 'reserviert' AND created_at < ?").bind(limit).all();
+  const done = new Set();
   for (const row of results) {
-    if (row.checkout_id && payEnabled(env)) {
-      if (isStripeId(row.checkout_id) && stripeEnabled(env)) await stripeExpire(env, row.checkout_id); // erst schließen, dann final prüfen
-      const paid = await markPaidIfPaid(env, ctx, row.checkout_id).catch(() => null);
-      if (paid && isSettled(paid)) continue;
-    }
-    const del = await env.DB.prepare("DELETE FROM bookings WHERE code = ? AND status = 'reserviert'").bind(row.code).run();
-    if (del.meta?.changes) await archiveBooking(env, row, 'abgelaufen');
+    if (done.has(groupKey(row))) continue;
+    done.add(groupKey(row));
+    await releaseHold(env, ctx, row);
   }
 }
 
@@ -1018,23 +1091,52 @@ function csvCell(v) {
   return `"${s.replace(/"/g, '""')}"`;
 }
 const canReschedule = (b) => berlinEpoch(b.date, b.hour) - Date.now() > CONFIG.rescheduleCutoffHours * 3_600_000;
-const publicBooking = (b, env, origin) => ({
-  code: b.code, date: b.date, hour: b.hour, name: b.name, service: b.service, serviceLabel: serviceLabel(b.service, b.lang),
-  price: bookingPrice(b), paid: b.payment_status === 'bezahlt', vin: b.vin || null,
-  deposit: isDeposit(b) ? { amount: amountDue(b), rest: restDue(b), paid: isSettled(b) } : null,
-  location: b.location || null, payMethod: b.pay_method || null,
-  pending: b.status === 'reserviert', // wartet noch auf die Zahlung – Termin ist noch nicht bestätigt
-  holdUntil: b.status === 'reserviert' ? new Date(Date.parse(b.created_at) + CONFIG.paymentHoldMinutes * 60_000).toISOString() : null,
-  canReschedule: b.status !== 'reserviert' && canReschedule(b),
-  payUrl: payEnabled(env) && !isSettled(b) ? `${origin}/api/bookings/${b.code}/pay` : null,
-  payProvider: payEnabled(env) && !isSettled(b) ? payProvider(env, b) : null,
-});
+// rows: alle Zeilen der Gruppe (mehrere Fahrzeuge) – dann mit Übersicht, Gesamtpreis und gemeinsamem Zahlbetrag
+const publicBooking = (b, env, origin, rows = null) => {
+  const multi = Array.isArray(rows) && rows.length > 1;
+  const due = multi ? sumDue(payBundle(rows, b)) : amountDue(b);
+  return {
+    code: b.code, date: b.date, hour: b.hour, name: b.name, service: b.service, serviceLabel: serviceLabel(b.service, b.lang),
+    price: bookingPrice(b), paid: b.payment_status === 'bezahlt', vin: b.vin || null,
+    deposit: isDeposit(b) ? { amount: amountDue(b), rest: restDue(b), paid: isSettled(b) } : null,
+    location: b.location || null, payMethod: b.pay_method || null,
+    pending: b.status === 'reserviert', // wartet noch auf die Zahlung – Termin ist noch nicht bestätigt
+    holdUntil: b.status === 'reserviert' ? new Date(Date.parse(b.created_at) + CONFIG.paymentHoldMinutes * 60_000).toISOString() : null,
+    canReschedule: b.status !== 'reserviert' && canReschedule(b),
+    payUrl: payEnabled(env) && !isSettled(b) ? `${origin}/api/bookings/${b.code}/pay` : null,
+    payProvider: payEnabled(env) && !isSettled(b) ? payProvider(env, b, due) : null,
+    ...(multi ? {
+      group: rows.map((r) => ({ code: r.code, date: r.date, hour: r.hour, service: r.service, serviceLabel: serviceLabel(r.service, r.lang),
+        price: bookingPrice(r), vin: r.vin || null, paid: r.payment_status === 'bezahlt', pending: r.status === 'reserviert' })),
+      total: Math.round(rows.reduce((s, r) => s + bookingPrice(r), 0) * 100) / 100,
+      due,
+      depositTotal: rows.some(isDeposit) ? { amount: sumDue(rows.filter(isDeposit)), rest: Math.round(rows.reduce((s, r) => s + restDue(r), 0) * 100) / 100, paid: rows.every(isSettled) } : null,
+    } : {}),
+  };
+};
 const byCode = (env, code) => env.DB.prepare('SELECT * FROM bookings WHERE code = ?').bind(code).first();
-const insertBooking = (env, b) => env.DB.prepare(
-  'INSERT INTO bookings (code, date, hour, name, email, phone, note, created_at, status, service, vin, lang, location, pay_method, street, zip, city, state, country, tz, terms_version, coupon, coupon_discount, coupon_service) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+const insertStmt = (env, b) => env.DB.prepare(
+  'INSERT INTO bookings (code, date, hour, name, email, phone, note, created_at, status, service, vin, lang, location, pay_method, street, zip, city, state, country, tz, terms_version, coupon, coupon_discount, coupon_service, group_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
 ).bind(b.code, b.date, b.hour, b.name, b.email, b.phone || null, b.note || null, b.created_at || new Date().toISOString(), b.status,
   b.service || null, b.vin || null, b.lang || null, b.location || null, b.pay_method || null,
-  b.street || null, b.zip || null, b.city || null, b.state || null, b.country || null, b.tz || null, b.terms_version || null, b.coupon || null, b.coupon_discount || null, b.coupon_service || null).run();
+  b.street || null, b.zip || null, b.city || null, b.state || null, b.country || null, b.tz || null, b.terms_version || null, b.coupon || null, b.coupon_discount || null, b.coupon_service || null, b.group_code || null);
+const insertBooking = (env, b) => insertStmt(env, b).run();
+
+// ── Mehrere Fahrzeuge in einer Buchung ──
+// Je Fahrzeug eine Zeile (eigener Termin, Code, Leistung, VIN), verbunden über group_code = Code der ersten Zeile.
+// Bezahlt wird gemeinsam (eine checkout_id auf allen Zeilen, eine Gebühr); Verschieben, Erinnerung, Bewertung,
+// Statistik und Admin-Aktionen bleiben je Fahrzeug.
+const MAX_VEHICLES = 5;
+const groupKey = (b) => b.group_code || b.code;
+// Alle Zeilen zu einer Zahlungsreferenz (Gruppencode oder Code einer Einzelbuchung), frisch aus der DB
+const byRef = async (env, code) => (await env.DB.prepare('SELECT * FROM bookings WHERE code = ? OR group_code = ? ORDER BY date, hour').bind(code, code).all()).results;
+const groupRows = (env, b) => (b ? byRef(env, groupKey(b)) : []);
+// Was ein Bezahl-Klick auf Buchung b mitbezahlt: alle offenen, online zu zahlenden Fahrzeuge der Gruppe.
+// Zahlt b vor Ort (z. B. nach „Ort umstellen“), nur b selbst.
+const payBundle = (rows, b) => (isSettled(b) ? [] : b.pay_method === 'vorort' ? [b]
+  : (rows.some((r) => r.code === b.code) ? rows : [b]).filter((r) => !isSettled(r) && r.pay_method !== 'vorort' && r.status !== 'blockiert'));
+const sumDue = (rows) => Math.round(rows.reduce((s, r) => s + amountDue(r), 0) * 100) / 100;
+const setCheckout = (env, rows, id) => env.DB.batch(rows.map((r) => env.DB.prepare('UPDATE bookings SET checkout_id = ? WHERE code = ?').bind(id, r.code)));
 // ───────────────────────── Statistik ─────────────────────────
 const ymdUTC = (s) => { const [y, mo, d] = s.split('-').map(Number); return new Date(Date.UTC(y, mo - 1, d)); };
 const fmtYMD = (d) => d.toISOString().slice(0, 10);
@@ -1169,7 +1271,7 @@ async function handle(req, env, ctx) {
       bookingHorizonDays: CONFIG.bookingHorizonDays, today: todayYMD(),
       services: Object.entries(CONFIG.services).map(([id, s]) => ({ id, label: s.label, labelEn: SERVICE_EN[id] || s.label, price: s.price, needsVin: Boolean(s.needsVin), note: s.note || '', noteEn: s.noteEn || '',
         labels: Object.fromEntries(LANGS.map((l) => [l, serviceLabel(id, l)])), notes: s.note ? Object.fromEntries(LANGS.map((l) => [l, mailText(l, 'noteMguStore')])) : {} })),
-      rescheduleCutoffHours: CONFIG.rescheduleCutoffHours, payEnabled: payEnabled(env), paymentHoldMinutes: CONFIG.paymentHoldMinutes, depositEur: DEPOSIT_EUR,
+      rescheduleCutoffHours: CONFIG.rescheduleCutoffHours, payEnabled: payEnabled(env), paymentHoldMinutes: CONFIG.paymentHoldMinutes, depositEur: DEPOSIT_EUR, maxVehicles: MAX_VEHICLES,
       countries: COUNTRIES, noZip: NO_ZIP, stateRequired: STATE_REQUIRED, maintenance: maintenanceOn(env),
       payRouting: { stripe: stripeEnabled(env), sumup: sumupNew(env), nonEu: NON_EU, stripeMin: STRIPE_MIN_EUR } });
   }
@@ -1210,26 +1312,34 @@ async function handle(req, env, ctx) {
     let body;
     try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
     const L = normLang(body.lang);
-    const date = str(body.date, 10), hour = Number(body.hour);
+    // Ein Fahrzeug (bisheriges Format: date/hour/service/vin) oder mehrere: items = [{ date, hour, service, vin }, …]
+    const raw = Array.isArray(body.items) && body.items.length ? body.items : [{ date: body.date, hour: body.hour, service: body.service, vin: body.vin }];
+    if (raw.length > MAX_VEHICLES) return json(400, { error: tr(L, `Pro Buchung sind höchstens ${MAX_VEHICLES} Fahrzeuge möglich.`, `You can book at most ${MAX_VEHICLES} vehicles at once.`) });
+    const items = raw.map((it) => ({ date: str(it?.date, 10), hour: Number(it?.hour), service: str(it?.service, 40),
+      vin: str(it?.vin, 30).toUpperCase().replace(/[\s-]/g, '') }))
+      .sort((a, c) => a.date.localeCompare(c.date) || a.hour - c.hour); // Fahrzeug 1 = frühester Termin
     const firstName = str(body.firstName, 40), lastName = str(body.lastName, 40);
     const name = firstName || lastName ? `${firstName} ${lastName}`.trim().slice(0, 80) : str(body.name, 80);
     const email = str(body.email, 120), phone = str(body.phone, 40), note = str(body.note, 500);
-    const service = str(body.service, 40);
-    const vin = str(body.vin, 30).toUpperCase().replace(/[\s-]/g, '');
     const street = str(body.street, 120), zip = str(body.zip, 12), city = str(body.city, 80), state = str(body.state, 60);
     const countryCode = str(body.country, 2).toUpperCase();
     const tz = str(body.tz, 64);
     const location = body.location === 'vorort' ? 'vorort' : body.location === 'remote' ? 'remote' : '';
     // Remote immer online im Voraus; vor Ort wahlweise online oder beim Termin mit Karte
     const payMethod = location === 'vorort' && (body.payMethod === 'anzahlung' || body.payMethod === 'vorort') ? (payEnabled(env) ? 'anzahlung' : 'vorort') : 'online';
-    if (!serviceLabel(service)) return json(400, { error: tr(L, 'Bitte wähle eine Leistung aus.', 'Please choose a service.') });
+    if (items.some((it) => !serviceLabel(it.service))) return json(400, { error: tr(L, 'Bitte wähle eine Leistung aus.', 'Please choose a service.') });
     const couponCode = normCoupon(body.coupon);
     const coupon = couponCode ? await loadCoupon(env, couponCode) : null;
     if (couponCode && !coupon) return json(400, { error: tr(L, 'Dieser Gutscheincode ist ungültig oder abgelaufen.', 'This voucher code is not valid or has expired.'), field: 'coupon' });
-    if (coupon && !coupon.services.includes(service)) return json(400, { error: tr(L, 'Dieser Gutscheincode gilt nicht für die gewählte Leistung.', 'This voucher code does not apply to the selected service.'), field: 'coupon' });
+    // Gutschein gilt einmal pro Buchung – für das erste Fahrzeug mit passender Leistung
+    const couponAt = coupon ? items.findIndex((it) => coupon.services.includes(it.service)) : -1;
+    if (coupon && couponAt < 0) return json(400, { error: tr(L, 'Dieser Gutscheincode gilt nicht für die gewählte Leistung.', 'This voucher code does not apply to the selected service.'), field: 'coupon' });
     if (!location) return json(400, { error: tr(L, 'Bitte wähle, ob der Termin remote oder vor Ort stattfindet.', 'Please choose whether the appointment is remote or on site.') });
-    if (CONFIG.services[service].needsVin && !VIN_RE.test(vin))
+    if (items.some((it) => CONFIG.services[it.service].needsVin && !VIN_RE.test(it.vin)))
       return json(400, { error: tr(L, 'Für diese Leistung brauchen wir deine Fahrgestellnummer (VIN, 17 Zeichen).', 'For this service we need your vehicle identification number (VIN, 17 characters).') });
+    const vins = items.filter((it) => CONFIG.services[it.service].needsVin).map((it) => it.vin);
+    if (new Set(vins).size !== vins.length)
+      return json(400, { error: tr(L, 'Jedes Fahrzeug braucht seine eigene Fahrgestellnummer (VIN).', 'Each vehicle needs its own vehicle identification number (VIN).') });
 
     // Vor- und Nachname sind Pflicht (beide mindestens ein Buchstabe)
     const hasLetter = (v) => /\p{L}/u.test(v);
@@ -1250,31 +1360,43 @@ async function handle(req, env, ctx) {
     if (body.terms !== true) return json(400, { error: tr(L, 'Bitte akzeptiere die AGB und den Hinweis zur Garantie.', 'Please accept the terms and the warranty notice.') });
     if (location === 'remote' && body.requirements !== true)
       return json(400, { error: tr(L, 'Bitte bestätige, dass ENET-Kabel, Windows-Laptop und Internet bereitstehen.', 'Please confirm that you have an ENET cable, a Windows laptop and internet ready.') });
-    if (!Number.isInteger(hour)) return json(400, { error: tr(L, 'Ungültige Uhrzeit.', 'Invalid time.') });
+    if (items.some((it) => !Number.isInteger(it.hour))) return json(400, { error: tr(L, 'Ungültige Uhrzeit.', 'Invalid time.') });
+    if (new Set(items.map((it) => `${it.date} ${it.hour}`)).size !== items.length)
+      return json(400, { error: tr(L, 'Du hast dieselbe Uhrzeit mehrfach gewählt – bitte wähle für jedes Fahrzeug einen eigenen Termin.', 'You picked the same time more than once – please choose a separate slot for each vehicle.') });
 
-    const day = await slotsFor(env, date, { ctx });
-    if (day.error) return json(400, day);
-    const slot = day.slots.find((s) => s.hour === hour);
     const TAKEN = { error: tr(L, 'Dieser Termin wurde gerade vergeben.', 'This slot has just been taken.') };
-    if (!slot) return json(400, { error: tr(L, 'Zu dieser Zeit ist geschlossen.', 'We are closed at this time.') });
-    if (slot.status === 'past') return json(400, { error: tr(L, 'Dieser Zeitpunkt ist nicht mehr buchbar.', 'This time can no longer be booked.') });
-    if (slot.status === 'booked') return json(409, TAKEN);
+    const days = {}, labels = [];
+    for (const it of items) {
+      const day = days[it.date] || (days[it.date] = await slotsFor(env, it.date, { ctx }));
+      if (day.error) return json(400, day);
+      const slot = day.slots.find((s) => s.hour === it.hour);
+      if (!slot) return json(400, { error: tr(L, 'Zu dieser Zeit ist geschlossen.', 'We are closed at this time.') });
+      if (slot.status === 'past') return json(400, { error: tr(L, 'Dieser Zeitpunkt ist nicht mehr buchbar.', 'This time can no longer be booked.') });
+      if (slot.status === 'booked') return json(409, TAKEN);
+      labels.push(slot.label);
+    }
 
-    // Bezahlung im Voraus: Slot nur reservieren, bestätigt (und gemailt) wird erst nach der Zahlung
+    // Bezahlung im Voraus: Slots nur reservieren, bestätigt (und gemailt) wird erst nach der Zahlung
     const prepay = payEnabled(env) && (payMethod === 'online' || payMethod === 'anzahlung');
-    const code = randomCode();
-    const booking = { code, date, hour, name, email, phone, note, service, vin: CONFIG.services[service].needsVin ? vin : null,
-      lang: L, location, pay_method: payMethod, street, zip: zip.toUpperCase(), city, state: STATE_REQUIRED.includes(countryCode) ? state : null, country, tz: tz && validTz(tz) ? tz : null, terms_version: TERMS_VERSION, coupon: coupon ? coupon.code : null, coupon_discount: coupon ? Math.min(coupon.amount, servicePrice(service)) : null, coupon_service: coupon ? service : null, status: prepay ? 'reserviert' : 'offen', created_at: new Date().toISOString() };
+    const codes = [];
+    while (codes.length < items.length) { const c = randomCode(); if (!codes.includes(c)) codes.push(c); }
+    const group = items.length > 1 ? codes[0] : null, createdAt = new Date().toISOString();
+    const bookings = items.map((it, i) => ({ code: codes[i], date: it.date, hour: it.hour, name, email, phone, note, service: it.service,
+      vin: CONFIG.services[it.service].needsVin ? it.vin : null, lang: L, location, pay_method: payMethod, street, zip: zip.toUpperCase(), city,
+      state: STATE_REQUIRED.includes(countryCode) ? state : null, country, tz: tz && validTz(tz) ? tz : null, terms_version: TERMS_VERSION,
+      coupon: i === couponAt ? coupon.code : null, coupon_discount: i === couponAt ? Math.min(coupon.amount, servicePrice(it.service)) : null,
+      coupon_service: i === couponAt ? it.service : null, group_code: group, status: prepay ? 'reserviert' : 'offen', created_at: createdAt }));
     try {
-      await insertBooking(env, booking);
+      if (bookings.length === 1) await insertBooking(env, bookings[0]);
+      else await env.DB.batch(bookings.map((bk) => insertStmt(env, bk))); // eine Transaktion: alle Termine oder keiner
     } catch (e) {
       if (String(e.message).includes('UNIQUE')) return json(409, TAKEN);
       throw e;
     }
     const visitor = await visitorTag(env, req, ip).catch(() => '');
-    if (visitor) ctx.waitUntil(addAdminLog(env, booking, `👤 Gebucht von Besucher „${visitor}“`).catch(() => {}));
-    if (!prepay) ctx.waitUntil(notifyBooked(env, { ...booking, visitor }, url.origin));
-    return json(201, { ...publicBooking(booking, env, url.origin), label: slot.label, mailEnabled: mailEnabled(env) });
+    if (visitor) ctx.waitUntil(addAdminLog(env, bookings[0], `👤 Gebucht von Besucher „${visitor}“`).catch(() => {}));
+    if (!prepay) ctx.waitUntil(notifyBooked(env, bookings.map((bk, i) => (i ? bk : { ...bk, visitor })), url.origin));
+    return json(201, { ...publicBooking(bookings[0], env, url.origin, group ? bookings : null), label: labels[0], mailEnabled: mailEnabled(env) });
   }
 
   // Termin im Buchungsformular ausgewählt (noch nicht gebucht): Push an den Admin, ohne Angaben zur Person
@@ -1344,36 +1466,45 @@ async function handle(req, env, ctx) {
     let b = await byCode(env, m[1].toUpperCase());
     if (!b || b.status === 'blockiert') return json(404, { error: 'Buchung nicht gefunden.' });
     const back = `${env.PUBLIC_URL || url.origin}?code=${b.code}${langParam(b)}`;
-    if (holdExpired(b)) { // Reservierung abgelaufen: letzte Chance, dass doch bezahlt wurde
-      if (b.checkout_id && payEnabled(env)) b = (await markPaidIfPaid(env, ctx, b.checkout_id, url.origin)) || b;
-      if (holdExpired(b)) {
-        const del = await env.DB.prepare("DELETE FROM bookings WHERE code = ? AND status = 'reserviert'").bind(b.code).run();
-        if (del.meta?.changes) await archiveBooking(env, b, 'abgelaufen');
+    if (holdExpired(b)) { // Reservierung abgelaufen: letzte Chance, dass doch bezahlt wurde – sonst ganze Gruppe freigeben
+      const gone = await releaseHold(env, ctx, b);
+      const fresh = gone ? null : await byCode(env, b.code);
+      if (!fresh || holdExpired(fresh)) {
         if (m[2] === '/pay') return Response.redirect(`${back}&zahlung=abgelaufen`, 302);
         return json(404, { error: tr(b.lang, 'Die Reservierung ist abgelaufen, weil nicht rechtzeitig bezahlt wurde. Bitte buche neu.', 'The reservation has expired because payment was not completed in time. Please book again.'), expired: true });
       }
+      b = fresh;
     }
     if (m[2] === '.ics' && req.method === 'GET') {
       if (b.status === 'reserviert') return json(409, { error: 'Termin ist noch nicht bezahlt.' });
-      return file(buildIcs([b], { forOwner: false }), 'text/calendar; charset=utf-8', `termin-${b.code}.ics`);
+      // Mehrere Fahrzeuge: alle bestätigten Termine der Buchung in einer Datei
+      const rows = b.group_code ? (await groupRows(env, b)).filter((r) => r.status !== 'reserviert' && r.status !== 'blockiert') : [b];
+      return file(buildIcs(rows.length ? rows : [b], { forOwner: false }), 'text/calendar; charset=utf-8', `termin-${b.code}.ics`);
     }
 
-    // Zahlungslink: frischen SumUp-Checkout anlegen und dorthin weiterleiten
+    // Zahlungslink: frischen Checkout (Stripe oder SumUp) anlegen und dorthin weiterleiten.
+    // Mehrere Fahrzeuge: ein Checkout über alle noch offenen Fahrzeuge der Gruppe (eine Gebühr).
     if (m[2] === '/pay' && req.method === 'GET') {
       if (!payEnabled(env)) return Response.redirect(`${back}&zahlung=aus`, 302);
-      if (b.checkout_id && !isSettled(b)) b = (await markPaidIfPaid(env, ctx, b.checkout_id, url.origin)) || b;
+      if (b.checkout_id && !isSettled(b)) b = (await markPaidIfPaid(env, ctx, b.checkout_id, url.origin, b.code)) || b;
       if (isSettled(b)) return Response.redirect(`${back}&zahlung=zurueck`, 302);
-      if (payProvider(env, b) === 'stripe') {
-        if (isStripeId(b.checkout_id)) await stripeExpire(env, b.checkout_id); // alte offene Session schließen, damit nicht doppelt gezahlt wird
-        const s = await stripeCheckout(env, b, back, url.origin);
+      const rows = payBundle(b.group_code ? await groupRows(env, b) : [b], b);
+      const due = sumDue(rows), multi = rows.length > 1;
+      if (payProvider(env, b, due) === 'stripe') {
+        // alte offene Sessions schließen, damit nicht doppelt gezahlt wird
+        for (const id of new Set(rows.map((r) => r.checkout_id).filter(isStripeId))) await stripeExpire(env, id);
+        const s = await stripeCheckout(env, b, back, url.origin, rows);
         if (!s) return Response.redirect(`${back}&zahlung=fehler`, 302);
-        await env.DB.prepare('UPDATE bookings SET checkout_id = ? WHERE code = ?').bind(s.id, b.code).run();
+        await setCheckout(env, rows, s.id);
         return Response.redirect(s.url, 303);
       }
+      const L = normLang(b.lang);
       const checkout = {
-        checkout_reference: `${b.code}-${Date.now()}`,
-        amount: amountDue(b), currency: 'EUR', merchant_code: await merchantCode(env),
-        description: `${CONFIG.businessName}: ${isDeposit(b) ? depositWord(b.lang) + ' ' : ''}${serviceLabel(b.service, normLang(b.lang))} (${fmtDE(b.date)}, Code ${b.code}). ${KU_NOTE[normLang(b.lang)] || KU_NOTE.de}`,
+        checkout_reference: `${groupKey(b)}-${Date.now()}`,
+        amount: due, currency: 'EUR', merchant_code: await merchantCode(env),
+        description: multi
+          ? `${CONFIG.businessName}: ${rows.some(isDeposit) ? depositWord(b.lang) + ', ' : ''}${mailText(L, 'nVehicles', { n: rows.length })} (Codes ${rows.map((r) => r.code).join(', ')}). ${KU_NOTE[L] || KU_NOTE.de}`
+          : `${CONFIG.businessName}: ${isDeposit(b) ? depositWord(b.lang) + ' ' : ''}${serviceLabel(b.service, L)} (${fmtDE(b.date)}, Code ${b.code}). ${KU_NOTE[L] || KU_NOTE.de}`,
         return_url: `${url.origin}/api/sumup/webhook`,
         redirect_url: `${back}&zahlung=zurueck`,
         hosted_checkout: { enabled: true },
@@ -1387,13 +1518,13 @@ async function handle(req, env, ctx) {
         await addAdminLog(env, b, `⚠ SumUp-Checkout fehlgeschlagen (${r.status}): ${String(c?.error_code || c?.message || '').slice(0, 200)}`).catch(() => {});
         return Response.redirect(`${back}&zahlung=fehler`, 302);
       }
-      await env.DB.prepare('UPDATE bookings SET checkout_id = ? WHERE code = ?').bind(c.id, b.code).run();
+      await setCheckout(env, rows, c.id);
       return Response.redirect(c.hosted_checkout_url, 302);
     }
 
     if (!m[2] && req.method === 'GET') {
-      if (b.checkout_id && !isSettled(b) && payEnabled(env)) b = (await markPaidIfPaid(env, ctx, b.checkout_id, url.origin)) || b;
-      return json(200, publicBooking(b, env, url.origin));
+      if (b.checkout_id && !isSettled(b) && payEnabled(env)) b = (await markPaidIfPaid(env, ctx, b.checkout_id, url.origin, b.code)) || b;
+      return json(200, publicBooking(b, env, url.origin, b.group_code ? await groupRows(env, b) : null));
     }
 
     // Verschieben (statt Stornieren): bis rescheduleCutoffHours vor dem Termin, Code bleibt gleich
@@ -1683,7 +1814,13 @@ async function handle(req, env, ctx) {
         const rs = await env.DB.prepare("SELECT booking_code, SUM(amount) AS s FROM extra_payments WHERE title = ? AND status IN ('bezahlt', 'offen') GROUP BY booking_code").bind(REST_TITLE).all();
         for (const r of rs.results) restLinked[r.booking_code] = Math.round(r.s * 100) / 100;
       } catch { /* Tabelle noch nicht angelegt */ }
-      const rows = await Promise.all(results.map(async (b) => ({ ...b, ...(extra[b.code] || {}), serviceLabel: serviceLabel(b.service), price: bookingPrice(b), openDue: b.status === 'blockiert' ? 0 : openOnSite(b, restLinked[b.code] || 0), onlinePaid: onlinePaid(b), onlineProvider: b.checkout_id ? providerName(b.checkout_id) : null, unread: unread[b.code] || 0, ...(await lcInfo(env, b)) })));
+      const groups = {}; // Mehrfachbuchung: Fahrzeug x von y (über alle Zeilen, auch vergangene)
+      try {
+        const g = await env.DB.prepare('SELECT code, group_code FROM bookings WHERE group_code IS NOT NULL ORDER BY date, hour').all();
+        for (const r of g.results) (groups[r.group_code] ||= []).push(r.code);
+      } catch { /* Spalte noch nicht angelegt */ }
+      const groupOf = (b) => (b.group_code && groups[b.group_code]?.length > 1 ? { groupSize: groups[b.group_code].length, groupIndex: groups[b.group_code].indexOf(b.code) + 1 } : {});
+      const rows = await Promise.all(results.map(async (b) => ({ ...b, ...(extra[b.code] || {}), ...groupOf(b), serviceLabel: serviceLabel(b.service), price: bookingPrice(b), openDue: b.status === 'blockiert' ? 0 : openOnSite(b, restLinked[b.code] || 0), onlinePaid: onlinePaid(b), onlineProvider: b.checkout_id ? providerName(b.checkout_id) : null, unread: unread[b.code] || 0, ...(await lcInfo(env, b)) })));
       return json(200, { bookings: rows });
     }
 

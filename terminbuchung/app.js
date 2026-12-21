@@ -94,6 +94,7 @@ function applyLang(next, { persist = true } = {}) {
   }
   if (!state.config) return;
   renderCalendar();
+  renderVehBar();
   renderServices();
   updateFormState();
   renderCountries();
@@ -112,10 +113,36 @@ const state = {
   move: null,
   pending: null, // Buchung, die noch auf die Zahlung wartet
   coupon: null, // eingelöster Gutschein { code, amount, services }
+  count: 1, // Anzahl Fahrzeuge (je Fahrzeug ein Termin, eine gemeinsame Zahlung)
+  picks: [], // gewählte Termine [{ date, hour }], sortiert; Fahrzeug 1 = frühester
+  slotsData: null, // zuletzt geladene Slots des gewählten Tages
 };
-// Preis der gewählten Leistung abzüglich Gutschein (nur wenn er für diese Leistung gilt; der Server rechnet genauso)
-const couponFor = (svc) => (svc && state.coupon?.services.includes(svc.id) ? Math.min(state.coupon.amount, svc.price) : 0);
-const svcPrice = (svc) => (svc ? svc.price - couponFor(svc) : 0);
+
+// ───────── Mehrere Fahrzeuge ─────────
+const maxVeh = () => Math.max(1, Math.min(10, Number(state.config?.maxVehicles) || 1));
+const multi = () => !state.move && state.count > 1;
+const sortPicks = () => state.picks.sort((a, b) => a.date.localeCompare(b.date) || a.hour - b.hour);
+const pickIndex = (date, hour) => state.picks.findIndex((p) => p.date === date && p.hour === hour);
+const shortWhen = (p) => `${fromYMD(p.date).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })}, ${pad(p.hour)}:00`;
+// Fahrzeug i im Formular: Fahrzeug 1 nutzt die festen Felder (#services/#vin), weitere werden in #vehExtra erzeugt
+const svcName = (i) => (i ? `service-${i}` : 'service');
+const vinEl = (i) => (i ? document.getElementById(`vin-${i}`) : $('#vin'));
+const vinFieldEl = (i) => (i ? document.getElementById(`vinField-${i}`) : $('#vinField'));
+const svcBoxEl = (i) => (i ? document.getElementById(`services-${i}`) : $('#services'));
+const vehicles = () => Array.from({ length: multi() ? state.count : 1 }, (_, i) => ({ i, svc: svcById(checked(svcName(i))), vin: vinEl(i) }));
+const normVin = (v) => String(v || '').toUpperCase().replace(/[\s-]/g, '');
+// Preise je Fahrzeug; der Gutschein gilt einmal pro Buchung (erstes Fahrzeug mit passender Leistung) – der Server rechnet genauso
+function priceInfo() {
+  let left = Boolean(state.coupon);
+  const items = vehicles().map(({ svc }) => {
+    if (!svc) return { svc, price: 0, list: 0, disc: 0 };
+    let disc = 0;
+    if (left && state.coupon.services.includes(svc.id)) { disc = Math.min(state.coupon.amount, svc.price); left = false; }
+    return { svc, list: svc.price, disc, price: svc.price - disc };
+  });
+  const sum = (k) => items.reduce((s, x) => s + x[k], 0);
+  return { items, total: sum('price'), list: sum('list'), disc: sum('disc'), all: items.every((x) => x.svc), any: items.some((x) => x.svc) };
+}
 
 // ───────── API ─────────
 async function api(path, opts = {}) {
@@ -280,6 +307,7 @@ async function selectDate(ymd) {
     $('#slotsSub').textContent = data.error || t('loadError');
     return;
   }
+  state.slotsData = data;
   renderSlots(data);
 }
 
@@ -296,6 +324,7 @@ function renderSlots(data) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `slot ${s.status}`;
+    b.dataset.hour = s.hour;
     b.style.setProperty('--i', i);
     const strong = document.createElement('strong');
     strong.textContent = `${pad(s.hour)}:00`;
@@ -320,6 +349,95 @@ function renderSlots(data) {
     }
     slots.append(b);
   });
+  refreshSlotMarks();
+}
+
+// Mehrere Fahrzeuge: bereits gewählte Termine im Raster markieren („Fahrzeug 2“)
+function refreshSlotMarks() {
+  document.querySelectorAll('#slots .slot[data-hour]').forEach((b) => {
+    const k = multi() ? pickIndex(state.selectedDate, Number(b.dataset.hour)) : -1;
+    b.classList.toggle('picked', k >= 0);
+    if (b.classList.contains('free')) b.setAttribute('aria-pressed', k >= 0 ? 'true' : 'false');
+    let tag = b.querySelector('.pick-tag');
+    if (k < 0) { tag?.remove(); return; }
+    if (!tag) { tag = Object.assign(document.createElement('small'), { className: 'pick-tag' }); b.append(tag); }
+    tag.textContent = `✓ ${t('vehN', { n: k + 1 })}`;
+  });
+}
+// Leiste über dem Kalender: Anzahl Fahrzeuge (1 = wie bisher) und Liste der gewählten Termine
+function renderVehBar() {
+  const bar = $('#vehBar');
+  if (!bar || !state.config) return;
+  const max = maxVeh();
+  bar.hidden = Boolean(state.move) || max < 2;
+  if (bar.hidden) return;
+  if (state.count > max) setCount(max);
+  const opts = Array.from({ length: max }, (_, k) => {
+    const n = k + 1;
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'veh-opt', textContent: String(n) });
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(n === state.count));
+    b.tabIndex = n === state.count ? 0 : -1;
+    b.addEventListener('click', () => setCount(n));
+    b.addEventListener('keydown', (e) => { // Pfeiltasten wie bei Radiobuttons (bei Arabisch links/rechts gespiegelt)
+      const rtl = document.documentElement.dir === 'rtl';
+      const d = { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1, ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      const next = Math.min(max, Math.max(1, state.count + d));
+      setCount(next);
+      $(`#vehSeg .veh-opt:nth-child(${next})`)?.focus();
+    });
+    return b;
+  });
+  $('#vehSeg').replaceChildren(...opts);
+  $('#vehHint').hidden = state.count < 2;
+  renderPicks();
+}
+function setCount(n) {
+  state.count = n;
+  if (state.picks.length > n) state.picks = state.picks.slice(0, n);
+  if (n === 1) state.picks = [];
+  renderVehBar();
+  refreshSlotMarks();
+}
+function renderPicks() {
+  const box = $('#vehPicks');
+  box.hidden = !multi();
+  if (box.hidden) { box.replaceChildren(); return; }
+  sortPicks();
+  const done = state.picks.length >= state.count;
+  const parts = [Object.assign(document.createElement('p'), { className: 'veh-status', textContent: done ? t('vehAllPicked', { n: state.count }) : t('vehPickNext', { i: state.picks.length + 1, n: state.count }) })];
+  if (state.picks.length) {
+    const list = Object.assign(document.createElement('ul'), { className: 'veh-list' });
+    state.picks.forEach((p, i) => {
+      const li = document.createElement('li');
+      const x = Object.assign(document.createElement('button'), { type: 'button', className: 'veh-x', textContent: '✕' });
+      x.setAttribute('aria-label', `${t('vehRemove')}: ${t('vehN', { n: i + 1 })}, ${shortWhen(p)}`);
+      x.addEventListener('click', () => { state.picks.splice(i, 1); renderPicks(); refreshSlotMarks(); });
+      li.append(Object.assign(document.createElement('b'), { textContent: t('vehN', { n: i + 1 }) }), ` ${shortWhen(p)}`, x);
+      list.append(li);
+    });
+    parts.push(list);
+  }
+  if (done) {
+    const next = Object.assign(document.createElement('button'), { type: 'button', className: 'primary veh-next' });
+    next.append(Object.assign(document.createElement('span'), { className: 'label', textContent: `${t('vehNext')} →` }));
+    next.addEventListener('click', goToForm);
+    parts.push(next);
+  }
+  box.replaceChildren(...parts);
+}
+// Nach einem 409 (Termin inzwischen vergeben): gewählte Termine verwerfen, die nicht mehr frei sind
+async function prunePicks() {
+  const dates = [...new Set(state.picks.map((p) => p.date))];
+  const free = {};
+  await Promise.all(dates.map(async (d) => {
+    const { ok, data } = await api(`/api/slots?date=${d}`);
+    free[d] = ok ? new Set(data.slots.filter((s) => s.status === 'free').map((s) => s.hour)) : null;
+  }));
+  state.picks = state.picks.filter((p) => !free[p.date] || free[p.date].has(p.hour));
+  renderPicks();
 }
 
 // Admin bekommt eine Push-Nachricht, wenn ein Termin ausgewählt wird (nur Datum, Uhrzeit, Leistung, Sprache)
@@ -338,19 +456,51 @@ function notifyInterest(date, hour, stage = 'slot') {
   if (!state.move && state.selectedSlot && state.selectedDate && e.target.value.trim()) notifyInterest(state.selectedDate, state.selectedSlot.hour, 'form');
 }));
 function chooseSlot(slot, el) {
+  if (multi()) { // mehrere Fahrzeuge: Termine sammeln (erneuter Klick entfernt), weiter sobald alle gewählt
+    const k = pickIndex(state.selectedDate, slot.hour);
+    if (k >= 0) { state.picks.splice(k, 1); renderPicks(); refreshSlotMarks(); return; }
+    if (state.picks.length >= state.count) { toast(t('vehAllPicked', { n: state.count })); $('#vehPicks').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' }); return; }
+    state.selectedSlot = slot;
+    state.picks.push({ date: state.selectedDate, hour: slot.hour });
+    notifyInterest(state.selectedDate, slot.hour);
+    renderPicks(); refreshSlotMarks();
+    if (state.picks.length >= state.count) setTimeout(() => { if (multi() && state.picks.length >= state.count && $('#panel-pick').classList.contains('active')) goToForm(); }, reduceMotion ? 0 : 320);
+    return;
+  }
   state.selectedSlot = slot;
-  if (!state.move) notifyInterest(state.selectedDate, slot.hour);
+  if (!state.move) { notifyInterest(state.selectedDate, slot.hour); state.picks = [{ date: state.selectedDate, hour: slot.hour }]; }
   el.classList.add('chosen');
   setTimeout(() => {
     if (state.move) { renderSummary($('#moveSummary')); $('#moveError').textContent = ''; showPanel('panel-move'); return; }
-    renderSummary();
-    document.dispatchEvent(new CustomEvent('vt:slot', { detail: { slot } }));
-    setStep(3);
-    showPanel('panel-form');
+    goToForm();
   }, reduceMotion ? 0 : 220);
+}
+function goToForm() {
+  sortPicks();
+  renderServices();
+  updateFormState();
+  renderSummary();
+  document.dispatchEvent(new CustomEvent('vt:slot', { detail: { slot: state.selectedSlot } }));
+  setStep(3);
+  showPanel('panel-form');
 }
 
 function renderSummary(box = $('#summary')) {
+  box.classList.remove('summary-multi');
+  if (box.id === 'summary' && multi() && state.picks.length > 1) { // mehrere Fahrzeuge: alle Termine untereinander
+    box.classList.add('summary-multi');
+    const ul = Object.assign(document.createElement('ul'), { className: 'sum-list' });
+    state.picks.forEach((p, i) => {
+      const li = document.createElement('li');
+      li.append(Object.assign(document.createElement('b'), { textContent: t('vehN', { n: i + 1 }) }),
+        Object.assign(document.createElement('span'), { textContent: `${fmtLong(fromYMD(p.date))} · ${timeText(p.hour)} ${t('oclock')}`.trim() }));
+      const lf = localFull(p.date, p.hour);
+      if (lf) li.append(Object.assign(document.createElement('span'), { className: 'muted local-full', textContent: lf }));
+      ul.append(li);
+    });
+    box.replaceChildren(ul);
+    return;
+  }
   const date = fromYMD(state.selectedDate);
   box.replaceChildren();
   const ico = document.createElement('div');
@@ -421,14 +571,13 @@ function serviceTitle(text) {
   strong.append(key, ' ' + (text.slice(0, m.index) + text.slice(m.index + m[0].length)).replace(/\s+\(/, ' (').trim());
   return strong;
 }
-function renderServices() {
-  const box = $('#services');
-  const keep = checked('service') || state.preService;
+// Leistungen als Radiobuttons in box (name: service bzw. service-1, service-2 … für weitere Fahrzeuge)
+function serviceOptions(box, name, keep) {
   box.querySelectorAll('.service').forEach((el) => el.remove());
   for (const s of state.config.services || []) {
     const label = document.createElement('label');
     label.className = 'service';
-    const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'service', value: s.id, checked: s.id === keep });
+    const input = Object.assign(document.createElement('input'), { type: 'radio', name, value: s.id, checked: s.id === keep });
     input.addEventListener('change', () => { box.classList.remove('invalid'); updateFormState(); });
     const dot = Object.assign(document.createElement('span'), { className: 'radio' });
     dot.setAttribute('aria-hidden', 'true');
@@ -440,6 +589,32 @@ function renderServices() {
       Object.assign(document.createElement('span'), { className: 'service-price', textContent: `${s.price} €` }));
     box.append(label);
   }
+}
+// Fahrzeug 1 nutzt #services/#vin; bei mehreren Fahrzeugen je weiteres Fahrzeug ein eigener Block (Leistung + VIN)
+function renderServices() {
+  const box = $('#services');
+  serviceOptions(box, 'service', checked('service') || state.preService);
+  const vehLegend = (i) => (multi() && state.picks[i] ? `${t('vehN', { n: i + 1 })} · ${shortWhen(state.picks[i])} – ${t('chooseService')}` : t('chooseService'));
+  box.querySelector('legend').textContent = vehLegend(0);
+  const extra = $('#vehExtra');
+  const keep = {}; // Auswahl und VIN beim Neuaufbau (z. B. Sprachwechsel) behalten
+  extra.querySelectorAll('.veh-block').forEach((blk) => { const i = Number(blk.dataset.i); keep[i] = { svc: checked(svcName(i)), vin: vinEl(i)?.value || '' }; });
+  const n = multi() ? state.count : 1;
+  extra.replaceChildren(...Array.from({ length: n - 1 }, (_, k) => {
+    const i = k + 1;
+    const blk = Object.assign(document.createElement('div'), { className: 'veh-block' });
+    blk.dataset.i = i;
+    const fs = Object.assign(document.createElement('fieldset'), { className: 'services', id: `services-${i}` });
+    fs.append(Object.assign(document.createElement('legend'), { textContent: vehLegend(i) }));
+    serviceOptions(fs, svcName(i), keep[i]?.svc || '');
+    const field = Object.assign(document.createElement('div'), { className: 'field', id: `vinField-${i}`, hidden: true });
+    const inp = Object.assign(document.createElement('input'), { id: `vin-${i}`, name: `vin-${i}`, maxLength: 20, autocomplete: 'off', spellcheck: false, placeholder: ' ', value: keep[i]?.vin || '' });
+    inp.addEventListener('input', () => { inp.value = inp.value.toUpperCase(); });
+    field.append(inp, Object.assign(document.createElement('label'), { htmlFor: `vin-${i}`, textContent: t('vin') }),
+      Object.assign(document.createElement('small'), { className: 'hint', textContent: t('vinHint') }));
+    blk.append(fs, field);
+    return blk;
+  }));
 }
 
 // Zeigt/versteckt VIN, Zahlweise und Voraussetzungen passend zur Auswahl
@@ -466,27 +641,32 @@ function setBrand(el, provider) {
   el.setAttribute('aria-label', provider ? t('payWith', { p: provider === 'stripe' ? 'Stripe' : 'SumUp' }) : '');
 }
 function updateFormState() {
-  const svc = svcById(checked('service'));
-  $('#vinField').hidden = !svc?.needsVin;
+  const vs = vehicles();
+  vs.forEach(({ i, svc }) => { const f = vinFieldEl(i); if (f) f.hidden = !svc?.needsVin; });
   const loc = checked('location');
   $('#payMethods').hidden = loc !== 'vorort' || !state.config.payEnabled;
   $('#requirements').hidden = loc !== 'remote';
   $('#siteInfo').hidden = loc !== 'vorort';
-  const price = svcPrice(svc);
-  $('#bindingPrice').textContent = svc ? ` · ${price} €${couponFor(svc) ? ' ' + t('priceWas', { old: svc.price }) : ''}` : '';
+  const pi = priceInfo(), price = pi.total;
+  $('#bindingPrice').textContent = vs.length > 1
+    ? `${pi.all ? ` · ${price} €${pi.disc ? ' ' + t('priceWas', { old: pi.list }) : ''}` : ''} · ${t('vehCountN', { n: vs.length })}`
+    : pi.any ? ` · ${price} €${pi.disc ? ' ' + t('priceWas', { old: pi.list }) : ''}` : '';
   couponMessage();
   const prepay = prepayChosen() || (!loc && state.config.payEnabled);
   const dep = depositChosen();
-  const depVars = { dep: depositEur(svc ? price : 99), rest: Math.max(0, price - depositEur(svc ? price : 99)) };
+  // Anzahlung je Fahrzeug (30 €, höchstens der Preis); ohne gewählte Leistung zunächst 30 €
+  const depSum = pi.items.reduce((s, x) => s + depositEur(x.svc ? x.price : 99), 0);
+  const depVars = { dep: depSum, rest: Math.max(0, price - depSum) };
   $('#bindingText').textContent = t(dep ? 'bindingDeposit' : prepay ? 'bindingPrepay' : 'bindingOnSite',
     { min: state.config.paymentHoldMinutes || 30, h: state.config.rescheduleCutoffHours, ...depVars });
   $('#submitLabel').textContent = t(dep ? 'submitDeposit' : prepay ? 'submitPay' : 'submitSite', depVars);
   setBrand($('#submitBrand'), prepay && loc ? payProviderFor($('#country').value, dep ? depVars.dep : price) : '');
 }
 function couponMessage() {
-  const msg = $('#couponMsg'), svc = svcById(checked('service')), c = state.coupon;
+  const msg = $('#couponMsg'), c = state.coupon;
   if (!c) return;
-  const applies = !svc || c.services.includes(svc.id);
+  const pi = priceInfo();
+  const applies = !pi.any || pi.items.some((x) => x.svc && c.services.includes(x.svc.id));
   msg.textContent = t(applies ? 'couponOk' : 'couponNotForSvc', { code: c.code, amount: c.amount });
   msg.classList.toggle('bad', !applies);
 }
@@ -518,11 +698,20 @@ function validate() {
     focusFirst(fields[0] || el);
     return false;
   };
-  const svc = svcById(checked('service'));
-  if (!svc) return err('errService', $('#services'));
-  const vin = $('#vin').value.toUpperCase().replace(/[\s-]/g, '');
-  $('#vinField').classList.remove('invalid');
-  if (svc.needsVin && !VIN_RE.test(vin)) { $('#vinField').classList.add('invalid'); return err('errVin', null, [$('#vin')]); }
+  // mehrere Fahrzeuge: für jedes Fahrzeug muss ein Termin gewählt sein (sonst zurück zur Terminauswahl)
+  if (multi() && state.picks.length < state.count) { toast(t('vehPickNext', { i: state.picks.length + 1, n: state.count }), true); goBack(); return false; }
+  // je Fahrzeug: Leistung gewählt, VIN gültig (falls nötig); keine VIN doppelt
+  const vs = vehicles();
+  for (const v of vs) if (!v.svc) return err('errService', svcBoxEl(v.i));
+  const seen = new Map();
+  for (const v of vs) {
+    const field = vinFieldEl(v.i), vin = normVin(v.vin.value);
+    field.classList.remove('invalid');
+    if (!v.svc.needsVin) continue;
+    if (!VIN_RE.test(vin)) { field.classList.add('invalid'); return err('errVin', null, [v.vin]); }
+    if (seen.has(vin)) { field.classList.add('invalid'); return err('errVinDup', null, [v.vin]); }
+    seen.set(vin, v.i);
+  }
   const loc = checked('location');
   if (!loc) return err('errLocation', $('#locations'));
   if (loc === 'vorort' && state.config.payEnabled && !checked('payMethod')) return err('errPay', $('#payMethods'));
@@ -556,11 +745,14 @@ async function submit(e) {
   const btn = $('#submitBtn');
   btn.disabled = true; btn.classList.add('loading');
   const loc = checked('location');
+  const vs = vehicles();
   const payload = {
     date: state.selectedDate,
     hour: state.selectedSlot.hour,
     service: checked('service'),
     vin: $('#vin').value,
+    // mehrere Fahrzeuge: je Fahrzeug Termin, Leistung und VIN (Fahrzeug 1 = frühester Termin)
+    ...(vs.length > 1 ? { items: state.picks.map((p, i) => ({ date: p.date, hour: p.hour, service: vs[i].svc.id, vin: vs[i].vin.value })) } : {}),
     location: loc,
     payMethod: loc === 'vorort' ? checked('payMethod') || 'anzahlung' : 'online',
     requirements: loc === 'remote' ? $('#reqOk').checked : undefined,
@@ -591,22 +783,46 @@ async function submit(e) {
     return;
   }
   btn.disabled = false; btn.classList.remove('loading');
-  if (ok) { state.coupon = null; $('#couponMsg').textContent = ''; $('#form').reset(); $('#country').value = t('countryDefault'); phoneCcTouched = false; renderPhoneCc(); updateStateField(); updateFormState(); return success(data); }
-  if (status === 409) { toast(t('errTaken'), true); goBack(); return; }
+  if (ok) {
+    state.coupon = null; $('#couponMsg').textContent = ''; $('#form').reset(); $('#country').value = t('countryDefault'); phoneCcTouched = false;
+    state.picks = []; state.count = 1; renderVehBar(); renderServices();
+    renderPhoneCc(); updateStateField(); updateFormState(); return success(data);
+  }
+  if (status === 409) { toast(t('errTaken'), true); if (multi()) await prunePicks(); goBack(); return; }
   $('#formError').textContent = data.error || t('errBooking');
 }
 
 function success(b, { moved = false } = {}) {
   const date = fromYMD(b.date);
   const svc = svcById(b.service);
+  const grp = !moved && Array.isArray(b.group) && b.group.length > 1 ? b.group : null;
   $('#doneTitle').textContent = t(moved ? 'movedTitle' : 'doneTitle');
+  const list = $('#doneList');
+  list.hidden = !grp;
+  list.replaceChildren();
   if (moved) {
     $('#doneText').textContent = t('movedText', { date: fmtLong(date), time: timeText(b.hour), service: svc ? svcLabel(svc) : b.serviceLabel });
+  } else if (grp) { // mehrere Fahrzeuge: alle Termine mit Leistung, Preis und Code
+    const dep = b.depositTotal;
+    $('#doneText').textContent = t('doneTextMulti', { name: b.name, n: grp.length })
+      + (b.paid ? t('donePaid') : dep?.paid ? t('doneDeposit', { dep: dep.amount, rest: dep.rest }) : b.payMethod === 'vorort' ? t('doneSite') : '');
+    grp.forEach((g, i) => {
+      const s = svcById(g.service);
+      const li = document.createElement('li');
+      li.append(Object.assign(document.createElement('b'), { textContent: t('vehN', { n: i + 1 }) }),
+        Object.assign(document.createElement('span'), { textContent: `${fmtLong(fromYMD(g.date))} · ${timeText(g.hour)} ${t('oclock')}`.trim() }),
+        Object.assign(document.createElement('span'), { className: 'muted', textContent: `${s ? svcLabel(s) : g.serviceLabel} · ${g.price} €${g.vin ? ` · ${t('vinLabel')} ${g.vin}` : ''}` }),
+        Object.assign(document.createElement('code'), { textContent: g.code }));
+      const lf = localFull(g.date, g.hour);
+      if (lf) li.append(Object.assign(document.createElement('span'), { className: 'muted local-full', textContent: lf }));
+      list.append(li);
+    });
   } else {
     $('#doneText').textContent = t('doneText', { name: b.name, date: fmtLong(date), time: timeText(b.hour), service: svc ? svcLabel(svc) : b.serviceLabel, price: `${b.price} €` })
       + (localFull(b.date, b.hour) ? ` ${localFull(b.date, b.hour)}.` : '')
       + (b.paid ? t('donePaid') : b.deposit?.paid ? t('doneDeposit', { dep: b.deposit.amount, rest: b.deposit.rest }) : b.payMethod === 'vorort' ? t('doneSite') : '');
   }
+  $('#yourCodeLabel').textContent = t(grp ? 'yourCodes' : 'yourCode');
   // Deutlicher Hinweis, ins Postfach zu schauen (Remote: dort steht auch der AnyDesk-Download)
   const mailOn = state.config.mailEnabled !== false;
   $('#doneMailBox').hidden = !mailOn;
@@ -615,8 +831,9 @@ function success(b, { moved = false } = {}) {
     $('#doneMailText').textContent = t('doneMailText') + (b.location === 'vorort' ? '' : t('doneMailRemote'));
   }
   $('#doneHint').textContent = t('doneHint', { h: state.config.rescheduleCutoffHours });
-  $('#doneCode').textContent = b.code;
-  $('#icsLink').href = `${API}/api/bookings/${b.code}.ics`;
+  $('#doneCode').textContent = grp ? grp.map((g) => g.code).join(' · ') : b.code;
+  $('#doneCode').classList.toggle('multi', Boolean(grp));
+  $('#icsLink').href = `${API}/api/bookings/${b.code}.ics`; // bei mehreren Fahrzeugen: alle Termine in einer Datei
   setStep(4);
   document.querySelectorAll('.steps li').forEach((li) => li.classList.add('done'));
   showPanel('panel-done');
@@ -629,7 +846,9 @@ function showPending(b) {
   state.pending = b;
   const svc = svcById(b.service);
   const until = b.holdUntil ? new Date(b.holdUntil).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) : '–';
-  $('#payPendingText').textContent = t('payPendingText', { date: fmtLong(fromYMD(b.date)), time: `${pad(b.hour)}:00`, price: `${b.price ?? svc?.price} €`, until });
+  $('#payPendingText').textContent = Array.isArray(b.group) && b.group.length > 1
+    ? t('payPendingMulti', { n: b.group.length, price: `${b.due} €`, until })
+    : t('payPendingText', { date: fmtLong(fromYMD(b.date)), time: `${pad(b.hour)}:00`, price: `${b.price ?? svc?.price} €`, until });
   $('#payPendingLink').href = b.payUrl || '#';
   $('#payPendingLink').hidden = !b.payUrl;
   setBrand($('#payPendingBrand'), b.payUrl ? b.payProvider : '');
@@ -655,6 +874,8 @@ function goBack() {
 
 function restart() {
   state.selectedSlot = null;
+  state.picks = [];
+  renderVehBar();
   goBack();
 }
 
@@ -677,12 +898,15 @@ async function lookup() {
   status.textContent = data.pending ? t('pendingState') : data.paid ? t('paid') : data.deposit?.paid ? t('depositState', { dep: data.deposit.amount, rest: data.deposit.rest }) : data.payMethod === 'vorort' ? t('paySiteState') : t('notPaid');
   if (data.deposit?.paid) status.classList.add('paid');
   out.append(p, status);
+  if (Array.isArray(data.group) && data.group.length > 1) // Teil einer Buchung mit mehreren Fahrzeugen (gemeinsam bezahlt)
+    out.append(Object.assign(document.createElement('p'), { className: 'muted small-text', textContent: t('groupNote', { n: data.group.length }) }));
 
   if (data.payUrl && (data.pending || data.payMethod !== 'vorort')) {
     const pay = Object.assign(document.createElement('a'), { className: 'primary pay-btn', href: data.payUrl });
     const lbl = Object.assign(document.createElement('span'), { className: 'label' });
     const brand = document.createElement('span');
-    lbl.append(t('payOnlineNow'), brand);
+    const grpDue = Array.isArray(data.group) && data.group.length > 1 && data.due ? ` · ${data.due} €` : ''; // Gruppe: Knopf bezahlt alle offenen Fahrzeuge zusammen
+    lbl.append(t('payOnlineNow') + grpDue, brand);
     setBrand(brand, data.payProvider);
     pay.append(lbl);
     out.append(pay);
@@ -703,6 +927,7 @@ async function lookup() {
 // ───────── Verschieben ─────────
 function startMove(b) {
   state.move = b;
+  renderVehBar();
   $('#manage').close();
   const svc = svcById(b.service);
   const vars = { service: svc ? svcLabel(svc) : b.serviceLabel, date: fmtLong(fromYMD(b.date)), time: `${pad(b.hour)}:00` };
@@ -718,6 +943,7 @@ function startMove(b) {
 
 function endMove() {
   state.move = null;
+  renderVehBar();
   $('#moveBanner').hidden = true;
   goBack();
 }
@@ -735,6 +961,7 @@ async function confirmMove() {
     return;
   }
   state.move = null;
+  renderVehBar();
   $('#moveBanner').hidden = true;
   success(data, { moved: true });
   toast(t('movedToast'));

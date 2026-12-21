@@ -186,5 +186,18 @@ window.I18N.hr = {
   "payExpired": "Rezervacija je istekla jer plaćanje nije završeno na vrijeme. Zakaži ponovo.",
   "payNotYet": "Uplata još nije stigla.",
   "vinLabel": "VIN",
-  "location": "Mjesto"
+  "location": "Mjesto",
+  "vehCount": "Koliko vozila?",
+  "vehHint": "Za svako vozilo biraš zaseban termin. Sve plaćaš zajedno, u jednom koraku.",
+  "vehN": "Vozilo {n}",
+  "vehPickNext": "Sada odaberi termin za vozilo {i} od {n}.",
+  "vehAllPicked": "Svi termini su odabrani ({n}).",
+  "vehNext": "Dalje na tvoje podatke",
+  "vehRemove": "Ukloni termin",
+  "vehCountN": "Broj vozila: {n}",
+  "errVinDup": "Svako vozilo treba svoj vlastiti VIN.",
+  "doneTextMulti": "{name}, tvoji termini ({n}) su rezervirani.",
+  "payPendingMulti": "Uplata od {price} još nije stigla do nas – prekinuta je, nije prošla ili se još obrađuje. Tvoji termini ({n}) rezervirani su za tebe do {until}, ali nisu potvrđeni. Ako nisi platio/la, pokušaj ponovno; ako jesi, dodirni „Platio/la sam“. Bez uplate termini će biti oslobođeni u {until}.",
+  "yourCodes": "Tvoji kodovi rezervacije",
+  "groupNote": "Dio rezervacije za više vozila ({n}) – plaća se zajedno."
 };

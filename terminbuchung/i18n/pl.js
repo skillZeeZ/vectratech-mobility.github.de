@@ -186,5 +186,18 @@ window.I18N.pl = {
   "payExpired": "Rezerwacja wygasła, ponieważ płatność nie została zakończona na czas. Zarezerwuj ponownie.",
   "payNotYet": "Płatność jeszcze nie dotarła.",
   "vinLabel": "VIN",
-  "location": "Miejsce"
+  "location": "Miejsce",
+  "vehCount": "Ile pojazdów?",
+  "vehHint": "Dla każdego pojazdu wybierasz osobny termin. Płacisz za wszystko razem, w jednym kroku.",
+  "vehN": "Pojazd {n}",
+  "vehPickNext": "Teraz wybierz termin dla pojazdu {i} z {n}.",
+  "vehAllPicked": "Wybrano wszystkie terminy ({n}).",
+  "vehNext": "Dalej do Twoich danych",
+  "vehRemove": "Usuń termin",
+  "vehCountN": "Liczba pojazdów: {n}",
+  "errVinDup": "Każdy pojazd musi mieć własny numer VIN.",
+  "doneTextMulti": "{name}, Twoje terminy ({n}) zostały zarezerwowane.",
+  "payPendingMulti": "Płatność w wysokości {price} jeszcze do nas nie dotarła – została przerwana, nie przeszła albo jest jeszcze przetwarzana. Twoje terminy ({n}) są zarezerwowane do {until}, ale nie są potwierdzone. Jeśli nie zapłaciłeś(-aś), spróbuj ponownie; jeśli tak, kliknij „Płatność wykonana”. Bez płatności terminy zostaną zwolnione o {until}.",
+  "yourCodes": "Twoje kody rezerwacji",
+  "groupNote": "Część rezerwacji na kilka pojazdów ({n}) – płatność wspólna."
 };

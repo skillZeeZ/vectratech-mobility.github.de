@@ -186,5 +186,18 @@ window.I18N.it = {
   "payExpired": "La prenotazione è scaduta perché il pagamento non è stato completato in tempo. Prenota di nuovo.",
   "payNotYet": "Il pagamento non è ancora arrivato.",
   "vinLabel": "VIN",
-  "location": "Luogo"
+  "location": "Luogo",
+  "vehCount": "Quanti veicoli?",
+  "vehHint": "Per ogni veicolo scegli un appuntamento separato. Paghi tutto insieme, in un unico passaggio.",
+  "vehN": "Veicolo {n}",
+  "vehPickNext": "Ora scegli l'appuntamento per il veicolo {i} di {n}.",
+  "vehAllPicked": "Tutti i {n} appuntamenti sono stati scelti.",
+  "vehNext": "Continua con i tuoi dati",
+  "vehRemove": "Rimuovi appuntamento",
+  "vehCountN": "{n} veicoli",
+  "errVinDup": "Ogni veicolo deve avere il proprio numero VIN.",
+  "doneTextMulti": "{name}, i tuoi {n} appuntamenti sono prenotati.",
+  "payPendingMulti": "Il pagamento di {price} non ci è ancora arrivato: è stato annullato, non è andato a buon fine o è ancora in elaborazione. I tuoi {n} appuntamenti restano riservati per te fino alle {until}, ma non sono confermati. Se non hai pagato, riprova; se hai già pagato, tocca «Ho pagato». Senza pagamento gli slot verranno liberati alle {until}.",
+  "yourCodes": "I tuoi codici di prenotazione",
+  "groupNote": "Fa parte di una prenotazione con {n} veicoli, pagata insieme."
 };
