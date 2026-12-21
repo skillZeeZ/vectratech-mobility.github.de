@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-20",
+ "updated": "2026-12-21",
  "count": 35,
  "apps": [
   {
@@ -154,7 +154,7 @@
   {
    "id": "iteriodev_dynomode",
    "title": "Dyno Mode",
-   "version": "1.2.2",
+   "version": "1.3.0",
    "hmi": [
     "ID8"
    ],
@@ -194,7 +194,7 @@
   {
    "id": "live_adjustments",
    "title": "Engine Config",
-   "version": "0.9.27",
+   "version": "0.9.28",
    "hmi": [
     "ID7",
     "ID8"
@@ -316,7 +316,7 @@
   {
    "id": "redline",
    "title": "Redline",
-   "version": "2.1.35",
+   "version": "2.2.2",
    "hmi": [
     "ID7",
     "ID8"

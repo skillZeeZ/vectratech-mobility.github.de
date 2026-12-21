@@ -49,7 +49,7 @@ function localFull(ymd, hour) {
   const tm = (x) => new Date(x).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   return t('localFull', { tz: USER_TZ, date: d, time: `${tm(ms)}–${tm(ms + 3600000)}` });
 }
-const svcLabel = (s) => s.labels?.[lang] || (lang === 'de' ? s.label : s.labelEn || s.label);
+const svcLabel = (s) => s.labels?.[lang] || window.I18N[lang]?.[`svc_${s.id}`] || (lang === 'de' ? s.label : s.labelEn || s.label);
 const svcById = (id) => (state.config?.services || []).find((s) => s.id === id);
 
 // Kompakter Hinweis auf die Kundenbewertungen (Startseite), nur wenn es freigegebene gibt
@@ -59,9 +59,11 @@ function renderRvMini() {
   if (!a || !rvMini || !rvMini.count) return;
   a.href = `../${langQuery()}#bewertungen`;
   document.getElementById('rvMiniStars').style.setProperty('--f', `${(rvMini.avg / 5) * 100}%`);
-  document.getElementById('rvMiniAvg').textContent = rvMini.avg.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const avgEl = document.getElementById('rvMiniAvg');
+  avgEl.textContent = rvMini.avg.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  avgEl.append(Object.assign(document.createElement('span'), { className: 'sr-only', textContent: ' / 5' }));
   document.getElementById('rvMiniTxt').textContent = t(rvMini.count === 1 ? 'rvMini1' : 'rvMini', { n: rvMini.count });
-  a.setAttribute('aria-label', `${rvMini.avg} / 5 · ${t(rvMini.count === 1 ? 'rvMini1' : 'rvMini', { n: rvMini.count })}`);
+  a.removeAttribute('aria-label');
   a.hidden = false;
 }
 fetch(`${API}/api/reviews`).then((r) => (r.ok ? r.json() : null)).then((d) => { rvMini = d; renderRvMini(); }).catch(() => {});
@@ -77,6 +79,7 @@ function applyLang(next, { persist = true } = {}) {
   document.querySelectorAll('[data-t-html]').forEach((el) => { el.innerHTML = t(el.dataset.tHtml); });
   document.querySelectorAll('[data-t-aria]').forEach((el) => { el.setAttribute('aria-label', t(el.dataset.tAria)); });
   $('#langSelect').value = lang;
+  { const o = $('#langSelect').options[$('#langSelect').selectedIndex]; const fc = document.querySelector('.lang-switch .lang-code'); if (o && fc) fc.textContent = o.textContent.split(' · ')[0]; }
   $('#weekdays').replaceChildren(...t('weekdays').map((w) => Object.assign(document.createElement('span'), { textContent: w })));
   const q = langQuery();
   $('#homeLink').href = `../${q}`; $('#homeLink').title = t('homeTitle');
@@ -557,6 +560,17 @@ function updateStateField() {
   const need = (state.config?.stateRequired || []).includes($('#country').value);
   $('#stateField').hidden = !need;
 }
+// „Standard View“ / „Fullscreen View“ (in allen Sprachen englisch) nach vorne ziehen und orange hervorheben,
+// damit man auf einen Blick sieht, welche Variante man wählt: „Fullscreen View: Installation MGU-Store …“
+function serviceTitle(text) {
+  const strong = document.createElement('strong');
+  const m = text.match(/\s*\b(Standard View|Fullscreen View)\b/);
+  if (!m) { strong.textContent = text; return strong; }
+  const key = Object.assign(document.createElement('span'), { className: 'svc-key', lang: 'en' });
+  key.append(Object.assign(document.createElement('bdi'), { textContent: m[1] }), ':');
+  strong.append(key, ' ' + (text.slice(0, m.index) + text.slice(m.index + m[0].length)).replace(/\s+\(/, ' (').trim());
+  return strong;
+}
 // Leistungen als Radiobuttons in box (name: service bzw. service-1, service-2 … für weitere Fahrzeuge)
 function serviceOptions(box, name, keep) {
   box.querySelectorAll('.service').forEach((el) => el.remove());
@@ -568,8 +582,8 @@ function serviceOptions(box, name, keep) {
     const dot = Object.assign(document.createElement('span'), { className: 'radio' });
     dot.setAttribute('aria-hidden', 'true');
     const nameEl = Object.assign(document.createElement('span'), { className: 'service-name' });
-    nameEl.append(Object.assign(document.createElement('strong'), { textContent: svcLabel(s) }));
-    const note = s.notes?.[lang] || (lang === 'de' ? s.note : s.noteEn);
+    nameEl.append(serviceTitle(svcLabel(s)));
+    const note = s.notes?.[lang] || (s.note && window.I18N[lang]?.noteMguStore) || (lang === 'de' ? s.note : s.noteEn);
     if (note) nameEl.append(Object.assign(document.createElement('small'), { className: 'service-note', textContent: `ⓘ ${note}` }));
     label.append(input, dot, nameEl,
       Object.assign(document.createElement('span'), { className: 'service-price', textContent: `${s.price} €` }));
@@ -718,9 +732,7 @@ function validate() {
   addr.forEach(([id]) => $('#' + id).parentElement.classList.remove('invalid'));
   const bad = addr.filter(([id, min]) => $('#' + id).value.trim().length < min);
   if (bad.length) { bad.forEach(([id]) => $('#' + id).parentElement.classList.add('invalid')); return err('errAddress', null, bad.map(([id]) => $('#' + id))); }
-  if (!$('#consent').checked) return err('errConsent', null, [$('#consent')]);
   if (!$('#earlyStart').checked) return err('errEarlyStart', null, [$('#earlyStart')]);
-  if (!$('#softwareNote').checked) return err('errSoftware', null, [$('#softwareNote')]);
   if (!$('#terms').checked) return err('errTerms', null, [$('#terms')]);
   return true;
 }
@@ -756,10 +768,10 @@ async function submit(e) {
     state: $('#state').value,
     tz: USER_TZ,
     note: $('#note').value,
-    consent: $('#consent').checked,
+    consent: true, // kein Häkchen mehr: Datenschutzhinweis steht als Link im Formular (Art. 6 Abs. 1 lit. b DSGVO, keine Einwilligung nötig)
     coupon: state.coupon?.code || $('#coupon').value.trim(),
     terms: $('#terms').checked,
-    softwareNote: $('#softwareNote').checked,
+    softwareNote: $('#terms').checked, // Software-Hinweis steht jetzt im AGB-Häkchen (eigenes Häkchen entfernt)
     lang,
   };
   const { ok, status, data } = await api('/api/bookings', { method: 'POST', body: JSON.stringify(payload) });

@@ -11,7 +11,7 @@
 .rv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
 .rv-card{display:flex;flex-direction:column;gap:10px;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:22px 22px 20px}
 .rv-card p{white-space:pre-line;word-break:break-word;line-height:1.55}
-.rv-card .rv-more-txt{background:none;border:0;padding:0;color:var(--accent-text);font:600 14px var(--sans);cursor:pointer;align-self:flex-start;-webkit-appearance:none;appearance:none}
+.rv-card .rv-more-txt{background:none;border:0;padding:2px 0;min-height:24px;display:inline-flex;align-items:center;color:var(--accent-text);font:600 14px var(--sans);cursor:pointer;align-self:flex-start;-webkit-appearance:none;appearance:none}
 .rv-foot{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:auto;font-size:14px;color:var(--muted)}
 .rv-foot strong{color:var(--text);font-weight:600}
 .rv-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;color:#17603f;background:#e3f5ec;border:1px solid #b9e4cf}

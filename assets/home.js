@@ -176,6 +176,18 @@
     document.querySelectorAll("[data-wa]").forEach(function(a){ a.href = href; });
     var sel = document.getElementById("langSelect");
     if (sel) sel.value = lang;
+    if (sel) {
+      var opt = sel.options[sel.selectedIndex];
+      var parts = opt ? opt.textContent.split(" · ") : [lang.toUpperCase(), ""];
+      var face = document.querySelector(".lang-face");
+      if (face) {
+        face.querySelector(".lang-code").textContent = parts[0];
+        var nm = face.querySelector(".lang-name");
+        nm.textContent = parts[1] || "";
+        nm.setAttribute("lang", lang);
+        if (lang === "ar") nm.setAttribute("dir", "rtl"); else nm.removeAttribute("dir");
+      }
+    }
     if (announce) {
       var st = document.getElementById("lang-status");
       if (st) st.textContent = LANG_NAMES[lang] || lang;
