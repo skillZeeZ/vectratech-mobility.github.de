@@ -1215,6 +1215,16 @@ const CSV_PAY = { online: 'online', anzahlung: 'Anzahlung online + Rest vor Ort'
 const csvFile = (rows) => '\uFEFF' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
 const uniq = (a) => [...new Set(a.filter(Boolean))];
 const r2 = (n) => Math.round(n * 100) / 100;
+// Zahlungseingang einer Buchung aufteilen: online (Checkout), vor Ort, über bezahlte Restbetrag-Links (stehen als eigene
+// Zahlung in extra_payments – nicht doppelt zählen) und Rest ohne Zahlungsdaten (manuell als bezahlt markiert)
+function splitPaid(paid, online, onsiteAmount, restLinkPaid = 0) {
+  online = Math.min(online, paid);
+  const onsite = Math.min(Number(onsiteAmount) || 0, paid - online);
+  const viaLink = Math.min(restLinkPaid, Math.max(0, paid - online - onsite));
+  return { direct: r2(paid - viaLink), online, onsite, rest: r2(paid - online - onsite - viaLink) };
+}
+// paid_at ist nur dann der Zeitpunkt der Online-Zahlung, wenn danach nichts mehr kassiert wurde (sonst überschrieben)
+const onlineAtExact = (b, onsite) => Boolean(b.paid_at) && !(onsite > 0) && !(isDeposit(b) && b.payment_status === 'bezahlt');
 
 // Buchungsübersicht: eine Zeile je Termin (ohne blockierte Zeiten), Zeitraum nach Termindatum
 async function bookingsCsv(env, from, to) {
@@ -1230,12 +1240,12 @@ async function bookingsCsv(env, from, to) {
     'Zahlweise', 'Online bezahlt (€)', 'Online-Anbieter', 'Online-Referenz', 'Vor Ort kassiert (€)', 'SumUp-Referenz vor Ort', 'Zahlungslinks bezahlt (€)',
     'Name', 'E-Mail', 'Telefon', 'Straße', 'PLZ', 'Stadt', 'Bundesland/Region', 'Land', 'VIN', 'Sprache', 'Anmerkung Kunde', 'Interne Notiz', 'Gebucht am', 'Bezahlt am'];
   const rows = results.map((b) => {
-    const price = bookingPrice(b), paid = paidTotal(b), online = Math.min(onlinePaid(b), paid), onsite = Math.min(Number(b.onsite_amount) || 0, paid - online);
-    const ex = extra.get(b.code), disc = bookingDiscount(b);
+    const ex = extra.get(b.code), disc = bookingDiscount(b), price = bookingPrice(b), linked = Number(ex?.rest) || 0;
+    const { direct: paid, online, onsite } = splitPaid(paidTotal(b), onlinePaid(b), b.onsite_amount, linked);
     const order = b.status !== 'anfrage' && b.status !== 'reserviert'; // Anfrage/Reservierung: noch kein Auftrag, nichts offen
     return [b.code, b.group_code || '', fmtDE(b.date), `${pad(b.hour)}:00`, `${pad(b.hour + 1)}:00`, CSV_STATUS[b.status] || b.status,
       serviceLabel(b.service) || b.service || '', b.location === 'vorort' ? 'vor Ort' : b.location === 'remote' ? 'remote' : '',
-      csvEur(price), b.coupon || '', disc ? csvEur(disc) : '', csvEur(paid), order ? csvEur(Math.max(0, price - paid - (Number(ex?.rest) || 0))) : '',
+      csvEur(price), b.coupon || '', disc ? csvEur(disc) : '', csvEur(paid), order ? csvEur(Math.max(0, price - paid - linked)) : '',
       CSV_PAY[b.pay_method] || b.pay_method || '', online ? csvEur(online) : '', online ? providerName(b.checkout_id) : '', online ? b.checkout_id : '',
       onsite ? csvEur(onsite) : '', b.onsite_tx || '', ex?.s ? csvEur(ex.s) : '',
       b.name, b.email, asText(b.phone), b.street, asText(b.zip), b.city, b.state, b.country, b.vin, b.lang,
@@ -1266,11 +1276,13 @@ async function incomeCsv(env, from, to) {
     if (d) l.coupons.push(`${b.coupon} (−${csvEur(d)} €)`);
     if (note && !l.notes.includes(note)) l.notes.push(note);
   };
-  const addBooking = (b, paid, online, note) => {
-    const onsite = Math.min(Number(b.onsite_amount) || 0, paid - online), rest = r2(paid - online - onsite);
+  const restLinks = new Map(); // bezahlte Restbetrag-Links je Buchung (eigene Zeilen unten)
+  for (const x of xs) if (x.title === REST_TITLE) restLinks.set(x.booking_code, r2((restLinks.get(x.booking_code) || 0) + (Number(x.amount) || 0)));
+  const addBooking = (b, paid, onlineAmount, note) => {
+    const { online, onsite, rest } = splitPaid(paid, onlineAmount, b.onsite_amount, restLinks.get(b.code) || 0);
     if (online > 0) {
-      // Wird später vor Ort kassiert, überschreibt das paid_at: die Online-Anzahlung lief direkt nach der Buchung bzw. Freigabe
-      const exact = Boolean(b.paid_at) && !(onsite > 0);
+      // Wurde danach noch kassiert, ist paid_at überschrieben: die Online-Anzahlung lief direkt nach der Buchung bzw. Freigabe
+      const exact = onlineAtExact(b, onsite);
       let l = b.checkout_id ? byCheckout.get(b.checkout_id) : null;
       if (!l) {
         l = line({ at: exact ? b.paid_at : b.approved_at || b.created_at, approx: !exact, fallback: b.date, via: providerName(b.checkout_id),
@@ -1286,15 +1298,15 @@ async function incomeCsv(env, from, to) {
   for (const b of bs) {
     if (!isSettled(b)) continue;
     const paid = paidTotal(b);
-    addBooking(b, paid, Math.min(onlinePaid(b), paid));
+    addBooking(b, paid, onlinePaid(b));
   }
   for (const c of cs) {
     const paid = Number(c.paid_amount) || 0;
     if (!(paid > 0)) continue;
     const s = snap(c), when = berlinAt(c.cancelled_at);
     const b = { ...s, code: c.code, date: c.date, hour: c.hour, name: c.name ?? s.name, service: c.service ?? s.service, checkout_id: c.checkout_id ?? s.checkout_id,
-      pay_method: c.pay_method ?? s.pay_method, created_at: c.created_at ?? s.created_at };
-    addBooking(b, paid, Math.min(Number(c.online_amount) || 0, paid), `Buchung ${c.code} ${c.reason}${when ? ' am ' + when.de : ''} – Erstattung ggf. separat erfassen`);
+      pay_method: c.pay_method ?? s.pay_method, payment_status: c.payment_status ?? s.payment_status, created_at: c.created_at ?? s.created_at };
+    addBooking(b, paid, Number(c.online_amount) || 0, `Buchung ${c.code} ${c.reason}${when ? ' am ' + when.de : ''} – Erstattung ggf. separat erfassen`);
   }
   for (const x of xs) {
     const b = info.get(x.booking_code) || {};

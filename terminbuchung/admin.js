@@ -64,7 +64,7 @@ function csvSpan(range = $('#csvRange').value) {
 function renderCsvDlg() {
   document.querySelectorAll('#csvType .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.type === csvState.type));
   $('#csvHint').textContent = csvState.type === 'einnahmen'
-    ? 'Für die Buchhaltung: jede eingegangene Zahlung eine Zeile, nach Zahlungsdatum – online (Stripe/SumUp), vor Ort kassiert und Zahlungslinks, auch von später stornierten Buchungen (markiert). Beträge brutto, vor Gebühren der Zahlungsanbieter; Erstattungen sind nicht erfasst.'
+    ? 'Für die Buchhaltung: jede eingegangene Zahlung eine Zeile, nach Zahlungsdatum – online (Stripe/SumUp), vor Ort kassiert und Zahlungslinks, auch von später stornierten Buchungen (markiert). Beträge brutto, vor Gebühren der Zahlungsanbieter; Erstattungen sind nicht erfasst. Zum Abgleich: Auszahlungen bei Stripe/SumUp.'
     : 'Alle Termine im Zeitraum (nach Termindatum) mit Status, Leistung, Preis, Zahlungen und Kundendaten – ohne blockierte Zeiten.';
   const custom = $('#csvRange').value === 'custom';
   if (custom && !$('#csvFrom').value && !$('#csvTo').value) [$('#csvFrom').value, $('#csvTo').value] = csvSpan('month');
