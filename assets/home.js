@@ -301,6 +301,7 @@
       window.scrollTo({ top: Math.max(0, y), behavior: smooth ? 'smooth' : 'auto' });
       return true;
     };
+    window.vtJump = jump;
     document.addEventListener('click', function(ev){
       var a = ev.target.closest && ev.target.closest('a[href^="#"]'); if (!a) return;
       var id = a.getAttribute('href').slice(1);
@@ -345,6 +346,38 @@
           c.style.transform = "translateY(" + base + "px)";
         });
       });
+    }
+  } else {
+    // Handy (und reduzierte Bewegung): Sektionen außerhalb des Bildschirms werden per content-visibility erst
+    // später gerendert und bis dahin auf 900 px geschätzt – ein Sprung landete so z. B. bei „Preis“ statt bei
+    // den Bewertungen. Vor dem Sprung die Sektionen davor echt rendern, dann erst scrollen.
+    var flatSecs = Array.prototype.slice.call(document.querySelectorAll("main > section"));
+    var root = document.documentElement;
+    var flatJump = function(id, smooth){
+      var el = id && document.getElementById(id); if (!el) return false;
+      var sec = el.closest("main > section"); if (!sec) return false;
+      for (var i = 0; i < flatSecs.length && flatSecs[i] !== sec; i++) flatSecs[i].style.contentVisibility = "visible";
+      if (!smooth) root.style.scrollBehavior = "auto";
+      el.scrollIntoView(smooth ? { behavior: "smooth", block: "start" } : true);
+      if (!smooth) root.style.scrollBehavior = "";
+      return true;
+    };
+    window.vtJump = flatJump;
+    document.addEventListener("click", function(ev){
+      var a = ev.target.closest && ev.target.closest('a[href^="#"]'); if (!a || ev.defaultPrevented) return;
+      var id = a.getAttribute("href").slice(1);
+      if (flatJump(id, !reduce)) { ev.preventDefault(); try { history.pushState(null, "", "#" + id); } catch (e) {} }
+    });
+    if (location.hash) {
+      // Ankunft mit #anker (z. B. von der Buchungsseite): sofort springen und nach dem Laden der Bilder
+      // nachjustieren – außer der Besucher hat inzwischen selbst gescrollt.
+      if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+      var hid = location.hash.slice(1), moved = false;
+      var stop = function(){ moved = true; };
+      ["touchstart", "wheel", "keydown"].forEach(function(t){ addEventListener(t, stop, { passive: true, once: true }); });
+      var again = function(){ if (!moved) flatJump(hid, false); };
+      again(); setTimeout(again, 60);
+      addEventListener("load", function(){ setTimeout(again, 30); setTimeout(again, 600); });
     }
   }
 

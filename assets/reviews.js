@@ -197,7 +197,7 @@
   var qs = new URLSearchParams(location.search);
   var flash = function (key, bad) {
     var f = $('#rvFlash'); f.textContent = S(key); f.classList.toggle('bad', Boolean(bad)); f.hidden = false;
-    setTimeout(function () { sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 300);
+    setTimeout(function () { if (!(window.vtJump && window.vtJump('bewertungen', true))) sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 300);
   };
   var state = qs.get('bestaetigen');
   if (state) {
@@ -219,7 +219,7 @@
       try { when = new Date(d.date + 'T12:00:00').toLocaleDateString(loc(), { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) {}
       info.textContent = S('rv_linked').replace('{svc}', d.service || '').replace('{date}', when);
       info.hidden = false;
-      setTimeout(function () { sec.scrollIntoView({ block: 'start' }); openForm(); }, 400);
+      setTimeout(function () { if (!(window.vtJump && window.vtJump('bewertungen', false))) sec.scrollIntoView({ block: 'start' }); openForm(); }, 400);
     }).catch(function () {});
   }
   if (state || k) { // Parameter aus der Adresszeile entfernen (kein erneutes Auslösen beim Neuladen)
