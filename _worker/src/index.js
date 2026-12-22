@@ -488,7 +488,22 @@ function notifyApproved(env, rows, origin, msg = '') {
   return sendMails(env, [customerMail(env, b, bilingual(b, (L) => m(L, 'subjApproved'),
     (L) => `${greet(b, L)}\n\n${m(L, rsRemoved(rows) ? (rows.length > 1 ? 'introApprovedNoRsMulti' : 'introApprovedNoRs') : 'introApproved', { until: untilText(until, L) })}\n\n${msgLines(L, msg)}${detailsFor(env, rows, origin, L, 'approved')}\n\n${bye(L)}`))]);
 }
-// Abgesagt (im Admin) oder verfallen (Termin vorbei, ohne Freigabe): nichts berechnet
+// Link für eine neue Buchung mit derselben Leistung (und Sprache)
+const newBookingUrl = (env, b) => `${env.PUBLIC_URL || 'https://vectratech.de/terminbuchung/'}?leistung=${b.service}${langParam(b)}`;
+const whenList = (rows, L) => rows.map((r) => whenText(r, L)).join('; ');
+// Anfrage nicht rechtzeitig geprüft (verfällt zum Terminbeginn): Entschuldigung statt Absage, mit Link zum Neu-Buchen
+function notifyExpiredRequest(env, rows) {
+  const b = rows[0], url = newBookingUrl(env, b);
+  return sendMails(env, [customerMail(env, b, bilingual(b, (L) => m(L, 'subjExpiredRequest'),
+    (L) => `${greet(b, L)}\n\n${m(L, 'introExpiredRequest', { when: whenList(rows, L), url })}\n\n${bye(L)}`))]);
+}
+// Freigegeben, aber bis zur Frist nicht bezahlt: Termin ist wieder frei, nichts berechnet
+function notifyPayExpired(env, rows) {
+  const b = rows[0], url = newBookingUrl(env, b), until = Math.min(...rows.map(holdUntilMs));
+  return sendMails(env, [customerMail(env, b, bilingual(b, (L) => m(L, 'subjPayExpired'),
+    (L) => `${greet(b, L)}\n\n${m(L, 'introPayExpired', { until: untilText(until, L), when: whenList(rows, L), url })}\n\n${bye(L)}`))]);
+}
+// Abgesagt im Admin: nichts berechnet
 function notifyDeclined(env, rows, msg = '') {
   const b = rows[0];
   return sendMails(env, [customerMail(env, b, bilingual(b, (L) => m(L, 'subjDeclined'),
@@ -1113,15 +1128,18 @@ async function releaseHold(env, ctx, b) {
       await markPaidIfPaid(env, ctx, id).catch(() => null);
     }
   }
-  let released = false;
+  const gone = [];
   // Frist der Gruppe = früheste Frist (freigegebene Anfragen: höchstens bis zum ersten Termin) → alle noch reservierten Zeilen zusammen freigeben
   const fresh = await groupRows(env, b);
   if (!fresh.some(holdExpired)) return false;
   for (const r of fresh.filter((x) => x.status === 'reserviert')) {
     const del = await env.DB.prepare("DELETE FROM bookings WHERE code = ? AND status = 'reserviert'").bind(r.code).run();
-    if (del.meta?.changes) { await archiveBooking(env, r, 'abgelaufen'); released = true; }
+    if (del.meta?.changes) { await archiveBooking(env, r, 'abgelaufen'); gone.push(r); }
   }
-  return released;
+  // Freigegebene Anfrage nicht bezahlt → Kunde erfährt, dass der Termin wieder frei ist (normale 30-Min.-Reservierungen: keine Mail)
+  const approved = gone.filter((r) => r.approved_at);
+  if (approved.length && approved[0].email && mailEnabled(env)) later(ctx, notifyPayExpired(env, approved).catch(() => {}));
+  return gone.length > 0;
 }
 async function purgeExpiredHolds(env, ctx) {
   const limit = new Date(Date.now() - CONFIG.paymentHoldMinutes * 60_000).toISOString();
@@ -1132,7 +1150,7 @@ async function purgeExpiredHolds(env, ctx) {
     if (done.has(groupKey(row))) continue;
     done.add(groupKey(row));
     const released = await releaseHold(env, ctx, row);
-    if (released && row.approved_at) later(ctx, pushOwner(env, { title: '⌛ Zahlungsfrist abgelaufen: ' + row.name, body: 'Freigegebene Anfrage nicht bezahlt – Termin wieder frei · ' + pushWhen(row), tag: 'h-' + row.code }).catch(() => {}));
+    if (released && row.approved_at) later(ctx, pushOwner(env, { title: '⌛ Zahlungsfrist abgelaufen: ' + row.name, body: 'Freigegebene Anfrage nicht bezahlt – Termin wieder frei, Kunde wurde informiert · ' + pushWhen(row), tag: 'h-' + row.code }).catch(() => {}));
   }
   // Anfragen ohne Freigabe verfallen spätestens mit dem Terminbeginn – immer die ganze Anfrage (alle Fahrzeuge)
   const { results: reqs } = await env.DB.prepare("SELECT * FROM bookings WHERE status = 'anfrage' AND date <= ?").bind(todayYMD()).all();
@@ -1145,8 +1163,8 @@ async function purgeExpiredHolds(env, ctx) {
       if (del.meta?.changes) { await archiveBooking(env, r, 'abgelaufen'); gone.push(r); }
     }
     if (!gone.length) continue;
-    later(ctx, notifyDeclined(env, gone).catch(() => {}));
-    later(ctx, pushOwner(env, { title: '⌛ Anfrage verfallen: ' + row.name, body: 'Nicht rechtzeitig freigegeben – Kunde hat eine Absage bekommen · ' + gone.map(pushWhen).join(' | '), tag: 'h-' + row.code }).catch(() => {}));
+    later(ctx, notifyExpiredRequest(env, gone).catch(() => {}));
+    later(ctx, pushOwner(env, { title: '⌛ Anfrage verfallen: ' + row.name, body: 'Nicht rechtzeitig freigegeben – Kunde wurde informiert (kann neu buchen) · ' + gone.map(pushWhen).join(' | '), tag: 'h-' + row.code }).catch(() => {}));
   }
 }
 
