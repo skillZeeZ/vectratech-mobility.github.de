@@ -66,13 +66,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -.01em; }
 .logo {
-  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px;
+  position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px;
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   box-shadow: 0 6px 24px -6px var(--accent);
-  animation: glow 3s ease-in-out infinite;
 }
+/* Leuchten über die Deckkraft einer fertigen Schicht statt box-shadow-Animation: läuft auf der Grafikkarte, ohne jedes Bild neu zu zeichnen */
+.logo::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 6px 30px -2px var(--accent-2); opacity: 0; animation: glow 3s ease-in-out infinite; }
 .logo svg { width: 18px; height: 18px; color: #fff; }
-@keyframes glow { 50% { box-shadow: 0 6px 30px -2px var(--accent-2); } }
+@keyframes glow { 50% { opacity: 1; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .ghost {
@@ -106,7 +108,7 @@ h1 { font-size: clamp(2.2rem, 6vw, 4rem); line-height: 1.05; margin: 0 0 14px; l
   background: linear-gradient(90deg, var(--accent), var(--accent-2), var(--accent-3), var(--accent));
   background-size: 300% 100%;
   -webkit-background-clip: text; background-clip: text; color: transparent;
-  animation: shimmer 8s linear infinite;
+  animation: shimmer 5s linear .8s; /* einmal statt endlos: Farbverlauf in Text muss jedes Bild neu gezeichnet werden */
 }
 @keyframes shimmer { to { background-position: 300% 0; } }
 .sub { color: var(--muted); font-size: 1.05rem; margin: 0; }
@@ -145,10 +147,11 @@ h1 { font-size: clamp(2.2rem, 6vw, 4rem); line-height: 1.05; margin: 0 0 14px; l
   overflow: hidden;
 }
 .panel { display: none; }
-.panel.active { display: block; animation: panelIn .6s var(--ease) backwards; } /* backwards: danach bleibt kein Filter (blur(0)) auf der Karte hängen */
+.panel.active { display: block; animation: panelIn .6s var(--ease) backwards; }
 .panel.leaving { display: block; animation: panelOut .3s ease-in both; }
-@keyframes panelIn { from { opacity: 0; transform: translateX(40px) scale(.98); filter: blur(6px); } }
-@keyframes panelOut { to { opacity: 0; transform: translateX(-40px) scale(.98); filter: blur(6px); } }
+/* nur transform/opacity: Unschärfe (filter: blur) über der ganzen Karte ruckelt auf Handys beim Schrittwechsel */
+@keyframes panelIn { from { opacity: 0; transform: translateX(40px) scale(.98); } }
+@keyframes panelOut { to { opacity: 0; transform: translateX(-40px) scale(.98); } }
 
 .pick-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; }
 
@@ -212,13 +215,15 @@ h1 { font-size: clamp(2.2rem, 6vw, 4rem); line-height: 1.05; margin: 0 0 14px; l
 .slot.booked strong { text-decoration: line-through; text-decoration-color: var(--bad); }
 .slot.booked small { color: var(--bad); }
 .slot .tag { position: absolute; top: 12px; right: 12px; width: 8px; height: 8px; border-radius: 50%; }
-.slot.free .tag { background: var(--ok); box-shadow: 0 0 0 0 var(--ok); animation: ping 2.2s infinite; }
+.slot.free .tag { background: var(--ok); }
+/* Puls als wachsender, verblassender Kreis (transform/opacity) statt box-shadow: kein Neuzeichnen je Bild */
+.slot.free .tag::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--ok); animation: ping 2.2s ease-out infinite; }
 .slot.booked .tag { background: var(--bad); }
 .slot.past .tag { background: #555; }
 .slot.chosen { border-color: var(--accent); background: rgba(233,161,91,.25); transform: scale(1.04); }
 .slot.shake { animation: shake .5s; }
 @keyframes slotIn { from { opacity: 0; transform: translateY(16px) scale(.94); } }
-@keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(52,211,153,.6); } 80%, 100% { box-shadow: 0 0 0 8px rgba(52,211,153,0); } }
+@keyframes ping { 0% { transform: scale(1); opacity: .6; } 80%, 100% { transform: scale(3); opacity: 0; } }
 @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 
 .skeleton {
@@ -502,14 +507,14 @@ dialog p { margin: 0 0 18px; }
   background: linear-gradient(90deg, rgba(233,161,91,0), var(--accent) 60%, #fff); box-shadow: 0 0 12px var(--accent), 0 0 2px #fff;
   transition: width .9s cubic-bezier(.2,.8,.2,1); }
 .card { position: relative; }
+/* Leuchtkante: steht still. Die umlaufende Variante (animierter Winkel) hat die ganze Karte in jedem Bild neu gezeichnet → Ruckeln */
 .card::before { content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
-  background: conic-gradient(from var(--ang, 0deg), transparent 0 70%, rgba(242,181,122,.8) 80%, transparent 90%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
-  animation: orbitBorder 8s linear infinite; }
-@property --ang { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
-@keyframes orbitBorder { to { --ang: 360deg; } }
-.day.selected { animation: selPulse 2.4s ease-in-out infinite; }
-@keyframes selPulse { 50% { box-shadow: 0 0 0 6px rgba(233,161,91,.18), 0 10px 30px -8px var(--accent); } }
+  background: conic-gradient(from 120deg, transparent 0 70%, rgba(242,181,122,.8) 80%, transparent 90%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+/* Puls des gewählten Tags über die Deckkraft einer Schicht statt box-shadow-Animation */
+.day.selected::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 0 6px rgba(233,161,91,.18), 0 10px 30px -8px var(--accent); opacity: 0; animation: selPulse 2.4s ease-in-out infinite; }
+@keyframes selPulse { 50% { opacity: 1; } }
 .slot.free::after { content: ''; position: absolute; inset: -2px; border-radius: inherit; pointer-events: none; opacity: 0;
   background: radial-gradient(circle at 50% 0%, rgba(255,226,184,.5), transparent 60%); transition: opacity .3s; }
 .slot.free:hover::after { opacity: 1; }
@@ -521,9 +526,10 @@ dialog p { margin: 0 0 18px; }
 .vip-greet.pop { animation: greetPop .6s cubic-bezier(.3,1.5,.5,1); }
 @keyframes greetPop { from { transform: translateY(6px) scale(.97); filter: blur(3px); } to { transform: none; filter: none; } }
 .summary.ticket { position: relative; overflow: hidden; padding-right: 128px; border-style: dashed; }
-.summary.ticket::after { content: ''; position: absolute; top: 0; bottom: 0; left: -40%; width: 30%; pointer-events: none;
+.summary.ticket::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 30%; pointer-events: none; transform: translateX(-140%);
   background: linear-gradient(100deg, transparent, rgba(255,255,255,.18), transparent); animation: ticketShine 4.5s ease-in-out 1s infinite; }
-@keyframes ticketShine { 0%, 60% { left: -40%; } 100% { left: 130%; } }
+/* transform statt left: der Glanz gleitet auf der Grafikkarte, ohne Layout/Neuzeichnen */
+@keyframes ticketShine { 0%, 60% { transform: translateX(-140%); } 100% { transform: translateX(440%); } }
 .ticket-tag { position: absolute; right: 0; top: 0; bottom: 0; width: 116px; display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 2px; text-align: center; border-left: 2px dashed rgba(233,161,91,.45); padding: 6px 8px; background: rgba(14,18,26,.35); }
 .ticket-tag b { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-2); line-height: 1.2; }
@@ -548,7 +554,7 @@ html.warping .card { animation: warpShake .9s ease-in-out; }
   .summary.ticket > div:not(.cal-ico):not(.ticket-tag) { flex: 1; min-width: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .card::before, .day.selected, .slot.chosen, .summary.ticket::after, .crown, .done-vip strong, html.warping .card { animation: none; }
+  .day.selected::before, .slot.chosen, .summary.ticket::after, .crown, .done-vip strong, html.warping .card { animation: none; }
 }
 
 /* Verfügbarkeit im Kalender */

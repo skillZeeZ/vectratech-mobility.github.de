@@ -1177,7 +1177,7 @@ function corsHeaders(req, env) {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-    'Access-Control-Expose-Headers': 'Content-Disposition',
+    'Access-Control-Expose-Headers': 'Content-Disposition, X-Export-Info',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
   };
@@ -1192,9 +1192,130 @@ async function readJson(req, limit = 8 * 1024) {
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 function csvCell(v) {
+  // { text }: Excel soll den Wert als Text zeigen (Telefon mit „+“, PLZ mit führender 0) – geschrieben als ="…"
+  if (v && typeof v === 'object' && 'text' in v) return `"=""${String(v.text).replace(/"/g, '')}"""`;
   let s = v == null ? '' : String(v);
   if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
   return `"${s.replace(/"/g, '""')}"`;
+}
+
+// ───────── CSV-Export für Excel (deutsch): Semikolon, Dezimalkomma, deutsche Datumsangaben, Berliner Zeit ─────────
+const csvEur = (n) => (Math.round((Number(n) || 0) * 100) / 100).toFixed(2).replace('.', ',');
+const asText = (s) => { const v = String(s ?? '').trim(); return /^[0-9+][0-9 ()\/.-]{0,39}$/.test(v) ? { text: v } : v; };
+const oneLine = (s) => String(s ?? '').replace(/\s*[\r\n]+\s*/g, ' · ').trim();
+function berlinAt(iso) {
+  const t = Date.parse(iso || '');
+  if (!Number.isFinite(t)) return null;
+  const p = berlinParts(t), ymd = `${p.y}-${pad(p.m)}-${pad(p.d)}`;
+  return { ymd, de: fmtDE(ymd), time: `${pad(p.h)}:${pad(p.min)}` };
+}
+const deStamp = (iso) => { const a = berlinAt(iso); return a ? `${a.de} ${a.time}` : ''; };
+const CSV_STATUS = { anfrage: 'Anfrage (wartet auf Freigabe)', reserviert: 'reserviert (Zahlung offen)', offen: 'offen', erledigt: 'erledigt', nicht_erschienen: 'nicht erschienen' };
+const CSV_PAY = { online: 'online', anzahlung: 'Anzahlung online + Rest vor Ort', vorort: 'bar/Karte vor Ort' };
+const csvFile = (rows) => '\uFEFF' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
+const uniq = (a) => [...new Set(a.filter(Boolean))];
+const r2 = (n) => Math.round(n * 100) / 100;
+
+// Buchungsübersicht: eine Zeile je Termin (ohne blockierte Zeiten), Zeitraum nach Termindatum
+async function bookingsCsv(env, from, to) {
+  let sql = "SELECT * FROM bookings WHERE status != 'blockiert'";
+  const binds = [];
+  if (from) { sql += ' AND date >= ?'; binds.push(from); }
+  if (to) { sql += ' AND date <= ?'; binds.push(to); }
+  const { results } = await env.DB.prepare(sql + ' ORDER BY date, hour').bind(...binds).all();
+  const { results: xs } = await env.DB.prepare("SELECT booking_code, SUM(amount) AS s, SUM(CASE WHEN title = ? THEN amount ELSE 0 END) AS rest FROM extra_payments WHERE status = 'bezahlt' GROUP BY booking_code")
+    .bind(REST_TITLE).all();
+  const extra = new Map(xs.map((x) => [x.booking_code, x]));
+  const header = ['Buchungscode', 'Gruppe', 'Datum', 'Von', 'Bis', 'Status', 'Leistung', 'Ort', 'Preis (€)', 'Gutschein', 'Rabatt (€)', 'Bezahlt (€)', 'Offen (€)',
+    'Zahlweise', 'Online bezahlt (€)', 'Online-Anbieter', 'Online-Referenz', 'Vor Ort kassiert (€)', 'SumUp-Referenz vor Ort', 'Zahlungslinks bezahlt (€)',
+    'Name', 'E-Mail', 'Telefon', 'Straße', 'PLZ', 'Stadt', 'Bundesland/Region', 'Land', 'VIN', 'Sprache', 'Anmerkung Kunde', 'Interne Notiz', 'Gebucht am', 'Bezahlt am'];
+  const rows = results.map((b) => {
+    const price = bookingPrice(b), paid = paidTotal(b), online = Math.min(onlinePaid(b), paid), onsite = Math.min(Number(b.onsite_amount) || 0, paid - online);
+    const ex = extra.get(b.code), disc = bookingDiscount(b);
+    const order = b.status !== 'anfrage' && b.status !== 'reserviert'; // Anfrage/Reservierung: noch kein Auftrag, nichts offen
+    return [b.code, b.group_code || '', fmtDE(b.date), `${pad(b.hour)}:00`, `${pad(b.hour + 1)}:00`, CSV_STATUS[b.status] || b.status,
+      serviceLabel(b.service) || b.service || '', b.location === 'vorort' ? 'vor Ort' : b.location === 'remote' ? 'remote' : '',
+      csvEur(price), b.coupon || '', disc ? csvEur(disc) : '', csvEur(paid), order ? csvEur(Math.max(0, price - paid - (Number(ex?.rest) || 0))) : '',
+      CSV_PAY[b.pay_method] || b.pay_method || '', online ? csvEur(online) : '', online ? providerName(b.checkout_id) : '', online ? b.checkout_id : '',
+      onsite ? csvEur(onsite) : '', b.onsite_tx || '', ex?.s ? csvEur(ex.s) : '',
+      b.name, b.email, asText(b.phone), b.street, asText(b.zip), b.city, b.state, b.country, b.vin, b.lang,
+      oneLine(b.note), oneLine(b.admin_note), deStamp(b.created_at), deStamp(b.paid_at)];
+  });
+  return { csv: csvFile([header, ...rows]), count: rows.length, sum: 0 };
+}
+
+// Einnahmen für die Buchhaltung: eine Zeile je eingegangener Zahlung, Zeitraum nach Zahlungsdatum (Berliner Zeit).
+// Online-Checkout (eine Zeile je Zahlung, auch für mehrere Fahrzeuge), vor Ort kassiert, Zahlungslinks, auch später stornierte Buchungen.
+async function incomeCsv(env, from, to) {
+  const all = (q) => env.DB.prepare(q).all().then((r) => r.results || []);
+  const [bs, cs, xs] = await Promise.all([
+    all("SELECT * FROM bookings WHERE status != 'blockiert'"),
+    all("SELECT * FROM cancellations WHERE paid_amount > 0 OR code IN (SELECT booking_code FROM extra_payments WHERE status = 'bezahlt')"),
+    all("SELECT * FROM extra_payments WHERE status = 'bezahlt'"),
+  ]);
+  const snap = (c) => { try { return c.snapshot ? JSON.parse(c.snapshot) : {}; } catch { return {}; } };
+  const info = new Map(); // Buchungscode → Kundendaten (für Zahlungslinks)
+  for (const c of cs) { const s = snap(c); info.set(c.code, { name: c.name || s.name, service: c.service || s.service, country: s.country, date: c.date, gone: c.reason }); }
+  for (const b of bs) info.set(b.code, b);
+  const lines = [], byCheckout = new Map();
+  const line = (o) => { const l = { amount: 0, codes: [], dates: [], services: [], coupons: [], notes: [], ...o }; lines.push(l); return l; };
+  const attach = (l, b, amount, note) => {
+    l.amount = r2(l.amount + amount);
+    if (!l.codes.includes(b.code)) { l.codes.push(b.code); l.dates.push(b.date); l.services.push(serviceLabel(b.service) || b.service || ''); }
+    const d = bookingDiscount(b);
+    if (d) l.coupons.push(`${b.coupon} (−${csvEur(d)} €)`);
+    if (note && !l.notes.includes(note)) l.notes.push(note);
+  };
+  const addBooking = (b, paid, online, note) => {
+    const onsite = Math.min(Number(b.onsite_amount) || 0, paid - online), rest = r2(paid - online - onsite);
+    if (online > 0) {
+      // Wird später vor Ort kassiert, überschreibt das paid_at: die Online-Anzahlung lief direkt nach der Buchung bzw. Freigabe
+      const exact = Boolean(b.paid_at) && !(onsite > 0);
+      let l = b.checkout_id ? byCheckout.get(b.checkout_id) : null;
+      if (!l) {
+        l = line({ at: exact ? b.paid_at : b.approved_at || b.created_at, approx: !exact, fallback: b.date, via: providerName(b.checkout_id),
+          kind: isDeposit(b) ? 'Anzahlung online' : 'Online-Zahlung', ref: b.checkout_id || '', name: b.name, country: b.country });
+        if (b.checkout_id) byCheckout.set(b.checkout_id, l);
+      } else if (l.approx && exact) { l.at = b.paid_at; l.approx = false; }
+      attach(l, b, online, note);
+    }
+    const base = { at: b.paid_at, fallback: b.date, name: b.name, country: b.country };
+    if (onsite > 0) attach(line({ ...base, via: b.onsite_tx ? 'SumUp (Tap to Pay)' : 'vor Ort (bar/Karte)', kind: online > 0 ? 'Restzahlung vor Ort' : 'Zahlung vor Ort', ref: b.onsite_tx || '' }), b, onsite, note);
+    if (rest > 0) attach(line({ ...base, via: 'nicht erfasst', kind: 'als bezahlt markiert', ref: '' }), b, rest, note);
+  };
+  for (const b of bs) {
+    if (!isSettled(b)) continue;
+    const paid = paidTotal(b);
+    addBooking(b, paid, Math.min(onlinePaid(b), paid));
+  }
+  for (const c of cs) {
+    const paid = Number(c.paid_amount) || 0;
+    if (!(paid > 0)) continue;
+    const s = snap(c), when = berlinAt(c.cancelled_at);
+    const b = { ...s, code: c.code, date: c.date, hour: c.hour, name: c.name ?? s.name, service: c.service ?? s.service, checkout_id: c.checkout_id ?? s.checkout_id,
+      pay_method: c.pay_method ?? s.pay_method, created_at: c.created_at ?? s.created_at };
+    addBooking(b, paid, Math.min(Number(c.online_amount) || 0, paid), `Buchung ${c.code} ${c.reason}${when ? ' am ' + when.de : ''} – Erstattung ggf. separat erfassen`);
+  }
+  for (const x of xs) {
+    const b = info.get(x.booking_code) || {};
+    const l = line({ at: x.paid_at || x.created_at, fallback: x.date || b.date, via: x.provider || providerName(x.checkout_id),
+      kind: x.title ? `Zahlungslink: ${x.title}` : 'Zahlungslink', ref: x.checkout_id || '', name: b.name || '', country: b.country || '' });
+    l.amount = r2(Number(x.amount) || 0); l.codes.push(x.booking_code); l.dates.push(x.date || b.date || '');
+    if (b.service) l.services.push(serviceLabel(b.service) || b.service);
+    if (b.gone) l.notes.push(`Buchung ${b.gone}`);
+  }
+  const out = [];
+  for (const l of lines) {
+    const a = berlinAt(l.at), ymd = a?.ymd || l.fallback || '';
+    if (!(l.amount > 0) || !ymd || (from && ymd < from) || (to && ymd > to)) continue;
+    out.push({ ymd, time: a?.time || '', l, guess: !a });
+  }
+  out.sort((p, q) => (p.ymd + p.time).localeCompare(q.ymd + q.time));
+  const header = ['Zahlungsdatum', 'Uhrzeit', 'Betrag (€)', 'Zahlungsweg', 'Art', 'Referenz', 'Buchung', 'Termin', 'Leistung', 'Kunde', 'Land', 'Gutschein', 'Hinweis'];
+  const rows = out.map(({ ymd, time, l, guess }) => [fmtDE(ymd), time, csvEur(l.amount), l.via, l.codes.length > 1 ? `${l.kind} (${l.codes.length} Fahrzeuge)` : l.kind,
+    l.ref, l.codes.join(', '), uniq(l.dates).map(fmtDE).join(', '), uniq(l.services).join(' + '), l.name || '', l.country || '', uniq(l.coupons).join(', '),
+    [guess ? 'Datum = Termin (Zahlungszeitpunkt nicht gespeichert)' : l.approx ? 'Zeitpunkt ≈ Buchung/Freigabe (Anzahlung, genauer Zeitpunkt nicht gespeichert)' : '', ...l.notes].filter(Boolean).join(' · ')]);
+  return { csv: csvFile([header, ...rows]), count: rows.length, sum: r2(out.reduce((s, x) => s + x.l.amount, 0)) };
 }
 const canReschedule = (b) => berlinEpoch(b.date, b.hour) - Date.now() > CONFIG.rescheduleCutoffHours * 3_600_000;
 // rows: alle Zeilen der Gruppe (mehrere Fahrzeuge) – dann mit Übersicht, Gesamtpreis und gemeinsamem Zahlbetrag
@@ -2029,13 +2150,16 @@ async function handle(req, env, ctx) {
     }
 
     if (p === '/api/admin/export.csv' && req.method === 'GET') {
-      const { results } = await env.DB.prepare('SELECT * FROM bookings ORDER BY date, hour').all();
-      const header = ['Code', 'Datum', 'Von', 'Bis', 'Status', 'Leistung', 'Preis', 'Bezahlt', 'Ort', 'Zahlweise', 'Online bezahlt (€)', 'Online-Anbieter', 'Online-Referenz', 'Vor Ort kassiert (€)', 'SumUp TX vor Ort', 'VIN', 'Sprache', 'Name', 'Straße', 'PLZ', 'Ort', 'Bundesstaat', 'Land', 'E-Mail', 'Telefon', 'Anmerkung', 'Interne Notiz', 'Gebucht am'];
-      const rows = results.map((b) => [b.code, fmtDE(b.date), `${pad(b.hour)}:00`, `${pad(b.hour + 1)}:00`, b.status,
-        serviceLabel(b.service), bookingPrice(b), b.payment_status === 'bezahlt' ? 'ja' : b.payment_status === 'angezahlt' ? `angezahlt (${amountDue(b)} €)` : 'nein', b.location === 'vorort' ? 'vor Ort' : b.location === 'remote' ? 'remote' : '', b.pay_method === 'vorort' ? 'bar/Karte vor Ort' : b.pay_method === 'anzahlung' ? `Anzahlung ${DEPOSIT_EUR} € + Rest vor Ort` : b.pay_method === 'online' ? 'online' : '',
-        onlinePaid(b) || '', onlinePaid(b) ? providerName(b.checkout_id) : '', onlinePaid(b) ? b.checkout_id : '', b.onsite_amount ?? '', b.onsite_tx || '', b.vin, b.lang, b.name, b.street, b.zip, b.city, b.state, b.country, b.email, b.phone, b.note, b.admin_note, b.created_at]);
-      const csv = '\uFEFF' + [header, ...rows].map((r) => r.map(csvCell).join(';')).join('\r\n');
-      return file(csv, 'text/csv; charset=utf-8', `vectratech-buchungen-${todayYMD()}.csv`);
+      // ?type=einnahmen (jede Zahlung eine Zeile, nach Zahlungsdatum) | buchungen (Standard, nach Termindatum); ?from=&to= (JJJJ-MM-TT, optional)
+      const type = url.searchParams.get('type') === 'einnahmen' ? 'einnahmen' : 'buchungen';
+      const from = url.searchParams.get('from') || '', to = url.searchParams.get('to') || '';
+      const okDay = (d) => !d || (/^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)));
+      if (!okDay(from) || !okDay(to) || (from && to && to < from)) return json(400, { error: 'Ungültiger Zeitraum.' });
+      const span = from || to ? `${from || 'anfang'}_bis_${to || todayYMD()}` : `alle_${todayYMD()}`;
+      const out = type === 'einnahmen' ? await incomeCsv(env, from, to) : await bookingsCsv(env, from, to);
+      const res = file(out.csv, 'text/csv; charset=utf-8', `vectratech-${type}_${span}.csv`);
+      res.headers.set('X-Export-Info', `${out.count};${out.sum.toFixed(2)}`); // Anzahl Zeilen; Summe (Einnahmen)
+      return res;
     }
 
     if (p === '/api/admin/block' && req.method === 'POST') {
