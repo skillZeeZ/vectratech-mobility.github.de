@@ -44,17 +44,55 @@ async function api(path, opts = {}) {
   return { ok: res.ok, status: res.status, data };
 }
 
-async function downloadCsv(e) {
-  e.preventDefault();
+// ───────── CSV-Export: Einnahmen (Buchhaltung, nach Zahlungsdatum) oder Buchungsübersicht (nach Termindatum), mit Zeitraum ─────────
+const csvState = { type: 'einnahmen' };
+const deDay = (ymd) => (ymd ? ymd.split('-').reverse().join('.') : '');
+function csvSpan(range = $('#csvRange').value) {
+  const now = new Date(), y = now.getFullYear(), mo = now.getMonth(), q = Math.floor(mo / 3) * 3;
+  const span = (a, b) => [toYMD(a), toYMD(b)];
+  switch (range) {
+    case 'month': return span(new Date(y, mo, 1), new Date(y, mo + 1, 0));
+    case 'prevMonth': return span(new Date(y, mo - 1, 1), new Date(y, mo, 0));
+    case 'quarter': return span(new Date(y, q, 1), new Date(y, q + 3, 0));
+    case 'prevQuarter': return span(new Date(y, q - 3, 1), new Date(y, q, 0));
+    case 'year': return span(new Date(y, 0, 1), new Date(y, 11, 31));
+    case 'prevYear': return span(new Date(y - 1, 0, 1), new Date(y - 1, 11, 31));
+    case 'custom': return [$('#csvFrom').value, $('#csvTo').value];
+    default: return ['', ''];
+  }
+}
+function renderCsvDlg() {
+  document.querySelectorAll('#csvType .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.type === csvState.type));
+  $('#csvHint').textContent = csvState.type === 'einnahmen'
+    ? 'Für die Buchhaltung: jede eingegangene Zahlung eine Zeile, nach Zahlungsdatum – online (Stripe/SumUp), vor Ort kassiert und Zahlungslinks, auch von später stornierten Buchungen (markiert). Beträge brutto, vor Gebühren der Zahlungsanbieter; Erstattungen sind nicht erfasst. Zum Abgleich: Auszahlungen bei Stripe/SumUp.'
+    : 'Alle Termine im Zeitraum (nach Termindatum) mit Status, Leistung, Preis, Zahlungen und Kundendaten – ohne blockierte Zeiten.';
+  const custom = $('#csvRange').value === 'custom';
+  if (custom && !$('#csvFrom').value && !$('#csvTo').value) [$('#csvFrom').value, $('#csvTo').value] = csvSpan('month');
+  $('#csvCustom').hidden = !custom;
+  const [from, to] = csvSpan();
+  $('#csvSpanTxt').textContent = $('#csvRange').value === 'all' ? 'Alle Daten' : from && to && to >= from ? `${deDay(from)} – ${deDay(to)}` : 'Bitte Von und Bis wählen.';
+}
+async function downloadCsv() {
+  const [from, to] = csvSpan();
+  if ($('#csvRange').value === 'custom' && (!from || !to || to < from)) return toast('Bitte einen gültigen Zeitraum wählen.', true);
+  const q = new URLSearchParams({ type: csvState.type });
+  if (from) q.set('from', from);
+  if (to) q.set('to', to);
+  const btn = $('#csvGo');
+  btn.disabled = true;
   let res;
-  try { res = await rawFetch('/api/admin/export.csv'); } catch { return toast('Server nicht erreichbar.', true); }
+  try { res = await rawFetch('/api/admin/export.csv?' + q); } catch { btn.disabled = false; return toast('Server nicht erreichbar.', true); }
+  btn.disabled = false;
   if (res.status === 401) { setToken(''); return showLogin(); }
-  if (!res.ok) return toast('Export fehlgeschlagen.', true);
-  const name = (res.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/)?.[1] || 'buchungen.csv';
+  if (!res.ok) { let msg = 'Export fehlgeschlagen.'; try { msg = (await res.json()).error || msg; } catch { /* leer */ } return toast(msg, true); }
+  const name = (res.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/)?.[1] || `vectratech-${csvState.type}.csv`;
   const url = URL.createObjectURL(await res.blob());
   const a = Object.assign(document.createElement('a'), { href: url, download: name });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const [n, sum] = (res.headers.get('X-Export-Info') || '').split(';');
+  toast(!n ? 'Export heruntergeladen.' : csvState.type === 'einnahmen' ? `${n} Zahlungen · ${eur(Number(sum))}` : `${n} Termine exportiert.`);
+  $('#csvDlg').close();
 }
 
 let toastTimer;
@@ -1082,7 +1120,10 @@ $('#pushBtn').addEventListener('click', togglePush);
 // ───────── Init ─────────
 $('#loginForm').addEventListener('submit', login);
 $('#logoutBtn').addEventListener('click', logout);
-$('#csvBtn').addEventListener('click', downloadCsv);
+$('#csvBtn').addEventListener('click', () => { renderCsvDlg(); $('#csvDlg').showModal(); });
+document.querySelectorAll('#csvType .seg-btn').forEach((b) => b.addEventListener('click', () => { csvState.type = b.dataset.type; renderCsvDlg(); }));
+['#csvRange', '#csvFrom', '#csvTo'].forEach((s) => $(s).addEventListener('change', renderCsvDlg));
+$('#csvGo').addEventListener('click', downloadCsv);
 $('#search').addEventListener('input', render);
 document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
   document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x === t));
