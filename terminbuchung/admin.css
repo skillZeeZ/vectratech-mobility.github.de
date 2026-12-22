@@ -98,6 +98,10 @@ input[type="date"] { color-scheme: dark; }
   color: var(--accent-2); background: rgba(233,161,91,.12); border: 1px solid rgba(233,161,91,.35); }
 .who .pay-tag { display: inline-block; margin: 0 0 6px 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; color: var(--muted); border: 1px solid var(--card-border); }
 .who .pay-tag.paid { color: var(--ok); border-color: rgba(52,211,153,.4); }
+/* Remote-Start-Anfrage: erst VIN prüfen, dann freigeben oder absagen */
+.who .pay-tag.req-tag { color: var(--accent-2); border-color: rgba(233,161,91,.6); background: rgba(233,161,91,.1); font-weight: 600; }
+.who .req-acts { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px 6px; }
+.who .req-acts .lc-btn { font-size: 13px; padding: 6px 12px; }
 
 /* Nachricht an Kunden */
 .del.msg { border-color: rgba(233,161,91,.45); background: rgba(233,161,91,.1); color: var(--accent-2); }

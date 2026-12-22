@@ -455,7 +455,14 @@ dialog p { margin: 0 0 18px; }
 .service .service-name strong { font-weight: 500; }
 .service .service-name small { font-size: 12px; color: var(--muted); }
 .service .service-note { color: var(--accent-2) !important; }
-.services[hidden], .field[hidden], .requirements[hidden] { display: none; }
+.services[hidden], .field[hidden], .requirements[hidden], .service-addon[hidden], .cal-btn[hidden] { display: none; }
+/* Remote Start als Zusatz zur Store-Leistung: Häkchen direkt unter der gewählten Leistung, eingerückt */
+.service-addon { margin-inline-start: 26px; border-style: dashed; }
+.service-addon .box { flex: none; width: 20px; height: 20px; border-radius: 6px; border: 2px solid var(--muted); display: grid; place-items: center; transition: all .3s var(--spring); }
+.service-addon .box::after { content: '✓'; color: #fff; font-size: 12px; font-weight: 800; transform: scale(0); transition: transform .3s var(--spring); }
+.service-addon input:checked + .box { background: var(--accent); border-color: var(--accent); }
+.service-addon input:checked + .box::after { transform: scale(1); }
+.service-addon input:focus-visible + .box { outline: 2px solid var(--accent-2); outline-offset: 3px; }
 .field .hint { display: block; font-size: 12px; color: var(--muted); margin: 6px 4px 0; }
 .field.invalid input { border-color: var(--bad); }
 .requirements { margin: 0 0 18px; padding: 14px 16px; border-radius: 14px; background: rgba(233,161,91,.08); border: 1px solid rgba(233,161,91,.35); }
