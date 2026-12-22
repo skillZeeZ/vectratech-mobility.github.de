@@ -23,13 +23,13 @@ const CONFIG = {
     mgu_fullscreen: { label: 'Installation MGU-Store inkl. CarPlay & Android Auto Fullscreen View (nur iDrive 7)', price: 119, needsVin: true, lc: true },
     fullscreen_only: { label: 'Freischaltung CarPlay & Android Auto Fullscreen View (nur iDrive 7)', price: 45, needsVin: true, lc: true,
       note: 'Voraussetzung: MGU-Store ist bereits installiert', noteEn: 'Requires MGU-Store to be installed already', noteKey: 'noteMguStore', mailNote: 'noteMguStore' },
-    // Remote Start (Motor-Fernstart), nur BMW G-Reihe: einzeln 299 €, zusammen mit einer Store-Installation 150 € Aufpreis
-    remote_start: { label: 'Remote Start (nur BMW G-Reihe)', price: 299, needsVin: true, request: true,
-      note: 'Wir prüfen vorab anhand der VIN, ob dein BMW kompatibel ist – bezahlt wird erst nach unserer Bestätigung',
-      noteEn: 'We check compatibility using your VIN first – you only pay after we confirm', noteKey: 'noteRemoteStart' },
-    mgu_standard_rs: { label: 'Installation MGU-Store inkl. CarPlay & Android Auto Standard View + Remote Start (nur G-Reihe)', price: 89 + 150,
+    // Remote Start (Motor-Fernstart), nur BMW G-Reihe mit Benzinmotor (und nicht alle): einzeln 299 €, zusammen mit einer Store-Installation 150 € Aufpreis
+    remote_start: { label: 'Remote Start (nur BMW G-Reihe, Benziner)', price: 299, needsVin: true, request: true,
+      note: 'Nur Benziner der G-Reihe, aber auch nicht alle – wir prüfen vorab anhand der VIN, ob dein BMW kompatibel ist. Bezahlt wird erst nach unserer Bestätigung',
+      noteEn: 'Petrol G series only, and not all of them – we check compatibility using your VIN first. You only pay after we confirm', noteKey: 'noteRemoteStart' },
+    mgu_standard_rs: { label: 'Installation MGU-Store inkl. CarPlay & Android Auto Standard View + Remote Start (nur G-Reihe, Benziner)', price: 89 + 150,
       needsVin: true, request: true, base: 'mgu_standard' },
-    mgu_fullscreen_rs: { label: 'Installation MGU-Store inkl. CarPlay & Android Auto Fullscreen View (nur iDrive 7) + Remote Start (nur G-Reihe)', price: 119 + 150,
+    mgu_fullscreen_rs: { label: 'Installation MGU-Store inkl. CarPlay & Android Auto Fullscreen View (nur iDrive 7) + Remote Start (nur G-Reihe, Benziner)', price: 119 + 150,
       needsVin: true, lc: true, request: true, base: 'mgu_fullscreen' },
   },
   rescheduleCutoffHours: 24, // Kunden können bis so viele Stunden vor dem Termin selbst verschieben
@@ -468,6 +468,10 @@ const untilText = (ms, L) => `${new Intl.DateTimeFormat(LOCALES[L] || 'de-DE', {
   hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms))} ${m(L, 'timeSuffix')}`;
 const detailsFor = (env, rows, origin, L, mode) => (rows.length > 1 ? groupDetails(env, rows, origin, L, mode) : customerDetails(env, rows[0], origin, L, mode));
 const msgLines = (L, msg) => (msg ? `${m(L, 'lblOurMessage')}:\n${msg}\n\n` : '');
+// „Ohne Remote Start“ im Admin steht im Verlauf der Buchung (admin_note) – daran erkennt die Freigabe,
+// dass der Kunde statt „gute Nachricht“ den Text „eine gute, eine schlechte Nachricht“ in seiner Sprache bekommt
+const RS_REMOVED = 'Remote Start herausgenommen';
+const rsRemoved = (rows) => rows.some((r) => String(r.admin_note || '').includes(RS_REMOVED));
 // Anfrage eingegangen: Kunde (noch nichts zu zahlen), Inhaber (VIN prüfen) und Push
 function notifyRequest(env, rows, origin) {
   const b = rows[0], n = rows.length;
@@ -482,7 +486,7 @@ function notifyRequest(env, rows, origin) {
 function notifyApproved(env, rows, origin, msg = '') {
   const b = rows[0], until = Math.min(...rows.map(holdUntilMs));
   return sendMails(env, [customerMail(env, b, bilingual(b, (L) => m(L, 'subjApproved'),
-    (L) => `${greet(b, L)}\n\n${m(L, 'introApproved', { until: untilText(until, L) })}\n\n${msgLines(L, msg)}${detailsFor(env, rows, origin, L, 'approved')}\n\n${bye(L)}`))]);
+    (L) => `${greet(b, L)}\n\n${m(L, rsRemoved(rows) ? (rows.length > 1 ? 'introApprovedNoRsMulti' : 'introApprovedNoRs') : 'introApproved', { until: untilText(until, L) })}\n\n${msgLines(L, msg)}${detailsFor(env, rows, origin, L, 'approved')}\n\n${bye(L)}`))]);
 }
 // Abgesagt (im Admin) oder verfallen (Termin vorbei, ohne Freigabe): nichts berechnet
 function notifyDeclined(env, rows, msg = '') {
@@ -492,21 +496,21 @@ function notifyDeclined(env, rows, msg = '') {
 }
 
 // Bestätigung: eine Buchung oder mehrere Fahrzeuge (Array) – bei mehreren eine Sammelmail an Kunde und Inhaber
-function notifyBooked(env, bs, origin) {
+function notifyBooked(env, bs, origin, noRs = false) {
   const rows = Array.isArray(bs) ? bs : [bs];
   const b = rows[0];
   if (rows.length > 1) {
     const n = rows.length;
     return sendMails(env, [
       customerMail(env, b, bilingual(b, (L) => m(L, 'subjBooked'),
-        (L) => `${greet(b, L)}\n\n${m(L, 'introBookedMulti', { n })}\n\n${groupDetails(env, rows, origin, L)}\n\n${bye(L)}`)),
+        (L) => `${greet(b, L)}\n\n${m(L, noRs ? 'introBookedNoRsMulti' : 'introBookedMulti', { n })}\n\n${groupDetails(env, rows, origin, L)}\n\n${bye(L)}`)),
       { to: ownerEmail(env), replyTo: b.email, subject: `Neue Buchung (${n} Fahrzeuge): ${b.name} – ${whenText(b)}`,
         text: `Neue Online-Buchung mit ${n} Fahrzeugen (gemeinsam bezahlt)\n\n${rows.map((r, i) => `── Fahrzeug ${i + 1} ──\n${ownerDetails(r)}`).join('\n\n')}` },
     ]).finally(() => pushOwner(env, { title: `📅 Neue Buchung (${n} Fahrzeuge): ${b.name}`, body: rows.map(pushWhen).join(' | ') + (b.visitor ? ' · 👤 ' + b.visitor : ''), tag: 'b-' + b.code }));
   }
   return sendMails(env, [
     customerMail(env, b, bilingual(b, (L) => m(L, 'subjBooked'),
-      (L) => `${greet(b, L)}\n\n${m(L, 'introBooked')}\n\n${customerDetails(env, b, origin, L)}\n\n${bye(L)}`)),
+      (L) => `${greet(b, L)}\n\n${m(L, noRs ? 'introBookedNoRs' : 'introBooked')}\n\n${customerDetails(env, b, origin, L)}\n\n${bye(L)}`)),
     { to: ownerEmail(env), replyTo: b.email, subject: `Neue Buchung: ${whenText(b)} – ${serviceLabel(b.service)}`,
       text: `Neue Online-Buchung\n\n${ownerDetails(b)}` },
   ]).finally(() => pushOwner(env, { title: '📅 Neue Buchung: ' + b.name, body: pushWhen(b) + (b.visitor ? ' · 👤 ' + b.visitor : ''), tag: 'b-' + b.code }));
@@ -2467,7 +2471,7 @@ async function handle(req, env, ctx) {
         const disc = bookingDiscount(b);
         const upd = { service: base, ...(disc ? { coupon_service: base, coupon_discount: Math.min(disc, servicePrice(base)) } : {}) };
         await env.DB.prepare(`UPDATE bookings SET ${Object.keys(upd).map((k) => `${k} = ?`).join(', ')} WHERE code = ? AND status = 'anfrage'`).bind(...Object.values(upd), b.code).run();
-        await addAdminLog(env, b, `➖ Remote Start herausgenommen (${serviceLabel(b.service)} → ${serviceLabel(base)}, ${euro(bookingPrice({ ...b, ...upd }))})`);
+        await addAdminLog(env, b, `➖ ${RS_REMOVED} (${serviceLabel(b.service)} → ${serviceLabel(base)}, ${euro(bookingPrice({ ...b, ...upd }))})`);
         return json(200, { ok: true, booking: await byCode(env, b.code) });
       }
       const rows = (await groupRows(env, b)).filter((r) => r.status === 'anfrage');
@@ -2489,7 +2493,7 @@ async function handle(req, env, ctx) {
       const done = rows.filter((r, i) => res[i]?.meta?.changes).map((r) => ({ ...r, status: st, approved_at: now }));
       if (!done.length) return json(409, { error: 'Die Anfrage wurde gerade schon bearbeitet – bitte neu laden.' });
       const mailed = Boolean(b.email && mailEnabled(env));
-      if (mailed) ctx.waitUntil(needPay ? notifyApproved(env, done, url.origin, msg) : notifyBooked(env, done.length > 1 ? done : done[0], url.origin));
+      if (mailed) ctx.waitUntil(needPay ? notifyApproved(env, done, url.origin, msg) : notifyBooked(env, done.length > 1 ? done : done[0], url.origin, rsRemoved(done)));
       const payUntil = needPay ? Math.min(...done.map(holdUntilMs)) : null;
       for (const r of done) await addAdminLog(env, r, `✅ Anfrage freigegeben${needPay ? ` – Zahlungslink an Kunden, zahlbar bis ${untilText(payUntil, 'de')}` : ' – Termin bestätigt'}${msg ? `: „${msg.slice(0, 200)}“` : ''}${mailed ? '' : ' (ohne Mail)'}`);
       return json(200, { ok: true, status: st, codes: done.map((r) => r.code), payUntil: payUntil ? new Date(payUntil).toISOString() : null, mailed });

@@ -378,10 +378,13 @@ function openReq(b, kind) {
   $('#reqInfo').textContent = kind === 'approve'
     ? `${who}: ${pay ? 'Der Kunde bekommt jetzt per Mail den Zahlungslink (48 Std. Zeit, höchstens bis zum Termin). Fest gebucht ist der Termin mit der Zahlung, dann kommt die normale Bestätigung.' : 'Der Termin wird direkt bestätigt (normale Bestätigungsmail).'}`
     : `${who}: Der Termin wird gelöscht, der Kunde bekommt eine Absage – es wurde nichts berechnet. Soll nur Remote Start wegfallen? Dann „Ohne Remote Start“ und danach freigeben.`;
-  // Remote Start vorher herausgenommen → Hinweis für den Kunden vorschlagen (sonst steht in der Mail nur „gute Nachricht“)
+  // Remote Start vorher herausgenommen → der Worker schreibt automatisch „eine gute, eine schlechte Nachricht“ in der Sprache des Kunden
   const dropped = kind === 'approve' && reqGroup(b).some((x) => /Remote Start herausgenommen/.test(x.admin_note || ''));
-  $('#reqMsg').value = dropped ? 'Remote Start ist bei deinem Fahrzeug leider nicht möglich – die Installation findet wie gebucht ohne Remote Start statt, der Preis ist entsprechend angepasst.' : '';
-  $('#reqMsgLabel').textContent = kind === 'approve' ? 'Nachricht an den Kunden (optional, z. B. „Remote Start geht bei Fahrzeug 2 leider nicht“)' : 'Grund für den Kunden (optional, z. B. „Dein Modell unterstützt Remote Start leider nicht“)';
+  const lang = (state.info?.langs || []).find((l) => l.code === (b.lang || 'de'))?.name || String(b.lang || 'de').toUpperCase();
+  $('#reqInfo').textContent += (dropped ? ' Weil Remote Start herausgenommen wurde, beginnt die Mail automatisch mit „eine gute und eine schlechte Nachricht“: Remote Start geht leider nicht, die Store-Installation klappt, der Preis ist ohne Remote Start.' : '')
+    + ` Mail-Sprache des Kunden: ${lang} (darunter ${b.lang && b.lang !== 'de' ? 'Deutsch' : 'Englisch'}). Deine Nachricht unten wird genau so verschickt, wie du sie schreibst.`;
+  $('#reqMsg').value = '';
+  $('#reqMsgLabel').textContent = kind === 'approve' ? 'Zusätzliche Nachricht an den Kunden (optional)' : 'Grund für den Kunden (optional, z. B. „Dein Modell unterstützt Remote Start leider nicht“)';
   $('#reqSaveLabel').textContent = kind === 'approve' ? '✅ Freigeben' : '✕ Absagen';
   $('#reqDlg').showModal();
 }
