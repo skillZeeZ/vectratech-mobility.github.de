@@ -698,7 +698,7 @@ function updateFormState() {
   const depSum = pi.items.reduce((s, x) => s + depositEur(x.svc ? x.price : 99), 0);
   const depVars = { dep: depSum, rest: Math.max(0, price - depSum) };
   $('#bindingTitle').textContent = t(request ? 'bindingTitleReq' : 'bindingTitle');
-  $('#bindingText').textContent = request ? t('bindingRequest') : t(dep ? 'bindingDeposit' : prepay ? 'bindingPrepay' : 'bindingOnSite',
+  $('#bindingText').textContent = request ? t(state.config.payEnabled ? 'bindingRequest' : 'bindingRequestSite') : t(dep ? 'bindingDeposit' : prepay ? 'bindingPrepay' : 'bindingOnSite',
     { min: state.config.paymentHoldMinutes || 30, h: state.config.rescheduleCutoffHours, ...depVars });
   $('#submitLabel').textContent = request ? t('submitRequest') : t(dep ? 'submitDeposit' : prepay ? 'submitPay' : 'submitSite', depVars);
   setBrand($('#submitBrand'), !request && prepay && loc ? payProviderFor($('#country').value, dep ? depVars.dep : price) : '');
@@ -889,12 +889,17 @@ function success(b, { moved = false } = {}) {
 }
 
 // ───────── Zahlung ausstehend / Rücksprung von SumUp ─────────
+// Zahlungsfrist: heute nur Uhrzeit, sonst mit Tag (freigegebene Remote-Start-Anfrage: bis zu 48 h)
+function holdText(iso) {
+  const hu = iso ? new Date(iso) : null;
+  if (!hu) return '–';
+  return hu.toDateString() === new Date().toDateString() ? hu.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
+    : hu.toLocaleString(locale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
 function showPending(b) {
   state.pending = b;
   const svc = svcById(b.service);
-  const hu = b.holdUntil ? new Date(b.holdUntil) : null;
-  const until = !hu ? '–' : hu.toDateString() === new Date().toDateString() ? hu.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
-    : hu.toLocaleString(locale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); // freigegebene Anfrage: Frist bis zu 48 h
+  const until = holdText(b.holdUntil);
   $('#payPendingText').textContent = Array.isArray(b.group) && b.group.length > 1
     ? t('payPendingMulti', { n: b.group.length, price: `${b.due} €`, until })
     : t('payPendingText', { date: fmtLong(fromYMD(b.date)), time: `${pad(b.hour)}:00`, price: `${b.price ?? svc?.price} €`, until });
@@ -944,7 +949,7 @@ async function lookup() {
     + (data.vin ? ` · ${t('vinLabel')}: ${data.vin}` : '');
   const status = document.createElement('p');
   status.className = 'pay-state' + (data.paid ? ' paid' : '');
-  status.textContent = data.request ? t('requestState') : data.pending ? t('pendingState') : data.paid ? t('paid') : data.deposit?.paid ? t('depositState', { dep: data.deposit.amount, rest: data.deposit.rest }) : data.payMethod === 'vorort' ? t('paySiteState') : t('notPaid');
+  status.textContent = data.request ? t('requestState') : data.pending ? t('pendingState') + (data.holdUntil ? ` · ${t('payUntilShort', { t: holdText(data.holdUntil) })}` : '') : data.paid ? t('paid') : data.deposit?.paid ? t('depositState', { dep: data.deposit.amount, rest: data.deposit.rest }) : data.payMethod === 'vorort' ? t('paySiteState') : t('notPaid');
   if (data.deposit?.paid) status.classList.add('paid');
   out.append(p, status);
   if (Array.isArray(data.group) && data.group.length > 1) // Teil einer Buchung mit mehreren Fahrzeugen (gemeinsam bezahlt)

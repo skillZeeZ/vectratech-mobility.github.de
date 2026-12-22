@@ -203,7 +203,7 @@ function renderRow(b, i) {
   }
   if (!blocked) {
     who.append(el('a', { href: `mailto:${b.email}`, textContent: b.email }));
-    if (b.phone) who.append(el('a', { href: `tel:${b.phone.replace(/[^\d+]/g, '')}`, textContent: b.phone }));
+    if (b.phone) who.append(phoneLinks(b.phone));
     const addr = [b.street, [b.zip, b.city].filter(Boolean).join(' '), b.country].filter(Boolean).join(', ');
     if (addr) {
       // Antippen öffnet die Adresse in Google Maps (App auf dem Handy, sonst Browser)
@@ -323,6 +323,23 @@ const payDetail = (b) => [
   b.extraPaid ? `${String(b.extraPaid).replace('.', ',')} € Zahlungslink ✓` : '',
 ].filter(Boolean).join(' + ') + (b.extraOpen ? `${b.onlinePaid || b.onsite_amount || b.extraPaid ? ' · ' : ''}${String(b.extraOpen).replace('.', ',')} € Link offen` : '');
 const canTapPay = (b) => b.openDue > 0 && !['anfrage', 'reserviert', 'nicht_erschienen', 'blockiert'].includes(b.status) && (b.location === 'vorort' || b.pay_method === 'vorort' || b.payment_status === 'angezahlt');
+// Telefonnummer → WhatsApp-Chat (wa.me braucht die Nummer mit Ländervorwahl, nur Ziffern)
+function waNumber(p) {
+  const raw = String(p || '').trim();
+  const intl = /^(\+|00)/.test(raw);
+  let d = raw.replace(/^00/, '').replace(/\D/g, '');
+  if (!intl && d.startsWith('0')) d = '49' + d.replace(/^0+/, ''); // nationale Nummer ohne Vorwahl → Deutschland
+  return d.length >= 8 ? d : '';
+}
+// Nummer antippen öffnet WhatsApp (App auf dem Handy), 📞 daneben ruft an
+function phoneLinks(phone) {
+  const wa = waNumber(phone);
+  const tel = el('a', { className: 'tel-link', href: `tel:${String(phone).replace(/[^\d+]/g, '')}`, title: 'Anrufen', textContent: '📞' });
+  if (!wa) return el('span', { className: 'phone-line' }, el('a', { href: tel.href, textContent: phone }));
+  return el('span', { className: 'phone-line' },
+    el('a', { className: 'wa-link', href: `https://wa.me/${wa}`, target: '_blank', rel: 'noopener', title: 'WhatsApp-Chat öffnen', textContent: `💬 ${phone}` }), tel);
+}
+
 // ───────── Remote-Start-Anfrage: freigeben (Kunde bekommt den Zahlungslink), Remote Start herausnehmen oder absagen ─────────
 // Freigeben/Absagen gilt für die ganze Anfrage (alle Fahrzeuge, eine Zahlung). „Ohne Remote Start“ nur bei der Kombi (Store bleibt).
 const reqGroup = (b) => state.bookings.filter((x) => x.status === 'anfrage' && (b.group_code ? x.group_code === b.group_code : x.code === b.code));
@@ -361,7 +378,9 @@ function openReq(b, kind) {
   $('#reqInfo').textContent = kind === 'approve'
     ? `${who}: ${pay ? 'Der Kunde bekommt jetzt per Mail den Zahlungslink (48 Std. Zeit, höchstens bis zum Termin). Fest gebucht ist der Termin mit der Zahlung, dann kommt die normale Bestätigung.' : 'Der Termin wird direkt bestätigt (normale Bestätigungsmail).'}`
     : `${who}: Der Termin wird gelöscht, der Kunde bekommt eine Absage – es wurde nichts berechnet. Soll nur Remote Start wegfallen? Dann „Ohne Remote Start“ und danach freigeben.`;
-  $('#reqMsg').value = '';
+  // Remote Start vorher herausgenommen → Hinweis für den Kunden vorschlagen (sonst steht in der Mail nur „gute Nachricht“)
+  const dropped = kind === 'approve' && reqGroup(b).some((x) => /Remote Start herausgenommen/.test(x.admin_note || ''));
+  $('#reqMsg').value = dropped ? 'Remote Start ist bei deinem Fahrzeug leider nicht möglich – die Installation findet wie gebucht ohne Remote Start statt, der Preis ist entsprechend angepasst.' : '';
   $('#reqMsgLabel').textContent = kind === 'approve' ? 'Nachricht an den Kunden (optional, z. B. „Remote Start geht bei Fahrzeug 2 leider nicht“)' : 'Grund für den Kunden (optional, z. B. „Dein Modell unterstützt Remote Start leider nicht“)';
   $('#reqSaveLabel').textContent = kind === 'approve' ? '✅ Freigeben' : '✕ Absagen';
   $('#reqDlg').showModal();
@@ -1222,7 +1241,7 @@ function stHistory(list) {
       ['Storniert am', new Date(c.cancelledAt).toLocaleString('de-DE')], ['Notiz Kunde', c.note], ['Admin-Notiz', c.adminNote],
     ].filter(([, v]) => v);
     const dl = el('dl', { className: 'h-dl' });
-    rows.forEach(([k, v]) => dl.append(el('dt', { textContent: k }), el('dd', { textContent: v })));
+    rows.forEach(([k, v]) => dl.append(el('dt', { textContent: k }), k === 'Telefon' ? el('dd', {}, phoneLinks(v)) : el('dd', { textContent: v })));
     card.append(el('details', { className: 'h-item' }, sum, dl));
   });
   return card;
@@ -1615,7 +1634,7 @@ function renderLive() {
   const acts = el('div', { className: 'live-acts' });
   if (canTapPay(b)) acts.append(tapPayBtn(b, 'ghost small live-pay'));
   if (b.phone) acts.append(el('a', { className: 'ghost small', href: `tel:${b.phone.replace(/[^\d+]/g, '')}`, textContent: `📞 ${b.phone}` }));
-  const wa = b.phone && b.phone.replace(/[^\d]/g, '');
+  const wa = b.phone && waNumber(b.phone);
   if (wa) acts.append(el('a', { className: 'ghost small', href: `https://wa.me/${wa}`, target: '_blank', rel: 'noopener', textContent: '💬 WhatsApp' }));
   if (b.email) { const m = el('button', { className: 'ghost small', type: 'button', textContent: '✉ Nachricht' }); m.addEventListener('click', () => openMsg(b, null)); acts.append(m); }
   if (b.status !== 'erledigt') { const d = el('button', { className: 'ghost small', type: 'button', textContent: '✓ Abschließen' }); d.addEventListener('click', () => openDone(b)); acts.append(d); }
