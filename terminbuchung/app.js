@@ -51,6 +51,10 @@ function localFull(ymd, hour) {
 }
 const svcLabel = (s) => s.labels?.[lang] || window.I18N[lang]?.[`svc_${s.id}`] || (lang === 'de' ? s.label : s.labelEn || s.label);
 const svcById = (id) => (state.config?.services || []).find((s) => s.id === id);
+// Kombi „Store-Installation + Remote Start“ zur Store-Leistung id (auf der Seite das Häkchen „Remote Start dazu“)
+const comboOf = (id) => (state.config?.services || []).find((s) => s.base === id);
+// Gutschein gilt für die Leistung – bei der Kombi auch, wenn er für die Store-Leistung gilt (wie im Worker)
+const couponFits = (c, s) => Boolean(c && s && (c.services.includes(s.id) || (s.base && c.services.includes(s.base))));
 
 // Kompakter Hinweis auf die Kundenbewertungen (Startseite), nur wenn es freigegebene gibt
 let rvMini = null;
@@ -129,7 +133,15 @@ const svcName = (i) => (i ? `service-${i}` : 'service');
 const vinEl = (i) => (i ? document.getElementById(`vin-${i}`) : $('#vin'));
 const vinFieldEl = (i) => (i ? document.getElementById(`vinField-${i}`) : $('#vinField'));
 const svcBoxEl = (i) => (i ? document.getElementById(`services-${i}`) : $('#services'));
-const vehicles = () => Array.from({ length: multi() ? state.count : 1 }, (_, i) => ({ i, svc: svcById(checked(svcName(i))), vin: vinEl(i) }));
+// Gewählte Leistung von Fahrzeug i: Store-Leistung bzw. ihre Kombi mit Remote Start, wenn das Häkchen gesetzt ist
+function effSvc(i) {
+  const base = svcById(checked(svcName(i)));
+  const combo = base && comboOf(base.id);
+  return combo && document.getElementById(`rs-${i}`)?.checked ? combo : base;
+}
+const vehicles = () => Array.from({ length: multi() ? state.count : 1 }, (_, i) => ({ i, svc: effSvc(i), vin: vinEl(i) }));
+// Remote Start gewählt (auch in Kombi): die ganze Buchung ist erst eine Anfrage, bezahlt wird nach unserer Freigabe
+const isRequest = () => vehicles().some((v) => v.svc?.request);
 const normVin = (v) => String(v || '').toUpperCase().replace(/[\s-]/g, '');
 // Gutschein mit Mindestanzahl Fahrzeuge (zählt alle Fahrzeuge der Buchung), aber zu wenige gewählt
 const couponTooFew = () => Boolean(state.coupon?.minVehicles) && vehicles().length < state.coupon.minVehicles;
@@ -139,7 +151,7 @@ function priceInfo() {
   const items = vehicles().map(({ svc }) => {
     if (!svc) return { svc, price: 0, list: 0, disc: 0 };
     let disc = 0;
-    if (left && state.coupon.services.includes(svc.id)) { disc = Math.min(state.coupon.amount, svc.price); left = false; }
+    if (left && couponFits(state.coupon, svc)) { disc = Math.min(state.coupon.amount, svc.price); left = false; }
     return { svc, list: svc.price, disc, price: svc.price - disc };
   });
   const sum = (k) => items.reduce((s, x) => s + x[k], 0);
@@ -451,7 +463,7 @@ function notifyInterest(date, hour, stage = 'slot') {
   interestSent.add(k);
   if (stage === 'slot') interestCount++;
   fetch(API + '/api/interest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
-    body: JSON.stringify({ date, hour, stage, n: interestCount, service: checked('service'), lang }) }).catch(() => {});
+    body: JSON.stringify({ date, hour, stage, n: interestCount, service: effSvc(0)?.id || checked('service'), lang }) }).catch(() => {});
 }
 // Zweite Meldung, sobald jemand anfängt, seinen Namen einzugeben (nur das Ereignis, nicht der Name)
 ['#firstName', '#lastName'].forEach((s) => $(s)?.addEventListener('input', (e) => {
@@ -573,13 +585,15 @@ function serviceTitle(text) {
   strong.append(key, ' ' + (text.slice(0, m.index) + text.slice(m.index + m[0].length)).replace(/\s+\(/, ' (').trim());
   return strong;
 }
-// Leistungen als Radiobuttons in box (name: service bzw. service-1, service-2 … für weitere Fahrzeuge)
-function serviceOptions(box, name, keep) {
+// Leistungen als Radiobuttons in box (name: service bzw. service-1, service-2 … für weitere Fahrzeuge).
+// Kombis (Store + Remote Start) sind keine eigenen Radiobuttons, sondern das Häkchen #rs-i unter der gewählten Store-Leistung.
+function serviceOptions(box, name, keep, i = 0) {
   box.querySelectorAll('.service').forEach((el) => el.remove());
-  for (const s of state.config.services || []) {
+  const keepSvc = svcById(keep), keepBase = keepSvc?.base || keep;
+  for (const s of (state.config.services || []).filter((x) => !x.base)) {
     const label = document.createElement('label');
     label.className = 'service';
-    const input = Object.assign(document.createElement('input'), { type: 'radio', name, value: s.id, checked: s.id === keep });
+    const input = Object.assign(document.createElement('input'), { type: 'radio', name, value: s.id, checked: s.id === keepBase });
     input.addEventListener('change', () => { box.classList.remove('invalid'); updateFormState(); });
     const dot = Object.assign(document.createElement('span'), { className: 'radio' });
     dot.setAttribute('aria-hidden', 'true');
@@ -591,16 +605,27 @@ function serviceOptions(box, name, keep) {
       Object.assign(document.createElement('span'), { className: 'service-price', textContent: `${s.price} €` }));
     box.append(label);
   }
+  // „Remote Start dazu“: nur sichtbar, wenn es zur gewählten Store-Leistung eine Kombi gibt (Preis = Aufpreis, setzt updateFormState)
+  const add = Object.assign(document.createElement('label'), { className: 'service service-addon', hidden: true });
+  const cb = Object.assign(document.createElement('input'), { type: 'checkbox', id: `rs-${i}`, checked: Boolean(keepSvc?.base) });
+  cb.addEventListener('change', updateFormState);
+  const tick = Object.assign(document.createElement('span'), { className: 'box' });
+  tick.setAttribute('aria-hidden', 'true');
+  const nm = Object.assign(document.createElement('span'), { className: 'service-name' });
+  nm.append(Object.assign(document.createElement('strong'), { textContent: `＋ ${t('addonRs')}` }),
+    Object.assign(document.createElement('small'), { className: 'service-note', textContent: `ⓘ ${t('addonRsNote')}` }));
+  add.append(cb, tick, nm, Object.assign(document.createElement('span'), { className: 'service-price' }));
+  box.append(add);
 }
 // Fahrzeug 1 nutzt #services/#vin; bei mehreren Fahrzeugen je weiteres Fahrzeug ein eigener Block (Leistung + VIN)
 function renderServices() {
   const box = $('#services');
-  serviceOptions(box, 'service', checked('service') || state.preService);
+  serviceOptions(box, 'service', effSvc(0)?.id || state.preService, 0);
   const vehLegend = (i) => (multi() && state.picks[i] ? `${t('vehN', { n: i + 1 })} · ${shortWhen(state.picks[i])} – ${t('chooseService')}` : t('chooseService'));
   box.querySelector('legend').textContent = vehLegend(0);
   const extra = $('#vehExtra');
   const keep = {}; // Auswahl und VIN beim Neuaufbau (z. B. Sprachwechsel) behalten
-  extra.querySelectorAll('.veh-block').forEach((blk) => { const i = Number(blk.dataset.i); keep[i] = { svc: checked(svcName(i)), vin: vinEl(i)?.value || '' }; });
+  extra.querySelectorAll('.veh-block').forEach((blk) => { const i = Number(blk.dataset.i); keep[i] = { svc: effSvc(i)?.id || '', vin: vinEl(i)?.value || '' }; });
   const n = multi() ? state.count : 1;
   extra.replaceChildren(...Array.from({ length: n - 1 }, (_, k) => {
     const i = k + 1;
@@ -608,7 +633,7 @@ function renderServices() {
     blk.dataset.i = i;
     const fs = Object.assign(document.createElement('fieldset'), { className: 'services', id: `services-${i}` });
     fs.append(Object.assign(document.createElement('legend'), { textContent: vehLegend(i) }));
-    serviceOptions(fs, svcName(i), keep[i]?.svc || '');
+    serviceOptions(fs, svcName(i), keep[i]?.svc || '', i);
     const field = Object.assign(document.createElement('div'), { className: 'field', id: `vinField-${i}`, hidden: true });
     const inp = Object.assign(document.createElement('input'), { id: `vin-${i}`, name: `vin-${i}`, maxLength: 20, autocomplete: 'off', spellcheck: false, placeholder: ' ', value: keep[i]?.vin || '' });
     inp.addEventListener('input', () => { inp.value = inp.value.toUpperCase(); });
@@ -644,7 +669,20 @@ function setBrand(el, provider) {
 }
 function updateFormState() {
   const vs = vehicles();
-  vs.forEach(({ i, svc }) => { const f = vinFieldEl(i); if (f) f.hidden = !svc?.needsVin; });
+  vs.forEach(({ i, svc }) => {
+    const f = vinFieldEl(i);
+    if (f) { f.hidden = !svc?.needsVin; const h = f.querySelector('.hint'); if (h) h.textContent = t(svc?.request ? 'vinHintRs' : 'vinHint'); }
+    // Häkchen „Remote Start dazu“ direkt unter die gewählte Store-Leistung setzen (nur wenn es dazu eine Kombi gibt)
+    const cb = document.getElementById(`rs-${i}`), add = cb?.closest('.service-addon');
+    if (!add) return;
+    const base = svcById(checked(svcName(i))), combo = base && comboOf(base.id);
+    add.hidden = !combo;
+    if (!combo) return;
+    add.querySelector('.service-price').textContent = `+${combo.price - base.price} €`;
+    const sel = svcBoxEl(i)?.querySelector(`input[name="${svcName(i)}"]:checked`)?.closest('.service');
+    if (sel && sel.nextElementSibling !== add) sel.after(add);
+  });
+  const request = isRequest();
   const loc = checked('location');
   $('#payMethods').hidden = loc !== 'vorort' || !state.config.payEnabled;
   $('#requirements').hidden = loc !== 'remote';
@@ -659,16 +697,17 @@ function updateFormState() {
   // Anzahlung je Fahrzeug (30 €, höchstens der Preis); ohne gewählte Leistung zunächst 30 €
   const depSum = pi.items.reduce((s, x) => s + depositEur(x.svc ? x.price : 99), 0);
   const depVars = { dep: depSum, rest: Math.max(0, price - depSum) };
-  $('#bindingText').textContent = t(dep ? 'bindingDeposit' : prepay ? 'bindingPrepay' : 'bindingOnSite',
+  $('#bindingTitle').textContent = t(request ? 'bindingTitleReq' : 'bindingTitle');
+  $('#bindingText').textContent = request ? t(state.config.payEnabled ? 'bindingRequest' : 'bindingRequestSite') : t(dep ? 'bindingDeposit' : prepay ? 'bindingPrepay' : 'bindingOnSite',
     { min: state.config.paymentHoldMinutes || 30, h: state.config.rescheduleCutoffHours, ...depVars });
-  $('#submitLabel').textContent = t(dep ? 'submitDeposit' : prepay ? 'submitPay' : 'submitSite', depVars);
-  setBrand($('#submitBrand'), prepay && loc ? payProviderFor($('#country').value, dep ? depVars.dep : price) : '');
+  $('#submitLabel').textContent = request ? t('submitRequest') : t(dep ? 'submitDeposit' : prepay ? 'submitPay' : 'submitSite', depVars);
+  setBrand($('#submitBrand'), !request && prepay && loc ? payProviderFor($('#country').value, dep ? depVars.dep : price) : '');
 }
 function couponMessage() {
   const msg = $('#couponMsg'), c = state.coupon;
   if (!c) return;
   const pi = priceInfo();
-  const applies = !pi.any || pi.items.some((x) => x.svc && c.services.includes(x.svc.id));
+  const applies = !pi.any || pi.items.some((x) => x.svc && couponFits(c, x.svc));
   const few = applies && couponTooFew();
   msg.textContent = t(few ? 'couponMinVeh' : applies ? 'couponOk' : 'couponNotForSvc', { code: c.code, amount: c.amount, n: c.minVehicles });
   msg.classList.toggle('bad', !applies || few);
@@ -753,7 +792,7 @@ async function submit(e) {
   const payload = {
     date: state.selectedDate,
     hour: state.selectedSlot.hour,
-    service: checked('service'),
+    service: vs[0].svc.id, // ggf. Kombi mit Remote Start
     vin: $('#vin').value,
     // mehrere Fahrzeuge: je Fahrzeug Termin, Leistung und VIN (Fahrzeug 1 = frühester Termin)
     ...(vs.length > 1 ? { items: state.picks.map((p, i) => ({ date: p.date, hour: p.hour, service: vs[i].svc.id, vin: vs[i].vin.value })) } : {}),
@@ -800,7 +839,8 @@ function success(b, { moved = false } = {}) {
   const date = fromYMD(b.date);
   const svc = svcById(b.service);
   const grp = !moved && Array.isArray(b.group) && b.group.length > 1 ? b.group : null;
-  $('#doneTitle').textContent = t(moved ? 'movedTitle' : 'doneTitle');
+  const req = !moved && Boolean(b.request); // Remote-Start-Anfrage: noch nicht bestätigt, bezahlt wird nach unserer Freigabe
+  $('#doneTitle').textContent = t(moved ? 'movedTitle' : req ? 'reqDoneTitle' : 'doneTitle');
   const list = $('#doneList');
   list.hidden = !grp;
   list.replaceChildren();
@@ -808,7 +848,7 @@ function success(b, { moved = false } = {}) {
     $('#doneText').textContent = t('movedText', { date: fmtLong(date), time: timeText(b.hour), service: svc ? svcLabel(svc) : b.serviceLabel });
   } else if (grp) { // mehrere Fahrzeuge: alle Termine mit Leistung, Preis und Code
     const dep = b.depositTotal;
-    $('#doneText').textContent = t('doneTextMulti', { name: b.name, n: grp.length })
+    $('#doneText').textContent = req ? t('reqDoneTextMulti', { name: b.name, n: grp.length }) : t('doneTextMulti', { name: b.name, n: grp.length })
       + (b.paid ? t('donePaid') : dep?.paid ? t('doneDeposit', { dep: dep.amount, rest: dep.rest }) : b.payMethod === 'vorort' ? t('doneSite') : '');
     grp.forEach((g, i) => {
       const s = svcById(g.service);
@@ -822,7 +862,9 @@ function success(b, { moved = false } = {}) {
       list.append(li);
     });
   } else {
-    $('#doneText').textContent = t('doneText', { name: b.name, date: fmtLong(date), time: timeText(b.hour), service: svc ? svcLabel(svc) : b.serviceLabel, price: `${b.price} €` })
+    $('#doneText').textContent = req ? t('reqDoneText', { name: b.name, date: fmtLong(date), time: `${pad(b.hour)}:00`, service: svc ? svcLabel(svc) : b.serviceLabel, price: `${b.price} €` })
+      + (localFull(b.date, b.hour) ? ` ${localFull(b.date, b.hour)}.` : '')
+      : t('doneText', { name: b.name, date: fmtLong(date), time: timeText(b.hour), service: svc ? svcLabel(svc) : b.serviceLabel, price: `${b.price} €` })
       + (localFull(b.date, b.hour) ? ` ${localFull(b.date, b.hour)}.` : '')
       + (b.paid ? t('donePaid') : b.deposit?.paid ? t('doneDeposit', { dep: b.deposit.amount, rest: b.deposit.rest }) : b.payMethod === 'vorort' ? t('doneSite') : '');
   }
@@ -832,9 +874,10 @@ function success(b, { moved = false } = {}) {
   $('#doneMailBox').hidden = !mailOn;
   if (mailOn) {
     $('#doneMailTitle').textContent = t('doneMailTitle');
-    $('#doneMailText').textContent = t('doneMailText') + (b.location === 'vorort' ? '' : t('doneMailRemote'));
+    $('#doneMailText').textContent = req ? t('reqDoneMail') : t('doneMailText') + (b.location === 'vorort' ? '' : t('doneMailRemote'));
   }
-  $('#doneHint').textContent = t('doneHint', { h: state.config.rescheduleCutoffHours });
+  $('#doneHint').textContent = req ? t('reqDoneHint') : t('doneHint', { h: state.config.rescheduleCutoffHours });
+  $('#icsLink').hidden = req; // Kalendereintrag erst, wenn der Termin fest gebucht ist
   $('#doneCode').textContent = grp ? grp.map((g) => g.code).join(' · ') : b.code;
   $('#doneCode').classList.toggle('multi', Boolean(grp));
   $('#icsLink').href = `${API}/api/bookings/${b.code}.ics`; // bei mehreren Fahrzeugen: alle Termine in einer Datei
@@ -842,14 +885,21 @@ function success(b, { moved = false } = {}) {
   document.querySelectorAll('.steps li').forEach((li) => li.classList.add('done'));
   showPanel('panel-done');
   document.dispatchEvent(new CustomEvent('vt:done', { detail: { name: b.name, moved } }));
-  if (!reduceMotion && !moved) setTimeout(confetti, 450);
+  if (!reduceMotion && !moved && !req) setTimeout(confetti, 450);
 }
 
 // ───────── Zahlung ausstehend / Rücksprung von SumUp ─────────
+// Zahlungsfrist: heute nur Uhrzeit, sonst mit Tag (freigegebene Remote-Start-Anfrage: bis zu 48 h)
+function holdText(iso) {
+  const hu = iso ? new Date(iso) : null;
+  if (!hu) return '–';
+  return hu.toDateString() === new Date().toDateString() ? hu.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
+    : hu.toLocaleString(locale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
 function showPending(b) {
   state.pending = b;
   const svc = svcById(b.service);
-  const until = b.holdUntil ? new Date(b.holdUntil).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) : '–';
+  const until = holdText(b.holdUntil);
   $('#payPendingText').textContent = Array.isArray(b.group) && b.group.length > 1
     ? t('payPendingMulti', { n: b.group.length, price: `${b.due} €`, until })
     : t('payPendingText', { date: fmtLong(fromYMD(b.date)), time: `${pad(b.hour)}:00`, price: `${b.price ?? svc?.price} €`, until });
@@ -899,11 +949,12 @@ async function lookup() {
     + (data.vin ? ` · ${t('vinLabel')}: ${data.vin}` : '');
   const status = document.createElement('p');
   status.className = 'pay-state' + (data.paid ? ' paid' : '');
-  status.textContent = data.pending ? t('pendingState') : data.paid ? t('paid') : data.deposit?.paid ? t('depositState', { dep: data.deposit.amount, rest: data.deposit.rest }) : data.payMethod === 'vorort' ? t('paySiteState') : t('notPaid');
+  status.textContent = data.request ? t('requestState') : data.pending ? t('pendingState') + (data.holdUntil ? ` · ${t('payUntilShort', { t: holdText(data.holdUntil) })}` : '') : data.paid ? t('paid') : data.deposit?.paid ? t('depositState', { dep: data.deposit.amount, rest: data.deposit.rest }) : data.payMethod === 'vorort' ? t('paySiteState') : t('notPaid');
   if (data.deposit?.paid) status.classList.add('paid');
   out.append(p, status);
   if (Array.isArray(data.group) && data.group.length > 1) // Teil einer Buchung mit mehreren Fahrzeugen (gemeinsam bezahlt)
     out.append(Object.assign(document.createElement('p'), { className: 'muted small-text', textContent: t('groupNote', { n: data.group.length }) }));
+  if (data.request) return; // Anfrage: noch nichts zu bezahlen, kein Kalender, kein Verschieben
 
   if (data.payUrl && (data.pending || data.payMethod !== 'vorort')) {
     const pay = Object.assign(document.createElement('a'), { className: 'primary pay-btn', href: data.payUrl });
@@ -1073,6 +1124,7 @@ async function init() {
   if (z === 'fehler') toast(t('payFail'), true);
   else if (z === 'aus') toast(t('payOff'), true);
   else if (z === 'abgelaufen') toast(t('payExpired'), true);
+  else if (z === 'anfrage') toast(t('payRequest'), true); // Zahlungslink vor unserer Freigabe geöffnet
   // Zurück-Taste von der SumUp-Seite: offene Reservierung erkennen und Status zeigen
   let open = '';
   try { open = sessionStorage.getItem('vt-pending') || ''; } catch { /* egal */ }

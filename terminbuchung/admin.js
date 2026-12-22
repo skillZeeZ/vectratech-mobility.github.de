@@ -187,7 +187,8 @@ function renderRow(b, i) {
     who.append(el('span', { className: 'service-tag', textContent: `${b.serviceLabel} · ${b.price} €` }));
     const paid = b.payment_status === 'bezahlt';
     const pending = b.status === 'reserviert';
-    who.append(el('span', { className: 'pay-tag' + (paid ? ' paid' : ''), textContent: pending ? '⏳ reserviert – Zahlung ausstehend' : paid ? '✓ bezahlt' : b.payment_status === 'angezahlt' ? `◐ ${depositText(b)}` : b.pay_method === 'vorort' ? 'zahlt vor Ort mit Karte' : 'unbezahlt' }));
+    if (b.status === 'anfrage') who.append(el('span', { className: 'pay-tag req-tag', textContent: '🔎 Anfrage – VIN prüfen, dann freigeben oder absagen' }));
+    who.append(el('span', { className: 'pay-tag' + (paid ? ' paid' : ''), textContent: b.status === 'anfrage' ? 'noch nicht bezahlt' : pending && b.approved_at ? `⏳ freigegeben – Zahlung ausstehend${b.holdUntil ? ' bis ' + new Date(b.holdUntil).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''}` : pending ? '⏳ reserviert – Zahlung ausstehend' : paid ? '✓ bezahlt' : b.payment_status === 'angezahlt' ? `◐ ${depositText(b)}` : b.pay_method === 'vorort' ? 'zahlt vor Ort mit Karte' : 'unbezahlt' }));
     const pd = payDetail(b);
     if (pd) who.append(el('span', { className: 'pay-tag', textContent: pd }));
     if (b.location) who.append(el('span', { className: 'pay-tag', textContent: b.location === 'vorort' ? '📍 vor Ort' : '💻 remote' }));
@@ -198,10 +199,11 @@ function renderRow(b, i) {
     if (b.groupSize > 1) who.append(el('span', { className: 'pay-tag', textContent: `🚗 Fahrzeug ${b.groupIndex}/${b.groupSize}`, title: `Mehrfachbuchung, gemeinsam bezahlt (Gruppe ${b.group_code})` }));
     if (b.reschedules) who.append(el('span', { className: 'pay-tag', textContent: `${b.reschedules}× verschoben` }));
     if (canTapPay(b)) who.append(tapPayBtn(b));
+    if (b.status === 'anfrage') who.append(reqBtns(b));
   }
   if (!blocked) {
     who.append(el('a', { href: `mailto:${b.email}`, textContent: b.email }));
-    if (b.phone) who.append(el('a', { href: `tel:${b.phone.replace(/[^\d+]/g, '')}`, textContent: b.phone }));
+    if (b.phone) who.append(phoneLinks(b.phone));
     const addr = [b.street, [b.zip, b.city].filter(Boolean).join(' '), b.country].filter(Boolean).join(', ');
     if (addr) {
       // Antippen öffnet die Adresse in Google Maps (App auf dem Handy, sonst Browser)
@@ -230,7 +232,8 @@ function renderRow(b, i) {
   else {
     const sel = el('select', { className: 'status' });
     sel.setAttribute('aria-label', 'Status');
-    [...(b.status === 'reserviert' ? [['reserviert', '⏳ Reserviert']] : []), ['offen', '● Offen'], ['erledigt', '✓ Erledigt'], ['nicht_erschienen', '✕ Nicht erschienen']].forEach(([v, t]) =>
+    if (b.status === 'anfrage') sel.disabled = true; // Anfrage: nur über Freigeben/Absagen
+    [...(b.status === 'anfrage' ? [['anfrage', '🔎 Anfrage']] : []), ...(b.status === 'reserviert' ? [['reserviert', '⏳ Reserviert']] : []), ['offen', '● Offen'], ['erledigt', '✓ Erledigt'], ['nicht_erschienen', '✕ Nicht erschienen']].forEach(([v, t]) =>
       sel.append(el('option', { value: v, textContent: t, selected: b.status === v })));
     sel.dataset.s = b.status;
     sel.addEventListener('change', async () => {
@@ -267,7 +270,7 @@ function renderRow(b, i) {
   });
 
   const delWrap = el('div', { className: 'del-wrap' });
-  if (!blocked && b.status !== 'reserviert') {
+  if (!blocked && b.status !== 'reserviert' && b.status !== 'anfrage') {
     if (b.status !== 'erledigt') {
       const db = el('button', { className: 'del done', type: 'button', textContent: '✓' });
       db.title = 'Auftrag abschließen'; db.setAttribute('aria-label', db.title);
@@ -285,7 +288,7 @@ function renderRow(b, i) {
       delWrap.append(lb);
     }
   }
-  if (!blocked && b.status !== 'reserviert' && state.info?.payEnabled !== false) {
+  if (!blocked && b.status !== 'reserviert' && b.status !== 'anfrage' && state.info?.payEnabled !== false) {
     const pb = el('button', { className: 'del msg', type: 'button', textContent: '€' });
     pb.title = 'Zahlungslink mit eigenem Betrag'; pb.setAttribute('aria-label', pb.title);
     pb.addEventListener('click', () => openPay(b));
@@ -319,7 +322,86 @@ const payDetail = (b) => [
   b.onsite_amount ? `${b.onsite_amount} € vor Ort${b.onsite_tx ? ` · TX ${b.onsite_tx}` : ''}` : '',
   b.extraPaid ? `${String(b.extraPaid).replace('.', ',')} € Zahlungslink ✓` : '',
 ].filter(Boolean).join(' + ') + (b.extraOpen ? `${b.onlinePaid || b.onsite_amount || b.extraPaid ? ' · ' : ''}${String(b.extraOpen).replace('.', ',')} € Link offen` : '');
-const canTapPay = (b) => b.openDue > 0 && !['reserviert', 'nicht_erschienen', 'blockiert'].includes(b.status) && (b.location === 'vorort' || b.pay_method === 'vorort' || b.payment_status === 'angezahlt');
+const canTapPay = (b) => b.openDue > 0 && !['anfrage', 'reserviert', 'nicht_erschienen', 'blockiert'].includes(b.status) && (b.location === 'vorort' || b.pay_method === 'vorort' || b.payment_status === 'angezahlt');
+// Telefonnummer → WhatsApp-Chat (wa.me braucht die Nummer mit Ländervorwahl, nur Ziffern)
+function waNumber(p) {
+  const raw = String(p || '').trim();
+  const intl = /^(\+|00)/.test(raw);
+  let d = raw.replace(/^00/, '').replace(/\D/g, '');
+  if (!intl && d.startsWith('0')) d = '49' + d.replace(/^0+/, ''); // nationale Nummer ohne Vorwahl → Deutschland
+  return d.length >= 8 ? d : '';
+}
+// Nummer antippen öffnet WhatsApp (App auf dem Handy), 📞 daneben ruft an
+function phoneLinks(phone) {
+  const wa = waNumber(phone);
+  const tel = el('a', { className: 'tel-link', href: `tel:${String(phone).replace(/[^\d+]/g, '')}`, title: 'Anrufen', textContent: '📞' });
+  if (!wa) return el('span', { className: 'phone-line' }, el('a', { href: tel.href, textContent: phone }));
+  return el('span', { className: 'phone-line' },
+    el('a', { className: 'wa-link', href: `https://wa.me/${wa}`, target: '_blank', rel: 'noopener', title: 'WhatsApp-Chat öffnen', textContent: `💬 ${phone}` }), tel);
+}
+
+// ───────── Remote-Start-Anfrage: freigeben (Kunde bekommt den Zahlungslink), Remote Start herausnehmen oder absagen ─────────
+// Freigeben/Absagen gilt für die ganze Anfrage (alle Fahrzeuge, eine Zahlung). „Ohne Remote Start“ nur bei der Kombi (Store bleibt).
+const reqGroup = (b) => state.bookings.filter((x) => x.status === 'anfrage' && (b.group_code ? x.group_code === b.group_code : x.code === b.code));
+function reqBtns(b) {
+  const wrap = el('div', { className: 'req-acts' });
+  const svc = (state.info?.services || []).find((s) => s.id === b.service);
+  const ok = el('button', { type: 'button', className: 'lc-btn primary', textContent: '✅ Freigeben' });
+  ok.addEventListener('click', () => openReq(b, 'approve'));
+  wrap.append(ok);
+  if (svc?.base) {
+    const base = (state.info.services || []).find((s) => s.id === svc.base);
+    const nr = el('button', { type: 'button', className: 'lc-btn', textContent: '➖ Ohne Remote Start', title: `Nur noch: ${base ? base.label + ' · ' + base.price + ' €' : svc.base} – danach freigeben` });
+    nr.addEventListener('click', async () => {
+      if (nr.disabled) return;
+      nr.disabled = true;
+      const r = await api(`/api/admin/bookings/${b.code}/no-remote-start`, { method: 'POST', body: '{}' });
+      nr.disabled = false;
+      if (!r.ok) { toast(r.data.error || 'Fehler', true); return; }
+      toast('Remote Start herausgenommen ✓ – jetzt freigeben');
+      await load();
+    });
+    wrap.append(nr);
+  }
+  const no = el('button', { type: 'button', className: 'lc-btn', textContent: '✕ Absagen' });
+  no.addEventListener('click', () => openReq(b, 'decline'));
+  wrap.append(no);
+  return wrap;
+}
+let reqTarget = null;
+function openReq(b, kind) {
+  reqTarget = { b, kind };
+  const n = reqGroup(b).length;
+  const who = `${b.name}${n > 1 ? ` (${n} Fahrzeuge – gilt für die ganze Anfrage)` : ''}`;
+  const pay = state.info?.payEnabled !== false && b.pay_method !== 'vorort';
+  $('#reqTitle').textContent = kind === 'approve' ? 'Anfrage freigeben' : 'Anfrage absagen';
+  $('#reqInfo').textContent = kind === 'approve'
+    ? `${who}: ${pay ? 'Der Kunde bekommt jetzt per Mail den Zahlungslink (48 Std. Zeit, höchstens bis zum Termin). Fest gebucht ist der Termin mit der Zahlung, dann kommt die normale Bestätigung.' : 'Der Termin wird direkt bestätigt (normale Bestätigungsmail).'}`
+    : `${who}: Der Termin wird gelöscht, der Kunde bekommt eine Absage – es wurde nichts berechnet. Soll nur Remote Start wegfallen? Dann „Ohne Remote Start“ und danach freigeben.`;
+  // Remote Start vorher herausgenommen → der Worker schreibt automatisch „eine gute, eine schlechte Nachricht“ in der Sprache des Kunden
+  const dropped = kind === 'approve' && reqGroup(b).some((x) => /Remote Start herausgenommen/.test(x.admin_note || ''));
+  const lang = (state.info?.langs || []).find((l) => l.code === (b.lang || 'de'))?.name || String(b.lang || 'de').toUpperCase();
+  $('#reqInfo').textContent += (dropped ? ' Weil Remote Start herausgenommen wurde, beginnt die Mail automatisch mit „eine gute und eine schlechte Nachricht“: Remote Start geht leider nicht, die Store-Installation klappt, der Preis ist ohne Remote Start.' : '')
+    + ` Mail-Sprache des Kunden: ${lang} (darunter ${b.lang && b.lang !== 'de' ? 'Deutsch' : 'Englisch'}). Deine Nachricht unten wird genau so verschickt, wie du sie schreibst.`;
+  $('#reqMsg').value = '';
+  $('#reqMsgLabel').textContent = kind === 'approve' ? 'Zusätzliche Nachricht an den Kunden (optional)' : 'Grund für den Kunden (optional, z. B. „Dein Modell unterstützt Remote Start leider nicht“)';
+  $('#reqSaveLabel').textContent = kind === 'approve' ? '✅ Freigeben' : '✕ Absagen';
+  $('#reqDlg').showModal();
+}
+$('#reqSave').addEventListener('click', async () => {
+  const btn = $('#reqSave');
+  if (!reqTarget || btn.disabled) return;
+  const { b, kind } = reqTarget;
+  btn.disabled = true; btn.classList.add('loading');
+  const r = await api(`/api/admin/bookings/${b.code}/${kind}`, { method: 'POST', body: JSON.stringify({ message: $('#reqMsg').value }) });
+  btn.disabled = false; btn.classList.remove('loading');
+  if (!r.ok) { toast(r.data.error || 'Fehler', true); return; }
+  $('#reqDlg').close();
+  toast(kind === 'decline' ? `Abgesagt ✓${r.data.mailed ? ' – Kunde wurde informiert' : ''}`
+    : r.data.payUntil ? `Freigegeben ✓ – ${r.data.mailed ? 'Zahlungslink verschickt' : 'ohne Mail (Zahlungslink selbst schicken)'}` : 'Freigegeben – Termin bestätigt ✓');
+  await load();
+});
+
 function tapPayBtn(b, className = 'lc-btn primary tap-pay') {
   const amount = Number(b.openDue).toFixed(2);
   const btn = el('button', { type: 'button', className, textContent: `💳 ${b.payment_status === 'angezahlt' ? 'Rest ' : ''}${b.openDue} € kassieren` });
@@ -843,7 +925,7 @@ function fillSelect(sel, items, value) {
 }
 function newUpdate() {
   const svc = (state.info.services || []).find((s) => s.id === $('#newService').value);
-  $('#newVin').nextElementSibling.textContent = svc && svc.needsVin ? 'FIN / VIN (für LiveCockpit, optional)' : 'FIN / VIN (optional)';
+  $('#newVin').nextElementSibling.textContent = svc && svc.lc ? 'FIN / VIN (für LiveCockpit, optional)' : svc && svc.needsVin ? 'FIN / VIN (für Remote Start, optional)' : 'FIN / VIN (optional)';
   const hint = $('#newWhenHint');
   const past = Boolean($('#newDate').value) && newIsPast();
   const h = Number($('#newHour').value);
@@ -1148,11 +1230,11 @@ function stHistory(list) {
   if (!list.length) { card.append(el('p', { className: 'muted', textContent: 'Keine Stornos oder verfallenen Reservierungen in diesem Zeitraum.' })); return card; }
   list.forEach((c) => {
     const when = `${fmtD(c.date)}, ${String(c.hour).padStart(2, '0')}:00`;
-    const tag = c.reason === 'abgelaufen' ? 'Reservierung verfallen' : 'storniert';
+    const tag = c.reason === 'abgelaufen' ? 'Reservierung verfallen' : c.reason === 'abgelehnt' ? 'Anfrage abgesagt' : 'storniert';
     const sum = el('summary', {},
       el('span', { className: 'h-when', textContent: when }), el('strong', { textContent: c.name || '–' }),
       el('span', { className: 'muted', textContent: c.service || '' }),
-      el('span', { className: `rv-tag ${c.reason === 'abgelaufen' ? '' : 'st-ausgeblendet'}`, textContent: tag }),
+      el('span', { className: `rv-tag ${c.reason === 'abgelaufen' || c.reason === 'abgelehnt' ? '' : 'st-ausgeblendet'}`, textContent: tag }),
       ...(c.paid ? [el('span', { className: 'rv-tag ok', textContent: `${eur(c.paid)} bezahlt` })] : []));
     const rows = [
       ['Code', c.code], ['E-Mail', c.email], ['Telefon', c.phone], ['Adresse', c.address], ['VIN', c.vin],
@@ -1162,7 +1244,7 @@ function stHistory(list) {
       ['Storniert am', new Date(c.cancelledAt).toLocaleString('de-DE')], ['Notiz Kunde', c.note], ['Admin-Notiz', c.adminNote],
     ].filter(([, v]) => v);
     const dl = el('dl', { className: 'h-dl' });
-    rows.forEach(([k, v]) => dl.append(el('dt', { textContent: k }), el('dd', { textContent: v })));
+    rows.forEach(([k, v]) => dl.append(el('dt', { textContent: k }), k === 'Telefon' ? el('dd', {}, phoneLinks(v)) : el('dd', { textContent: v })));
     card.append(el('details', { className: 'h-item' }, sum, dl));
   });
   return card;
@@ -1389,7 +1471,8 @@ async function loadCoupons() {
   const svcName = Object.fromEntries(data.services.map((s) => [s.id, s.label]));
   if (data.maxVehicles) $('#cpMin').max = data.maxVehicles;
   if (!$('#cpSvcs').childElementCount) {
-    $('#cpSvcs').replaceChildren(...data.services.map((s) => el('label', { className: 'consent' },
+    // Kombis (Store + Remote Start) nicht einzeln: ein Gutschein für die Store-Leistung gilt automatisch auch für ihre Kombi
+    $('#cpSvcs').replaceChildren(...data.services.filter((s) => !s.base).map((s) => el('label', { className: 'consent' },
       Object.assign(el('input', { type: 'checkbox', value: s.id }), { checked: s.id === 'fullscreen_only' }),
       el('span', { className: 'box', ariaHidden: 'true' }), el('span', { textContent: `${s.label} (${s.price} €)` }))));
   }
@@ -1554,7 +1637,7 @@ function renderLive() {
   const acts = el('div', { className: 'live-acts' });
   if (canTapPay(b)) acts.append(tapPayBtn(b, 'ghost small live-pay'));
   if (b.phone) acts.append(el('a', { className: 'ghost small', href: `tel:${b.phone.replace(/[^\d+]/g, '')}`, textContent: `📞 ${b.phone}` }));
-  const wa = b.phone && b.phone.replace(/[^\d]/g, '');
+  const wa = b.phone && waNumber(b.phone);
   if (wa) acts.append(el('a', { className: 'ghost small', href: `https://wa.me/${wa}`, target: '_blank', rel: 'noopener', textContent: '💬 WhatsApp' }));
   if (b.email) { const m = el('button', { className: 'ghost small', type: 'button', textContent: '✉ Nachricht' }); m.addEventListener('click', () => openMsg(b, null)); acts.append(m); }
   if (b.status !== 'erledigt') { const d = el('button', { className: 'ghost small', type: 'button', textContent: '✓ Abschließen' }); d.addEventListener('click', () => openDone(b)); acts.append(d); }

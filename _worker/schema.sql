@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   coupon_discount REAL, -- bei der Buchung festgeschriebener Rabatt in €
   coupon_service TEXT, -- Leistung, für die der Rabatt gilt
   group_code TEXT, -- Mehrfachbuchung (mehrere Fahrzeuge): Code der ersten Buchung der Gruppe, sonst NULL
+  approved_at TEXT, -- Remote-Start-Anfrage freigegeben (Bezahlfrist läuft ab hier), sonst NULL
   UNIQUE (date, hour)
 );
 CREATE INDEX IF NOT EXISTS idx_bookings_group ON bookings (group_code);
