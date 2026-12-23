@@ -1,11 +1,11 @@
 {
- "updated": "2026-12-22",
+ "updated": "2026-12-23",
  "count": 35,
  "apps": [
   {
    "id": "ambient_config",
    "title": "Ambient config",
-   "version": "2.8.31",
+   "version": "2.8.33",
    "hmi": [
     "ID7",
     "ID8"
@@ -19,7 +19,7 @@
   {
    "id": "iteriodev_ambient",
    "title": "Ambient Light",
-   "version": "1.4.5",
+   "version": "1.4.6",
    "hmi": [
     "ID7",
     "ID8"
@@ -140,7 +140,7 @@
   {
    "id": "oap-driverecorder-next",
    "title": "Drive Recorder",
-   "version": "2.5.4",
+   "version": "2.5.5",
    "hmi": [
     "ID7",
     "ID8"
@@ -154,7 +154,7 @@
   {
    "id": "iteriodev_dynomode",
    "title": "Dyno Mode",
-   "version": "1.3.1",
+   "version": "1.3.2",
    "hmi": [
     "ID8"
    ],
@@ -275,7 +275,7 @@
   {
    "id": "live_data",
    "title": "Live Data",
-   "version": "1.2.24",
+   "version": "1.2.25",
    "hmi": [
     "ID7",
     "ID8"
@@ -303,7 +303,7 @@
   {
    "id": "iteriodev_overlays",
    "title": "Overlays",
-   "version": "1.5.2",
+   "version": "1.7.0",
    "hmi": [
     "ID8"
    ],
@@ -316,7 +316,7 @@
   {
    "id": "redline",
    "title": "Redline",
-   "version": "2.2.4",
+   "version": "2.2.5",
    "hmi": [
     "ID7",
     "ID8"
@@ -343,7 +343,7 @@
   {
    "id": "iteriodev_seats",
    "title": "Seats",
-   "version": "1.6.6",
+   "version": "1.6.7",
    "hmi": [
     "ID7",
     "ID8"
@@ -397,7 +397,7 @@
   {
    "id": "iteriodev_tailscale",
    "title": "Tailscale",
-   "version": "1.2.2",
+   "version": "1.2.3",
    "hmi": [
     "ID7",
     "ID8"
@@ -425,7 +425,7 @@
   {
    "id": "iteriodev_turnview",
    "title": "Turn View",
-   "version": "1.7.3",
+   "version": "1.7.4",
    "hmi": [
     "ID7",
     "ID8"
@@ -439,7 +439,7 @@
   {
    "id": "dyno",
    "title": "Virtual Dyno",
-   "version": "1.7.2",
+   "version": "1.7.3",
    "hmi": [
     "ID7",
     "ID8"
