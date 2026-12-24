@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-23",
+ "updated": "2026-12-24",
  "count": 35,
  "apps": [
   {
@@ -194,7 +194,7 @@
   {
    "id": "live_adjustments",
    "title": "Engine Config",
-   "version": "0.9.30",
+   "version": "0.9.32",
    "hmi": [
     "ID7",
     "ID8"
@@ -262,7 +262,7 @@
   {
    "id": "iteriodev_liveadjust",
    "title": "Live Adjustments",
-   "version": "1.2.2",
+   "version": "1.3.0",
    "hmi": [
     "ID8"
    ],
@@ -275,7 +275,7 @@
   {
    "id": "live_data",
    "title": "Live Data",
-   "version": "1.2.25",
+   "version": "1.2.27",
    "hmi": [
     "ID7",
     "ID8"
@@ -303,7 +303,7 @@
   {
    "id": "iteriodev_overlays",
    "title": "Overlays",
-   "version": "1.7.0",
+   "version": "1.8.0",
    "hmi": [
     "ID8"
    ],
@@ -316,7 +316,7 @@
   {
    "id": "redline",
    "title": "Redline",
-   "version": "2.2.5",
+   "version": "2.2.6",
    "hmi": [
     "ID7",
     "ID8"
@@ -357,7 +357,7 @@
   {
    "id": "service",
    "title": "Service",
-   "version": "1.7.13",
+   "version": "1.7.14",
    "hmi": [
     "ID7",
     "ID8"
@@ -467,7 +467,7 @@
   {
    "id": "robertn_waze_cluster",
    "title": "Waze on Cluster",
-   "version": "0.11.0",
+   "version": "0.11.3",
    "hmi": [
     "ID7"
    ],
