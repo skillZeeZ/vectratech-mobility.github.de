@@ -7,6 +7,7 @@ window.LANDING_I18N.sq = {
   },
   "wa": "Përshëndetje, dua të kontrolloj nëse funksionon në BMW-në time.",
   "dict": {
+    "revoke": "Tërhiqu nga kontrata",
     "cp_best": "Më i zgjedhuri",
     "cp_fit": "Atëherë nuk paguan asgjë. Nëse ke paguar tashmë, t'i kthejmë paratë. Nëse do të jesh i sigurt më parë, na dërgo një foto në WhatsApp.",
     "cp_finp": "Zgjidh një termin, pjesën tjetër e bëjmë ne.",

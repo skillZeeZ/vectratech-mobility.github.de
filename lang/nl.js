@@ -7,6 +7,7 @@ window.LANDING_I18N.nl = {
   },
   "wa": "Hoi, ik wil graag laten checken of het werkt in mijn BMW.",
   "dict": {
+    "revoke": "Overeenkomst herroepen",
     "cp_best": "Meest gekozen",
     "cp_fit": "Dan betaal je niets. Heb je al betaald, dan krijg je je geld terug. Wil je het vooraf zeker weten, stuur ons dan een foto via WhatsApp.",
     "cp_finp": "Kies een afspraak, wij doen de rest.",

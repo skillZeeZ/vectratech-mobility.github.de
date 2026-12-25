@@ -723,3 +723,10 @@ html[lang=ar] *, html[lang=ar] *::before, html[lang=ar] *::after { letter-spacin
   .veh-opt { min-width: 32px; width: 32px; height: 34px; padding: 0; }
   .quick-list { gap: 8px; }
 }
+
+/* Vertrag widerrufen (§ 356a BGB): gut sichtbar in der Fußzeile; Leistung und Termin direkt über dem Kaufknopf */
+.foot .foot-revoke { color: var(--text); font-weight: 600; border: 1px solid var(--card-border); border-radius: 999px; padding: 4px 12px; }
+.dlg-revoke { margin: 18px 0 0; } .dlg-revoke a { color: var(--accent-2); }
+.pay-info { margin: 18px 0 0; text-align: center; }
+.binding .binding-svc { white-space: pre-line; color: var(--text); font-weight: 500; }
+.binding .binding-svc:empty { display: none; }

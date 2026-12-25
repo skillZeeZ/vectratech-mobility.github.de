@@ -5,6 +5,8 @@ import { LANGS, LOCALES, LANG_NAMES_DE, normLang, m } from './mail-i18n.js';
 const mailText = m; // in handle() gibt es eine lokale Variable m
 // Mails per Resend (SMTP-Fallback), Zahlung per SumUp Hosted Checkout (im Voraus; vor Ort mit Karte).
 import { WorkerMailer } from 'worker-mailer';
+// AGB und Widerrufsbelehrung als PDF (Base64) für die Bestätigungsmail; erzeugt mit tools/recht/build.mjs
+import { LEGAL_PDFS } from './legal-pdf.js';
 
 const CONFIG = {
   businessName: 'VectraTech',
@@ -197,7 +199,7 @@ const feedToken = async (env) => (await hmacHex(env.ADMIN_PASSWORD, 'vectratech-
 async function limited(env, key, max, windowMs) {
   const now = Date.now();
   const [, count] = await env.DB.batch([
-    env.DB.prepare("DELETE FROM hits WHERE ts < ? OR (ts < ? AND key NOT LIKE 'review-mail:%')").bind(now - 86_400_000, now - 3_600_000),
+    env.DB.prepare("DELETE FROM hits WHERE ts < ? OR (ts < ? AND key NOT LIKE 'review-mail:%' AND key NOT LIKE 'widerruf-mail:%')").bind(now - 86_400_000, now - 3_600_000),
     env.DB.prepare('SELECT COUNT(*) AS n FROM hits WHERE key = ? AND ts >= ?').bind(key, now - windowMs),
     env.DB.prepare('INSERT INTO hits (key, ts) VALUES (?, ?)').bind(key, now),
   ]);
@@ -241,6 +243,7 @@ const useResend = (env) => Boolean(env.RESEND_API_KEY && env.MAIL_FROM);
 const useSmtp = (env) => env.SMTP_ENABLED === '1' && Boolean(env.SMTP_USER && env.SMTP_PASS);
 // MAIL_LOG=1 (nur lokal): Mails nicht senden, sondern ins Log schreiben
 const mailEnabled = (env) => env.MAIL_LOG === '1' || useResend(env) || useSmtp(env);
+const logShort = (k, v) => (k === 'content' && typeof v === 'string' && v.length > 100 ? `[${v.length} Zeichen]` : v); // Anhänge im lokalen Log kürzen
 const ownerEmail = (env) => env.OWNER_EMAIL || env.SMTP_USER;
 
 // ── Mailverlauf ──
@@ -257,16 +260,18 @@ const logOut = (env, m) => (m.code ? logMessage(env, { code: m.code, direction: 
 async function sendMails(env, mails) {
   const list = mails.filter((m) => m && m.to);
   if (!mailEnabled(env) || !list.length) return;
-  if (env.MAIL_LOG === '1') { for (const m of list) { console.log('MAIL ' + JSON.stringify(m)); await logOut(env, m); } return; }
+  if (env.MAIL_LOG === '1') { for (const m of list) { console.log('MAIL ' + JSON.stringify(m, logShort)); await logOut(env, m); } return; }
   if (useResend(env)) {
     for (const m of list) {
       try {
-        const r = await fetch('https://api.resend.com/emails', {
+        const send = (bare = false) => fetch('https://api.resend.com/emails', {
           method: 'POST',
           headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({ from: `${CONFIG.businessName} <${env.MAIL_FROM}>`, to: [m.to], subject: m.subject, text: m.text,
-            ...(m.replyTo ? { reply_to: m.replyTo } : {}) }),
+            ...(m.replyTo ? { reply_to: m.replyTo } : {}), ...(m.attachments?.length && !bare ? { attachments: m.attachments } : {}) }),
         });
+        let r = await send();
+        if (!r.ok && m.attachments?.length) { console.error('Mail mit Anhang abgelehnt, neuer Versuch ohne:', r.status, (await r.text()).slice(0, 300)); r = await send(true); }
         if (!r.ok) console.error('Mailversand fehlgeschlagen:', r.status, await r.text());
         else await logOut(env, m);
       } catch (e) {
@@ -318,6 +323,9 @@ const manageUrl = (env, b) => (env.PUBLIC_URL ? `${env.PUBLIC_URL}?code=${b.code
 // Fassung der AGB (agb.html), wird pro Online-Buchung in bookings.terms_version gespeichert. Bei Änderung der AGB anpassen.
 const TERMS_VERSION = '2026-12-25';
 const termsUrl = (L) => 'https://vectratech.de/agb.html' + (L === 'de' ? '' : '#en');
+const withdrawUrl = (L, code) => `https://vectratech.de/widerruf.html?${L === 'de' ? '' : 'lang=en&'}code=${code}`;
+// Link zur Widerrufsfunktion in jeder Mail mit Buchungsdaten; der Satz „legalAttached“ steht nur in Mails, an denen die PDFs wirklich hängen (§ 312f BGB)
+const legalLines = (L, code) => [`${m(L, 'lblWithdraw')}: ${withdrawUrl(L, code)}`];
 const bindingText = (lang) => m(lang, 'binding', { h: CONFIG.rescheduleCutoffHours });
 // Zusatz je Leistung (reqKey), z. B. USB-Stick bei CarPlay für iDrive 3 und 4
 const requirementsText = (lang, rows = []) => [m(lang, 'requirements'), ...new Set(rows.map((r) => CONFIG.services[r.service]?.reqKey).filter(Boolean).map((k) => m(lang, k)))].join(' ');
@@ -348,7 +356,7 @@ function groupDetails(env, rows, origin, L, mode = '') {
     KU_NOTE[L] || KU_NOTE.de, ...(rows.some(isDeposit) ? [m(L, 'depositNote')] : []), '');
   if (mode !== 'request' && rows.some((r) => !isSettled(r) && r.pay_method !== 'vorort') && payEnabled(env)) lines.push(`${m(L, 'lblPayOnline')}: ${origin}/api/bookings/${b.code}/pay`, '');
   if (mode === 'request') lines.push(`${m(L, 'lblTerms')}: ${termsUrl(L)}`);
-  else lines.push(...(mode ? [] : [`${m(L, 'lblCalendar')}: ${origin}/api/bookings/${b.code}.ics`, '']), ...(b.location === 'vorort' ? [] : [requirementsText(L, rows), '', `${m(L, 'lblAnyDesk')}: ${ANYDESK_URL}`, '']), ...(mode ? [] : [bindingText(L), '']), `${m(L, 'lblTerms')}: ${termsUrl(L)}`);
+  else lines.push(...(mode ? [] : [`${m(L, 'lblCalendar')}: ${origin}/api/bookings/${b.code}.ics`, '']), ...(b.location === 'vorort' ? [] : [requirementsText(L, rows), '', `${m(L, 'lblAnyDesk')}: ${ANYDESK_URL}`, '']), ...(mode ? [] : [bindingText(L), '']), `${m(L, 'lblTerms')}: ${termsUrl(L)}`, ...(mode ? [] : legalLines(L, b.code)));
   return lines.join('\n');
 }
 function customerDetails(env, b, origin, L = normLang(b.lang), mode = '') {
@@ -370,7 +378,7 @@ function customerDetails(env, b, origin, L = normLang(b.lang), mode = '') {
   if (mode === 'request') { lines.push(`${m(L, 'lblTerms')}: ${termsUrl(L)}`); return lines.join('\n'); }
   if (manageUrl(env, b) && !mode) lines.push(`${m(L, 'lblReschedule')}: ${manageUrl(env, b)}`, '');
   // freigegebene Anfrage: noch nicht verbindlich (erst mit der Zahlung) – Hinweis „Die Buchung ist verbindlich …“ kommt mit der Bestätigung
-  lines.push(...(mode ? [] : [`${m(L, 'lblCalendar')}: ${origin}/api/bookings/${b.code}.ics`, '']), ...(b.location === 'vorort' ? [] : [requirementsText(L, [b]), '', `${m(L, 'lblAnyDesk')}: ${ANYDESK_URL}`, '']), ...(mode ? [] : [bindingText(L), '']), `${m(L, 'lblTerms')}: ${termsUrl(L)}`);
+  lines.push(...(mode ? [] : [`${m(L, 'lblCalendar')}: ${origin}/api/bookings/${b.code}.ics`, '']), ...(b.location === 'vorort' ? [] : [requirementsText(L, [b]), '', `${m(L, 'lblAnyDesk')}: ${ANYDESK_URL}`, '']), ...(mode ? [] : [bindingText(L), '']), `${m(L, 'lblTerms')}: ${termsUrl(L)}`, ...(mode ? [] : legalLines(L, b.code)));
   return lines.join('\n');
 }
 function ownerDetails(b) {
@@ -391,7 +399,7 @@ function bilingual(b, subject, body) {
 }
 // Einzelne Mail mit Rückmeldung, ob sie rausging (für Nachrichten aus dem Admin-Bereich)
 async function sendOne(env, m) {
-  if (env.MAIL_LOG === '1') { console.log('MAIL ' + JSON.stringify(m)); await logOut(env, m); return { ok: true }; }
+  if (env.MAIL_LOG === '1') { console.log('MAIL ' + JSON.stringify(m, logShort)); await logOut(env, m); return { ok: true }; }
   if (!useResend(env)) { await sendMails(env, [m]); return { ok: mailEnabled(env) }; }
   try {
     const r = await fetch('https://api.resend.com/emails', {
@@ -523,15 +531,15 @@ function notifyBooked(env, bs, origin, noRs = false) {
   if (rows.length > 1) {
     const n = rows.length;
     return sendMails(env, [
-      customerMail(env, b, bilingual(b, (L) => m(L, 'subjBooked'),
-        (L) => `${greet(b, L)}\n\n${m(L, noRs ? 'introBookedNoRsMulti' : 'introBookedMulti', { n })}\n\n${groupDetails(env, rows, origin, L)}\n\n${bye(L)}`)),
+      customerMail(env, b, { attachments: LEGAL_PDFS, ...bilingual(b, (L) => m(L, 'subjBooked'),
+        (L) => `${greet(b, L)}\n\n${m(L, noRs ? 'introBookedNoRsMulti' : 'introBookedMulti', { n })}\n\n${groupDetails(env, rows, origin, L)}\n${m(L, 'legalAttached')}\n\n${bye(L)}`) }),
       { to: ownerEmail(env), replyTo: b.email, subject: `Neue Buchung (${n} Fahrzeuge): ${b.name} – ${whenText(b)}`,
         text: `Neue Online-Buchung mit ${n} Fahrzeugen (gemeinsam bezahlt)\n\n${rows.map((r, i) => `── Fahrzeug ${i + 1} ──\n${ownerDetails(r)}`).join('\n\n')}` },
     ]).finally(() => pushOwner(env, { title: `📅 Neue Buchung (${n} Fahrzeuge): ${b.name}`, body: rows.map(pushWhen).join(' | ') + (b.visitor ? ' · 👤 ' + b.visitor : ''), tag: 'b-' + b.code }));
   }
   return sendMails(env, [
-    customerMail(env, b, bilingual(b, (L) => m(L, 'subjBooked'),
-      (L) => `${greet(b, L)}\n\n${m(L, noRs ? 'introBookedNoRs' : 'introBooked')}\n\n${customerDetails(env, b, origin, L)}\n\n${bye(L)}`)),
+    customerMail(env, b, { attachments: LEGAL_PDFS, ...bilingual(b, (L) => m(L, 'subjBooked'),
+      (L) => `${greet(b, L)}\n\n${m(L, noRs ? 'introBookedNoRs' : 'introBooked')}\n\n${customerDetails(env, b, origin, L)}\n${m(L, 'legalAttached')}\n\n${bye(L)}`) }),
     { to: ownerEmail(env), replyTo: b.email, subject: `Neue Buchung: ${whenText(b)} – ${serviceLabel(b.service)}`,
       text: `Neue Online-Buchung\n\n${ownerDetails(b)}` },
   ]).finally(() => pushOwner(env, { title: '📅 Neue Buchung: ' + b.name, body: pushWhen(b) + (b.visitor ? ' · 👤 ' + b.visitor : ''), tag: 'b-' + b.code }));
@@ -804,9 +812,35 @@ function notifyReminder(env, b) {
   return sendMails(env, [customerMail(env, b, { subject: `${m(L, 'subjReminder')} – ${CONFIG.businessName}`, text: reminderText(b, L) })]);
 }
 // Cron (alle 5 Min.): Erinnerung 1 h vorher an bestätigte Termine, abgelaufene Reservierungen freigeben
+// ── Elektronische Widerrufsfunktion (§ 356a BGB) ──
+// Jede Erklärung wird mit Zeitpunkt gespeichert, der Kunde bekommt sofort eine Eingangsbestätigung mit Inhalt, Datum und Uhrzeit.
+// Es wird nichts automatisch storniert oder erstattet: Das macht der Inhaber im Admin.
+const wdTime = (iso, L) => new Intl.DateTimeFormat(L === 'de' ? 'de-DE' : 'en-GB', { timeZone: CONFIG.timezone, dateStyle: 'long', timeStyle: 'medium' }).format(new Date(iso)) + (L === 'de' ? ' Uhr (deutsche Zeit)' : ' (German time)');
+function withdrawalMail(w) {
+  const de = `Hallo ${w.name},\n\nwir haben deinen Widerruf erhalten. Diese E-Mail bestätigt den Eingang.\n\nEingegangen am: ${wdTime(w.created_at, 'de')}\n\nInhalt deiner Erklärung:\n„Hiermit widerrufe ich den folgenden, von mir abgeschlossenen Vertrag:“\nVertrag: ${w.contract}\nName: ${w.name}\nE-Mail für die Eingangsbestätigung: ${w.email}\n\nWir prüfen deinen Widerruf und melden uns bei dir. Steht dir das Widerrufsrecht zu, zahlen wir dein Geld spätestens 14 Tage nach diesem Eingang zurück, über dasselbe Zahlungsmittel.\n\nFragen? Antworte einfach auf diese E-Mail.\n\nViele Grüße\nVectraTech Mobility\nAbderrahmen Feres Dhaou, Agnes-Miegel-Weg 11, 67067 Ludwigshafen am Rhein`;
+  const en = `Hello ${w.name},\n\nwe have received your withdrawal. This email confirms receipt.\n\nReceived: ${wdTime(w.created_at, 'en')}\n\nContent of your statement:\n“I hereby withdraw from the following contract concluded by me:”\nContract: ${w.contract}\nName: ${w.name}\nEmail for the confirmation of receipt: ${w.email}\n\nWe will check your withdrawal and get back to you. If you are entitled to withdraw, we will refund you within 14 days of this receipt using the same means of payment.\n\nQuestions? Just reply to this email.\n\nKind regards\nVectraTech Mobility\nAbderrahmen Feres Dhaou, Agnes-Miegel-Weg 11, 67067 Ludwigshafen am Rhein, Germany`;
+  const first = w.lang === 'en' ? en : de, second = w.lang === 'en' ? de : en;
+  return { subject: w.lang === 'en' ? 'We have received your withdrawal / Dein Widerruf ist eingegangen – VectraTech' : 'Dein Widerruf ist eingegangen / We have received your withdrawal – VectraTech', text: `${first}\n\n\n──────────\n\n${second}` };
+}
+async function confirmWithdrawal(env, w) {
+  if (!mailEnabled(env)) return false;
+  const { ok } = await sendOne(env, { to: w.email, code: w.booking_code || undefined, replyTo: replyAddress(env, w.booking_code) || ownerEmail(env), ...withdrawalMail(w) });
+  if (ok) await env.DB.prepare('UPDATE withdrawals SET confirmed_at = ? WHERE id = ?').bind(new Date().toISOString(), w.id).run();
+  return ok;
+}
+// Cron: noch nicht verschickte Eingangsbestätigungen nachholen (z. B. Mail-Dienst kurz gestört), höchstens 3 Tage lang
+async function confirmWithdrawals(env) {
+  const { results } = await env.DB.prepare('SELECT * FROM withdrawals WHERE confirmed_at IS NULL AND created_at > ? AND created_at < ? LIMIT 5')
+    .bind(new Date(Date.now() - 3 * 86_400_000).toISOString(), new Date(Date.now() - 120_000).toISOString()).all();
+  for (const w of results) await confirmWithdrawal(env, w);
+}
+
 async function runScheduled(env, ctx) {
   if (!apiOrigin) apiOrigin = env.API_ORIGIN || 'https://vectratech-termine.vectratech.workers.dev';
   await purgeExpiredHolds(env, ctx);
+  const t = Date.now();
+  await env.DB.prepare("DELETE FROM hits WHERE ts < ? OR (ts < ? AND key NOT LIKE 'review-mail:%' AND key NOT LIKE 'widerruf-mail:%')").bind(t - 86_400_000, t - 3_600_000).run().catch(() => {});
+  await confirmWithdrawals(env).catch((e) => console.error('Widerruf-Bestätigung:', e?.message || e));
   if (!mailEnabled(env)) return;
   const today = todayYMD();
   const { results } = await env.DB.prepare(
@@ -1523,6 +1557,31 @@ async function handle(req, env, ctx) {
       payRouting: { stripe: stripeEnabled(env), sumup: sumupNew(env), nonEu: NON_EU, stripeMin: STRIPE_MIN_EUR } });
   }
 
+  // Widerrufsfunktion (widerruf.html): Erklärung annehmen, speichern, Eingang sofort bestätigen
+  if (p === '/api/widerruf' && req.method === 'POST') {
+    let body = {};
+    try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+    const L = body.lang === 'en' ? 'en' : 'de';
+    const name = str(body.name, 80).trim(), contract = str(body.contract, 300).trim(), email = str(body.email, 120).trim().toLowerCase();
+    if (!name || !contract || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return json(400, { error: tr(L, 'Bitte fülle alle drei Felder aus.', 'Please fill in all three fields.') });
+    if (await limited(env, `widerruf:${ip}`, 15, 3_600_000)) return json(429, { error: tr(L, 'Gerade kommen zu viele Anfragen von deinem Anschluss. Schick deinen Widerruf bitte per E-Mail an management@vectratech.de, das gilt genauso.', 'Too many requests from your connection right now. Please email your withdrawal to management@vectratech.de, which is equally valid.') });
+    const code = (contract.toUpperCase().match(/\b[A-F0-9]{8}\b/) || [])[0] || '';
+    const b = code ? await byCode(env, code) : null;
+    const w = { name, email, contract, lang: L, booking_code: b?.code || null, created_at: new Date().toISOString() };
+    const ins = await env.DB.prepare('INSERT INTO withdrawals (created_at, name, email, contract, lang, booking_code) VALUES (?, ?, ?, ?, ?, ?)').bind(w.created_at, name, email, contract, L, w.booking_code).run();
+    w.id = ins.meta?.last_row_id;
+    // Schutz vor Missbrauch als Mailschleuder: je Adresse höchstens 5 Bestätigungen am Tag (gespeichert wird jede Erklärung)
+    const capped = await limited(env, `widerruf-mail:${email}`, 5, 86_400_000);
+    if (capped) await env.DB.prepare("UPDATE withdrawals SET confirmed_at = 'Limit' WHERE id = ?").bind(w.id).run(); // sonst würde der Cron sie nachholen
+    const mailed = capped ? false : await confirmWithdrawal(env, w).catch(() => false);
+    ctx.waitUntil(Promise.all([
+      b ? addAdminLog(env, b, `⚠ Widerruf eingegangen (${name}, ${email})`).catch(() => {}) : null,
+      sendMails(env, [{ to: ownerEmail(env), replyTo: email, subject: `⚠ Widerruf eingegangen: ${name}`, text: `Ein Kunde hat über die Website einen Vertrag widerrufen.\n\nEingang: ${wdTime(w.created_at, 'de')}\nName: ${name}\nE-Mail: ${email}\nVertrag: ${contract}\n\n${b ? `Gefundene Buchung:\n${ownerDetails(b)}` : 'Keine Buchung zum Code gefunden – bitte anhand von Name und E-Mail suchen.'}\n\nEs wurde nichts automatisch storniert oder erstattet. Steht dem Kunden das Widerrufsrecht zu, muss das Geld spätestens 14 Tage nach diesem Eingang zurück. Eingangsbestätigung an den Kunden: ${mailed ? 'verschickt' : 'noch nicht verschickt (wird automatisch nachgeholt)'}.` }]),
+      pushOwner(env, { title: '⚠ Widerruf: ' + name, body: b ? pushWhen(b) : contract.slice(0, 120), tag: 'w-' + w.id }).catch(() => {}),
+    ]));
+    return json(200, { ok: true, mailed, name, contract, email, receivedText: wdTime(w.created_at, L) });
+  }
+
   // Monatsübersicht für die Kalenderfarben: pro Tag freie und belegte Slots
   if (p === '/api/availability' && req.method === 'GET') {
     const from = str(url.searchParams.get('from'), 10);
@@ -2040,8 +2099,8 @@ async function handle(req, env, ctx) {
       }
       let mailed = false;
       if (notify) {
-        mailed = (await sendOne(env, customerMail(env, b, bilingual(b, (L) => mailText(L, 'subjBooked'),
-          (L) => `${greet(b, L)}\n\n${mailText(L, 'introBooked')}\n\n${customerDetails(env, b, url.origin, L)}\n\n${bye(L)}`)))).ok;
+        mailed = (await sendOne(env, customerMail(env, b, { attachments: LEGAL_PDFS, ...bilingual(b, (L) => mailText(L, 'subjBooked'),
+          (L) => `${greet(b, L)}\n\n${mailText(L, 'introBooked')}\n\n${customerDetails(env, b, url.origin, L)}\n${m(L, 'legalAttached')}\n\n${bye(L)}`) }))).ok;
         b.admin_note = await addAdminLog(env, b, mailed ? '✉ Bestätigung an Kunden gesendet' : '⚠ Bestätigungsmail FEHLGESCHLAGEN');
       }
       return json(201, { ok: true, past, mailed, warnings,

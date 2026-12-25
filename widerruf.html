@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self' https://vectratech-termine.vectratech.workers.dev http://localhost:8787; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<title>Vertrag widerrufen | VectraTech Mobility</title>
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="description" content="Einen bei VectraTech Mobility online geschlossenen Vertrag widerrufen – mit sofortiger Eingangsbestätigung per E-Mail.">
+<link rel="canonical" href="https://vectratech.de/widerruf.html">
+<style>
+:root { --bg:#ffffff; --text:#1c1f2a; --muted:#5a5f6e; --accent:#2b3a8c; }
+@media (prefers-color-scheme: dark) { :root { --bg:#111420; --text:#e8eaf2; --muted:#a3a8bb; --accent:#8fa2ff; } }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+main { max-width:760px; margin:0 auto; padding:32px 16px 48px; }
+h1 { font-size:28px; margin:0 0 8px; }
+h2 { font-size:17px; margin:24px 0 4px; }
+p, li, h1, h2 { overflow-wrap:anywhere; hyphens:auto; }
+a:focus-visible { outline:3px solid var(--accent); outline-offset:2px; border-radius:3px; }
+a { color:var(--accent); }
+.muted { color:var(--muted); font-size:14px; }
+.link { margin-top:32px; font-weight:600; }
+form, .box { margin-top:20px; }
+.f { margin:0 0 18px; }
+label { display:block; font-weight:600; margin-bottom:6px; }
+input { box-sizing:border-box; width:100%; padding:12px 14px; font:inherit; color:var(--text); background:transparent; border:1.5px solid var(--muted); border-radius:8px; }
+input:focus-visible, button:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+input[aria-invalid="true"] { border-color:#c0392b; }
+.hint { display:block; color:var(--muted); font-size:14px; margin-top:5px; }
+button { font:inherit; font-weight:700; padding:13px 22px; border-radius:8px; border:2px solid var(--accent); cursor:pointer; background:transparent; color:var(--accent); }
+button.main { background:var(--accent); color:var(--bg); }
+.btns { display:flex; flex-wrap:wrap; gap:12px; margin-top:22px; }
+.box { border:1.5px solid var(--muted); border-radius:10px; padding:16px 18px; }
+dl { margin:12px 0 0; } dt { color:var(--muted); font-size:14px; } dd { margin:0 0 10px; overflow-wrap:anywhere; }
+.err { color:#c0392b; font-weight:600; min-height:1.6em; margin:12px 0 0; }
+@media (prefers-color-scheme: dark) { .err { color:#ff9a8d; } input[aria-invalid="true"] { border-color:#ff9a8d; } }
+h2[tabindex]:focus { outline:none; }
+[hidden] { display:none !important; }
+@media print { .noprint { display:none !important; } }
+</style>
+</head>
+<body>
+<main>
+<p class="muted noprint"><a href="./"><span aria-hidden="true">← </span><span data-w="home">Zur Startseite</span></a> · <a href="widerruf.html?lang=en" id="langLink" lang="en">English version</a></p>
+<h1 data-w="h1">Vertrag widerrufen</h1>
+<p id="intro" data-w="intro">Hier kannst du einen Vertrag widerrufen, den du online bei uns geschlossen hast. Als Verbraucher hast du dafür 14 Tage Zeit ab dem Vertragsschluss. Einen Grund musst du nicht nennen. Du bekommst sofort eine Eingangsbestätigung per E-Mail.</p>
+<noscript><p>Für dieses Formular ist JavaScript nötig. Du kannst deinen Widerruf auch einfach per E-Mail an <a href="mailto:management@vectratech.de">management@vectratech.de</a> schicken.</p></noscript>
+
+<form id="step1" novalidate>
+  <div class="f"><label for="wName" data-w="name">Dein Name</label><input id="wName" name="name" autocomplete="name" maxlength="80" required aria-describedby="wErr"></div>
+  <div class="f"><label for="wContract" data-w="contract">Welchen Vertrag möchtest du widerrufen?</label><input id="wContract" name="contract" maxlength="300" required aria-describedby="wContractHint wErr" autocomplete="off"><span class="hint" id="wContractHint" data-w="contractHint">Am einfachsten der 8-stellige Buchungscode aus deiner Bestätigung. Sonst Leistung und Termin. Willst du nur einen Teil widerrufen, schreib dazu, welchen.</span></div>
+  <div class="f"><label for="wEmail" data-w="email">E-Mail-Adresse für die Eingangsbestätigung</label><input id="wEmail" name="email" type="email" autocomplete="email" maxlength="120" required aria-describedby="wErr"></div>
+  <p class="err" id="wErr" role="alert"></p>
+  <button class="main" type="submit" data-w="next">Weiter</button>
+</form>
+
+<div id="step2" class="box" hidden>
+  <h2 id="step2h" tabindex="-1" style="margin-top:0" data-w="checkH">Bitte prüfen und bestätigen</h2>
+  <p data-w="statement">Hiermit widerrufe ich den folgenden, von mir abgeschlossenen Vertrag:</p>
+  <dl><dt data-w="contractS">Vertrag</dt><dd id="cContract"></dd><dt data-w="nameS">Name</dt><dd id="cName"></dd><dt data-w="emailS">Eingangsbestätigung an</dt><dd id="cEmail"></dd></dl>
+  <p class="err" id="wErr2" role="alert"></p>
+  <div class="btns"><button class="main" type="button" id="confirm" data-w="confirm">Widerruf bestätigen</button><button type="button" id="back" data-w="back">Zurück</button></div>
+</div>
+
+<div id="done" class="box" hidden>
+  <h2 id="doneH" tabindex="-1" style="margin-top:0" data-w="doneH">Dein Widerruf ist eingegangen</h2>
+  <p id="doneT"></p>
+  <dl><dt data-w="contractS">Vertrag</dt><dd id="dContract"></dd><dt data-w="nameS">Name</dt><dd id="dName"></dd><dt data-w="timeS">Eingang</dt><dd id="dTime"></dd></dl>
+  <div class="btns noprint"><button type="button" id="print" data-w="print">Drucken oder als PDF speichern</button></div>
+</div>
+
+<p class="muted" id="alt" data-w="alt">Du kannst auch per E-Mail an management@vectratech.de oder per Post widerrufen. Alles Weitere steht in der Widerrufsbelehrung.</p>
+<p class="link noprint"><a href="widerrufsbelehrung.html" data-w="linkInfo">Widerrufsbelehrung</a> · <a href="agb.html" data-w="linkTerms">AGB</a> · <a href="datenschutz.html" data-w="linkPrivacy">Datenschutz</a> · <a href="impressum.html">Impressum</a></p>
+</main>
+<script src="terminbuchung/config.js"></script>
+<script src="assets/widerruf.js?v=20261225wr"></script>
+</body>
+</html>

@@ -1,6 +1,8 @@
 // Buchungsseite (pl) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.pl = {
+  "revoke": "Odstąp od umowy",
+  "payInfo": "Płatność kartą, Apple Pay lub Google Pay. Zdalnie na całym świecie, na miejscu w Ludwigshafen koło Mannheim.",
   "preSel": "Rezerwujesz",
   "otherSvc": "Wybierz inną usługę",
   "quickTitle": "Najbliższe wolne terminy",

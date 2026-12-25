@@ -1,6 +1,8 @@
 // Buchungsseite (it) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.it = {
+  "revoke": "Recedere dal contratto",
+  "payInfo": "Pagamento con carta, Apple Pay o Google Pay. Da remoto in tutto il mondo, di persona a Ludwigshafen vicino a Mannheim.",
   "preSel": "Stai prenotando",
   "otherSvc": "Scegli un altro servizio",
   "quickTitle": "Prossimi orari liberi",

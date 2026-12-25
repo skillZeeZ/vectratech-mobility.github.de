@@ -7,6 +7,7 @@ window.LANDING_I18N.hr = {
   },
   "wa": "Pozdrav, molim vas da provjerite hoće li to raditi na mom BMW-u.",
   "dict": {
+    "revoke": "Odustani od ugovora",
     "cp_best": "Najčešći izbor",
     "cp_fit": "Onda ne plaćaš ništa. Ako si već platio/la, vraćamo ti novac. Želiš li biti siguran/na unaprijed, pošalji nam fotografiju na WhatsApp.",
     "cp_finp": "Odaberi termin, ostalo radimo mi.",

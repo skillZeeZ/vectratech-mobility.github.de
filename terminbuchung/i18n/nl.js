@@ -1,6 +1,8 @@
 // Buchungsseite (nl) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.nl = {
+  "revoke": "Overeenkomst herroepen",
+  "payInfo": "Betalen met kaart, Apple Pay of Google Pay. Op afstand wereldwijd, ter plaatse in Ludwigshafen bij Mannheim.",
   "preSel": "Je boekt",
   "otherSvc": "Andere dienst kiezen",
   "quickTitle": "Eerstvolgende vrije tijden",

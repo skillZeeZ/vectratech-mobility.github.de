@@ -2,6 +2,8 @@
 // Texte der Buchungsseite (Deutsch/Englisch). {x} wird durch Werte ersetzt.
 window.I18N = {
   de: {
+    revoke: "Vertrag widerrufen",
+    payInfo: "Bezahlung mit Karte, Apple Pay oder Google Pay. Remote weltweit, vor Ort in Ludwigshafen bei Mannheim.",
     preSel: "Du buchst",
     otherSvc: "Andere Leistung wählen",
     quickTitle: "Nächste freie Termine",
@@ -111,6 +113,8 @@ window.I18N = {
     vehCount: 'Wie viele Fahrzeuge?', vehHint: 'Pro Fahrzeug wählst du einen eigenen Termin. Bezahlt wird alles zusammen in einem Schritt.', vehN: 'Fahrzeug {n}', vehPickNext: 'Wähle jetzt den Termin für Fahrzeug {i} von {n}.', vehAllPicked: 'Alle {n} Termine gewählt.', vehNext: 'Weiter zu deinen Daten', vehRemove: 'Termin entfernen', vehCountN: '{n} Fahrzeuge', errVinDup: 'Jedes Fahrzeug braucht seine eigene Fahrgestellnummer (VIN).', doneTextMulti: '{name}, deine {n} Termine sind gebucht.', payPendingMulti: 'Die Zahlung über {price} ist noch nicht bei uns eingegangen – sie wurde abgebrochen, ist nicht durchgegangen oder wird noch verarbeitet. Deine {n} Termine sind noch bis {until} Uhr für dich reserviert, aber nicht bestätigt. Falls du nicht bezahlt hast, versuche es erneut; falls doch, tippe auf „Ich habe bezahlt“. Ohne Zahlung werden die Slots um {until} Uhr wieder freigegeben.', yourCodes: 'Deine Buchungscodes', groupNote: 'Teil einer Buchung mit {n} Fahrzeugen – bezahlt wird gemeinsam.',
   },
   en: {
+    revoke: "Withdraw from contract",
+    payInfo: "Pay by card, Apple Pay or Google Pay. Remote worldwide, on-site in Ludwigshafen near Mannheim.",
     preSel: "You are booking",
     otherSvc: "Choose another service",
     quickTitle: "Next available times",
