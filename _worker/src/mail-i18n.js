@@ -6,8 +6,7 @@ export const LANG_NAMES_DE = { de: 'Deutsch', en: 'Englisch', fr: 'Französisch'
 
 export const MAIL = {
   de: {
-    lblWithdraw: "Vertrag widerrufen (14 Tage ab Vertragsschluss)",
-    legalAttached: "Unsere AGB und die Widerrufsbelehrung mit Formular hängen als PDF an dieser E-Mail.",
+    legalAttached: "Im Anhang: unsere AGB und die Widerrufsbelehrung (PDF).",
     svc_carplay_id3_6: "CarPlay & Android Auto für iDrive 3 bis 6 (CIC, NBT, NBT EVO)",
     noteCarplay: "Bei iDrive 5 und 6 muss CarPlay schon freigeschaltet sein, bei iDrive 3 geht es nur mit dem 8,8-Zoll-Bildschirm. Passt dein BMW nicht, bekommst du dein Geld zurück",
     requirementsCarplay: "Für iDrive 3 und 4 brauchst du außerdem einen leeren USB-Stick bis 32 GB.",
@@ -112,8 +111,7 @@ export const MAIL = {
     lblOurMessage: "Nachricht von uns",
   },
   en: {
-    lblWithdraw: "Withdraw from contract (14 days from conclusion)",
-    legalAttached: "Our terms and the withdrawal information with form are attached to this email as PDFs.",
+    legalAttached: "Attached: our terms and the withdrawal information (PDF).",
     svc_carplay_id3_6: "CarPlay & Android Auto for iDrive 3 to 6 (CIC, NBT, NBT EVO)",
     noteCarplay: "With iDrive 5 and 6, CarPlay must already be activated; with iDrive 3 it only works with the 8.8-inch screen. If your BMW isn't compatible, you get your money back",
     requirementsCarplay: "For iDrive 3 and 4 you also need an empty USB stick of up to 32 GB.",
@@ -218,8 +216,7 @@ export const MAIL = {
     lblOurMessage: "Message from us",
   },
   pl: {
-    "lblWithdraw": "Odstąp od umowy (14 dni od zawarcia umowy)",
-    "legalAttached": "Nasz regulamin i pouczenie o odstąpieniu od umowy z formularzem są załączone do tej wiadomości w PDF.",
+    "legalAttached": "W załączniku: nasz regulamin i pouczenie o odstąpieniu od umowy (PDF).",
     "svc_carplay_id3_6": "CarPlay & Android Auto dla iDrive 3 do 6 (CIC, NBT, NBT EVO)",
     "noteCarplay": "Przy iDrive 5 i 6 CarPlay musi być już aktywny, przy iDrive 3 działa tylko z ekranem 8,8 cala. Jeśli Twoje BMW nie pasuje, zwracamy pieniądze",
     "requirementsCarplay": "Do iDrive 3 i 4 potrzebujesz też pustego pendrive’a do 32 GB.",
@@ -324,8 +321,7 @@ export const MAIL = {
     "lblOurMessage": "Wiadomość od nas",
   },
   ru: {
-    "lblWithdraw": "Отказаться от договора (14 дней с момента заключения)",
-    "legalAttached": "Наши условия (AGB) и информация о праве на отказ с формуляром приложены к этому письму в формате PDF.",
+    "legalAttached": "Во вложении: наши условия (AGB) и информация о праве на отказ (PDF).",
     "svc_carplay_id3_6": "CarPlay и Android Auto для iDrive 3–6 (CIC, NBT, NBT EVO)",
     "noteCarplay": "С iDrive 5 и 6 CarPlay уже должен быть активирован, с iDrive 3 – только экран 8,8 дюйма. Если ваш BMW не подойдёт, мы вернём деньги",
     "requirementsCarplay": "Для iDrive 3 и 4 также нужна пустая USB-флешка объёмом до 32 ГБ.",
@@ -430,8 +426,7 @@ export const MAIL = {
     "lblOurMessage": "Сообщение от нас",
   },
   hr: {
-    "lblWithdraw": "Odustani od ugovora (14 dana od sklapanja)",
-    "legalAttached": "Naši opći uvjeti i informacije o pravu na odustanak s obrascem priloženi su ovom e-mailu kao PDF.",
+    "legalAttached": "U privitku: naši opći uvjeti i informacije o pravu na odustanak (PDF).",
     "svc_carplay_id3_6": "CarPlay & Android Auto za iDrive 3 do 6 (CIC, NBT, NBT EVO)",
     "noteCarplay": "Kod iDrive 5 i 6 CarPlay već mora biti aktiviran, kod iDrive 3 radi samo s ekranom od 8,8 inča. Ako tvoj BMW ne odgovara, vraćamo ti novac",
     "requirementsCarplay": "Za iDrive 3 i 4 treba ti i prazan USB stick do 32 GB.",
@@ -536,8 +531,7 @@ export const MAIL = {
     "lblOurMessage": "Poruka od nas",
   },
   sq: {
-    "lblWithdraw": "Tërhiqu nga kontrata (14 ditë nga lidhja)",
-    "legalAttached": "Kushtet tona dhe informacioni për të drejtën e tërheqjes me formular janë bashkëngjitur këtij e-maili si PDF.",
+    "legalAttached": "Bashkëngjitur: kushtet tona dhe informacioni për të drejtën e tërheqjes (PDF).",
     "svc_carplay_id3_6": "CarPlay & Android Auto për iDrive 3 deri 6 (CIC, NBT, NBT EVO)",
     "noteCarplay": "Te iDrive 5 dhe 6 CarPlay duhet të jetë tashmë i aktivizuar, te iDrive 3 funksionon vetëm me ekranin 8,8 inç. Nëse BMW-ja jote nuk përshtatet, t’i kthejmë paratë",
     "requirementsCarplay": "Për iDrive 3 dhe 4 të duhet edhe një USB e zbrazët deri në 32 GB.",
@@ -642,8 +636,7 @@ export const MAIL = {
     "lblOurMessage": "Mesazh nga ne",
   },
   it: {
-    "lblWithdraw": "Recedere dal contratto (14 giorni dalla conclusione)",
-    "legalAttached": "Le nostre condizioni generali e le informazioni sul diritto di recesso con modulo sono allegate a questa e-mail in PDF.",
+    "legalAttached": "In allegato: le nostre condizioni generali e le informazioni sul diritto di recesso (PDF).",
     "svc_carplay_id3_6": "CarPlay & Android Auto per iDrive da 3 a 6 (CIC, NBT, NBT EVO)",
     "noteCarplay": "Con iDrive 5 e 6 CarPlay deve essere già attivo, con iDrive 3 funziona solo con lo schermo da 8,8 pollici. Se la tua BMW non va bene, ti restituiamo i soldi",
     "requirementsCarplay": "Per iDrive 3 e 4 ti serve anche una chiavetta USB vuota fino a 32 GB.",
@@ -748,8 +741,7 @@ export const MAIL = {
     "lblOurMessage": "Messaggio da parte nostra",
   },
   es: {
-    "lblWithdraw": "Desistir del contrato (14 días desde su celebración)",
-    "legalAttached": "Nuestras condiciones generales y la información sobre el derecho de desistimiento con formulario van adjuntas a este correo en PDF.",
+    "legalAttached": "Adjunto: nuestras condiciones generales y la información sobre el derecho de desistimiento (PDF).",
     "svc_carplay_id3_6": "CarPlay & Android Auto para iDrive 3 a 6 (CIC, NBT, NBT EVO)",
     "noteCarplay": "Con iDrive 5 y 6, CarPlay ya debe estar activado; con iDrive 3 solo funciona con la pantalla de 8,8 pulgadas. Si tu BMW no sirve, te devolvemos el dinero",
     "requirementsCarplay": "Para iDrive 3 y 4 también necesitas una memoria USB vacía de hasta 32 GB.",
@@ -854,8 +846,7 @@ export const MAIL = {
     "lblOurMessage": "Mensaje nuestro",
   },
   "fr": {
-    "lblWithdraw": "Renoncer au contrat (14 jours à compter de la conclusion)",
-    "legalAttached": "Nos conditions générales et les informations sur le droit de rétractation avec formulaire sont jointes à cet e-mail en PDF.",
+    "legalAttached": "En pièce jointe : nos conditions générales et les informations sur le droit de rétractation (PDF).",
     "svc_carplay_id3_6": "CarPlay & Android Auto pour iDrive 3 à 6 (CIC, NBT, NBT EVO)",
     "noteCarplay": "Avec iDrive 5 et 6, CarPlay doit déjà être activé ; avec iDrive 3, cela ne fonctionne qu’avec l’écran de 8,8 pouces. Si votre BMW ne convient pas, vous êtes remboursé",
     "requirementsCarplay": "Pour iDrive 3 et 4, il vous faut aussi une clé USB vide de 32 Go maximum.",
@@ -961,8 +952,7 @@ export const MAIL = {
   },
   // __MORE_LANGS__
   "nl": {
-    "lblWithdraw": "Overeenkomst herroepen (14 dagen na het sluiten)",
-    "legalAttached": "Onze algemene voorwaarden en de informatie over het herroepingsrecht met formulier zitten als pdf bij deze e-mail.",
+    "legalAttached": "In de bijlage: onze algemene voorwaarden en de informatie over het herroepingsrecht (pdf).",
     "svc_carplay_id3_6": "CarPlay & Android Auto voor iDrive 3 t/m 6 (CIC, NBT, NBT EVO)",
     "noteCarplay": "Bij iDrive 5 en 6 moet CarPlay al geactiveerd zijn, bij iDrive 3 werkt het alleen met het 8,8-inch scherm. Is je BMW niet geschikt, dan krijg je je geld terug",
     "requirementsCarplay": "Voor iDrive 3 en 4 heb je ook een lege USB-stick tot 32 GB nodig.",
@@ -1067,8 +1057,7 @@ export const MAIL = {
     "lblOurMessage": "Bericht van ons",
   },
   "ar": {
-    "lblWithdraw": "العدول عن العقد (خلال 14 يوماً من إبرامه)",
-    "legalAttached": "تجد شروطنا العامة ومعلومات حق العدول مع النموذج مرفقة بهذه الرسالة بصيغة PDF.",
+    "legalAttached": "في المرفقات: شروطنا العامة ومعلومات حق العدول (PDF).",
     "svc_carplay_id3_6": "CarPlay و Android Auto لنظام iDrive 3 إلى 6 (CIC, NBT, NBT EVO)",
     "noteCarplay": "مع iDrive 5 و 6 يجب أن يكون CarPlay مفعّلاً بالفعل، ومع iDrive 3 يعمل فقط مع شاشة 8.8 بوصة. وإن لم تكن سيارتك مناسبة، نعيد إليك أموالك",
     "requirementsCarplay": "مع iDrive 3 و 4 تحتاج أيضاً إلى ذاكرة USB فارغة حتى 32 غيغابايت.",

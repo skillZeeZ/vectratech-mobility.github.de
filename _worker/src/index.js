@@ -323,9 +323,8 @@ const manageUrl = (env, b) => (env.PUBLIC_URL ? `${env.PUBLIC_URL}?code=${b.code
 // Fassung der AGB (agb.html), wird pro Online-Buchung in bookings.terms_version gespeichert. Bei Änderung der AGB anpassen.
 const TERMS_VERSION = '2026-12-25';
 const termsUrl = (L) => 'https://vectratech.de/agb.html' + (L === 'de' ? '' : '#en');
-const withdrawUrl = (L, code) => `https://vectratech.de/widerruf.html?${L === 'de' ? '' : 'lang=en&'}code=${code}`;
-// Link zur Widerrufsfunktion in jeder Mail mit Buchungsdaten; der Satz „legalAttached“ steht nur in Mails, an denen die PDFs wirklich hängen (§ 312f BGB)
-const legalLines = (L, code) => [`${m(L, 'lblWithdraw')}: ${withdrawUrl(L, code)}`];
+// Letzte Zeile der Buchungsdaten: hängen AGB und Widerrufsbelehrung als PDF an (Vertragsbestätigung, § 312f Abs. 2 BGB), reicht der kurze Hinweis, sonst Link zu den AGB
+const termsLine = (L, attached) => (attached ? m(L, 'legalAttached') : `${m(L, 'lblTerms')}: ${termsUrl(L)}`);
 const bindingText = (lang) => m(lang, 'binding', { h: CONFIG.rescheduleCutoffHours });
 // Zusatz je Leistung (reqKey), z. B. USB-Stick bei CarPlay für iDrive 3 und 4
 const requirementsText = (lang, rows = []) => [m(lang, 'requirements'), ...new Set(rows.map((r) => CONFIG.services[r.service]?.reqKey).filter(Boolean).map((k) => m(lang, k)))].join(' ');
@@ -340,7 +339,7 @@ const serviceLine = (b, L) => `${m(L, 'lblService')}: ${serviceLabel(b.service, 
 // mode: 'request' = Anfrage eingegangen (ohne Zahlungs-, Verschieben- und Kalenderlink, ohne Vorbereitung),
 // 'approved' = Anfrage freigegeben, jetzt bezahlen (mit Zahlungslink, ohne Verschieben/Kalender – fest erst nach Zahlung)
 // Mehrere Fahrzeuge: je Fahrzeug Termin, Leistung, VIN, Preis, Code und Verwalten-Link; Ort, Summe und Hinweise einmal
-function groupDetails(env, rows, origin, L, mode = '') {
+function groupDetails(env, rows, origin, L, mode = '', attached = false) {
   const b = rows[0];
   const lines = [];
   rows.forEach((r, i) => {
@@ -356,10 +355,10 @@ function groupDetails(env, rows, origin, L, mode = '') {
     KU_NOTE[L] || KU_NOTE.de, ...(rows.some(isDeposit) ? [m(L, 'depositNote')] : []), '');
   if (mode !== 'request' && rows.some((r) => !isSettled(r) && r.pay_method !== 'vorort') && payEnabled(env)) lines.push(`${m(L, 'lblPayOnline')}: ${origin}/api/bookings/${b.code}/pay`, '');
   if (mode === 'request') lines.push(`${m(L, 'lblTerms')}: ${termsUrl(L)}`);
-  else lines.push(...(mode ? [] : [`${m(L, 'lblCalendar')}: ${origin}/api/bookings/${b.code}.ics`, '']), ...(b.location === 'vorort' ? [] : [requirementsText(L, rows), '', `${m(L, 'lblAnyDesk')}: ${ANYDESK_URL}`, '']), ...(mode ? [] : [bindingText(L), '']), `${m(L, 'lblTerms')}: ${termsUrl(L)}`, ...(mode ? [] : legalLines(L, b.code)));
+  else lines.push(...(mode ? [] : [`${m(L, 'lblCalendar')}: ${origin}/api/bookings/${b.code}.ics`, '']), ...(b.location === 'vorort' ? [] : [requirementsText(L, rows), '', `${m(L, 'lblAnyDesk')}: ${ANYDESK_URL}`, '']), ...(mode ? [] : [bindingText(L), '']), termsLine(L, attached));
   return lines.join('\n');
 }
-function customerDetails(env, b, origin, L = normLang(b.lang), mode = '') {
+function customerDetails(env, b, origin, L = normLang(b.lang), mode = '', attached = false) {
   const lines = [
     `${m(L, 'lblAppointment')}: ${whenText(b, L)}`,
     ...(localTimeText(b, L) ? [`${m(L, 'lblLocalTime')}: ${localTimeText(b, L)}`] : []),
@@ -378,7 +377,7 @@ function customerDetails(env, b, origin, L = normLang(b.lang), mode = '') {
   if (mode === 'request') { lines.push(`${m(L, 'lblTerms')}: ${termsUrl(L)}`); return lines.join('\n'); }
   if (manageUrl(env, b) && !mode) lines.push(`${m(L, 'lblReschedule')}: ${manageUrl(env, b)}`, '');
   // freigegebene Anfrage: noch nicht verbindlich (erst mit der Zahlung) – Hinweis „Die Buchung ist verbindlich …“ kommt mit der Bestätigung
-  lines.push(...(mode ? [] : [`${m(L, 'lblCalendar')}: ${origin}/api/bookings/${b.code}.ics`, '']), ...(b.location === 'vorort' ? [] : [requirementsText(L, [b]), '', `${m(L, 'lblAnyDesk')}: ${ANYDESK_URL}`, '']), ...(mode ? [] : [bindingText(L), '']), `${m(L, 'lblTerms')}: ${termsUrl(L)}`, ...(mode ? [] : legalLines(L, b.code)));
+  lines.push(...(mode ? [] : [`${m(L, 'lblCalendar')}: ${origin}/api/bookings/${b.code}.ics`, '']), ...(b.location === 'vorort' ? [] : [requirementsText(L, [b]), '', `${m(L, 'lblAnyDesk')}: ${ANYDESK_URL}`, '']), ...(mode ? [] : [bindingText(L), '']), termsLine(L, attached));
   return lines.join('\n');
 }
 function ownerDetails(b) {
@@ -532,14 +531,14 @@ function notifyBooked(env, bs, origin, noRs = false) {
     const n = rows.length;
     return sendMails(env, [
       customerMail(env, b, { attachments: LEGAL_PDFS, ...bilingual(b, (L) => m(L, 'subjBooked'),
-        (L) => `${greet(b, L)}\n\n${m(L, noRs ? 'introBookedNoRsMulti' : 'introBookedMulti', { n })}\n\n${groupDetails(env, rows, origin, L)}\n${m(L, 'legalAttached')}\n\n${bye(L)}`) }),
+        (L) => `${greet(b, L)}\n\n${m(L, noRs ? 'introBookedNoRsMulti' : 'introBookedMulti', { n })}\n\n${groupDetails(env, rows, origin, L, '', true)}\n\n${bye(L)}`) }),
       { to: ownerEmail(env), replyTo: b.email, subject: `Neue Buchung (${n} Fahrzeuge): ${b.name} – ${whenText(b)}`,
         text: `Neue Online-Buchung mit ${n} Fahrzeugen (gemeinsam bezahlt)\n\n${rows.map((r, i) => `── Fahrzeug ${i + 1} ──\n${ownerDetails(r)}`).join('\n\n')}` },
     ]).finally(() => pushOwner(env, { title: `📅 Neue Buchung (${n} Fahrzeuge): ${b.name}`, body: rows.map(pushWhen).join(' | ') + (b.visitor ? ' · 👤 ' + b.visitor : ''), tag: 'b-' + b.code }));
   }
   return sendMails(env, [
     customerMail(env, b, { attachments: LEGAL_PDFS, ...bilingual(b, (L) => m(L, 'subjBooked'),
-      (L) => `${greet(b, L)}\n\n${m(L, noRs ? 'introBookedNoRs' : 'introBooked')}\n\n${customerDetails(env, b, origin, L)}\n${m(L, 'legalAttached')}\n\n${bye(L)}`) }),
+      (L) => `${greet(b, L)}\n\n${m(L, noRs ? 'introBookedNoRs' : 'introBooked')}\n\n${customerDetails(env, b, origin, L, '', true)}\n\n${bye(L)}`) }),
     { to: ownerEmail(env), replyTo: b.email, subject: `Neue Buchung: ${whenText(b)} – ${serviceLabel(b.service)}`,
       text: `Neue Online-Buchung\n\n${ownerDetails(b)}` },
   ]).finally(() => pushOwner(env, { title: '📅 Neue Buchung: ' + b.name, body: pushWhen(b) + (b.visitor ? ' · 👤 ' + b.visitor : ''), tag: 'b-' + b.code }));
@@ -2100,7 +2099,7 @@ async function handle(req, env, ctx) {
       let mailed = false;
       if (notify) {
         mailed = (await sendOne(env, customerMail(env, b, { attachments: LEGAL_PDFS, ...bilingual(b, (L) => mailText(L, 'subjBooked'),
-          (L) => `${greet(b, L)}\n\n${mailText(L, 'introBooked')}\n\n${customerDetails(env, b, url.origin, L)}\n${m(L, 'legalAttached')}\n\n${bye(L)}`) }))).ok;
+          (L) => `${greet(b, L)}\n\n${mailText(L, 'introBooked')}\n\n${customerDetails(env, b, url.origin, L, '', true)}\n\n${bye(L)}`) }))).ok;
         b.admin_note = await addAdminLog(env, b, mailed ? '✉ Bestätigung an Kunden gesendet' : '⚠ Bestätigungsmail FEHLGESCHLAGEN');
       }
       return json(201, { ok: true, past, mailed, warnings,
