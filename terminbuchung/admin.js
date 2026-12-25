@@ -415,14 +415,14 @@ function openReq(b, kind) {
   $('#reqTitle').textContent = kind === 'approve' ? 'Anfrage freigeben' : 'Anfrage absagen';
   $('#reqInfo').textContent = kind === 'approve'
     ? `${who}: ${pay ? 'Der Kunde bekommt jetzt per Mail den Zahlungslink (48 Std. Zeit, höchstens bis zum Termin). Fest gebucht ist der Termin mit der Zahlung, dann kommt die normale Bestätigung.' : 'Der Termin wird direkt bestätigt (normale Bestätigungsmail).'}`
-    : `${who}: Der Termin wird gelöscht, der Kunde bekommt eine Absage – es wurde nichts berechnet. Soll nur Remote Start wegfallen? Dann „Ohne Remote Start“ und danach freigeben.`;
+    : `${who}: Der Termin wird gelöscht, der Kunde bekommt eine Absage – es wurde nichts berechnet.${reqGroup(b).some((x) => (state.info?.services || []).find((s) => s.id === x.service)?.base) ? ' Soll nur Remote Start wegfallen? Dann „Ohne Remote Start“ und danach freigeben.' : ''}`;
   // Remote Start vorher herausgenommen → der Worker schreibt automatisch „eine gute, eine schlechte Nachricht“ in der Sprache des Kunden
   const dropped = kind === 'approve' && reqGroup(b).some((x) => /Remote Start herausgenommen/.test(x.admin_note || ''));
   const lang = (state.info?.langs || []).find((l) => l.code === (b.lang || 'de'))?.name || String(b.lang || 'de').toUpperCase();
   $('#reqInfo').textContent += (dropped ? ' Weil Remote Start herausgenommen wurde, beginnt die Mail automatisch mit „eine gute und eine schlechte Nachricht“: Remote Start geht leider nicht, die Store-Installation klappt, der Preis ist ohne Remote Start.' : '')
     + ` Mail-Sprache des Kunden: ${lang} (darunter ${b.lang && b.lang !== 'de' ? 'Deutsch' : 'Englisch'}). Deine Nachricht unten wird genau so verschickt, wie du sie schreibst.`;
   $('#reqMsg').value = '';
-  $('#reqMsgLabel').textContent = kind === 'approve' ? 'Zusätzliche Nachricht an den Kunden (optional)' : 'Grund für den Kunden (optional, z. B. „Dein Modell unterstützt Remote Start leider nicht“)';
+  $('#reqMsgLabel').textContent = kind === 'approve' ? 'Zusätzliche Nachricht an den Kunden (optional)' : 'Grund für den Kunden (optional, z. B. „Dein iDrive wird leider nicht unterstützt“)';
   $('#reqSaveLabel').textContent = kind === 'approve' ? '✅ Freigeben' : '✕ Absagen';
   $('#reqDlg').showModal();
 }
@@ -963,7 +963,7 @@ function fillSelect(sel, items, value) {
 }
 function newUpdate() {
   const svc = (state.info.services || []).find((s) => s.id === $('#newService').value);
-  $('#newVin').nextElementSibling.textContent = svc && svc.lc ? 'FIN / VIN (für LiveCockpit, optional)' : svc && svc.needsVin ? 'FIN / VIN (für Remote Start, optional)' : 'FIN / VIN (optional)';
+  $('#newVin').nextElementSibling.textContent = svc && svc.lc ? 'FIN / VIN (für LiveCockpit, optional)' : svc && svc.needsVin ? 'FIN / VIN (für die Prüfung, optional)' : 'FIN / VIN (optional)';
   const hint = $('#newWhenHint');
   const past = Boolean($('#newDate').value) && newIsPast();
   const h = Number($('#newHour').value);

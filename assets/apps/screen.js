@@ -8,7 +8,7 @@
       cursor = document.getElementById("axCursor"), info = document.getElementById("axInfo"),
       dots = document.getElementById("axDots"), stand = document.getElementById("axStand"),
       list = document.getElementById("axList"), clock = document.getElementById("axClock");
-  var toggles = Array.prototype.slice.call(document.querySelectorAll(".ax-toggle button"));
+  var toggles = Array.prototype.slice.call(document.querySelectorAll(".ax-toggle button[data-hmi]"));
   var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   var L = {

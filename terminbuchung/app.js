@@ -142,6 +142,8 @@ function effSvc(i) {
 const vehicles = () => Array.from({ length: multi() ? state.count : 1 }, (_, i) => ({ i, svc: effSvc(i), vin: vinEl(i) }));
 // Remote Start gewählt (auch in Kombi): die ganze Buchung ist erst eine Anfrage, bezahlt wird nach unserer Freigabe
 const isRequest = () => vehicles().some((v) => v.svc?.request);
+// Remote Start (einzeln oder als Kombi) hat eigene Hinweise; CarPlay für iDrive 3 bis 6 ist auch eine Anfrage, bekommt aber die neutralen Texte
+const isRs = (svc) => Boolean(svc && (svc.id === 'remote_start' || svc.base));
 const normVin = (v) => String(v || '').toUpperCase().replace(/[\s-]/g, '');
 // Gutschein mit Mindestanzahl Fahrzeuge (zählt alle Fahrzeuge der Buchung), aber zu wenige gewählt
 const couponTooFew = () => Boolean(state.coupon?.minVehicles) && vehicles().length < state.coupon.minVehicles;
@@ -671,7 +673,7 @@ function updateFormState() {
   const vs = vehicles();
   vs.forEach(({ i, svc }) => {
     const f = vinFieldEl(i);
-    if (f) { f.hidden = !svc?.needsVin; const h = f.querySelector('.hint'); if (h) h.textContent = t(svc?.request ? 'vinHintRs' : 'vinHint'); }
+    if (f) { f.hidden = !svc?.needsVin; const h = f.querySelector('.hint'); if (h) h.textContent = t(svc?.request && isRs(svc) ? 'vinHintRs' : 'vinHint'); }
     // Häkchen „Remote Start dazu“ direkt unter die gewählte Store-Leistung setzen (nur wenn es dazu eine Kombi gibt)
     const cb = document.getElementById(`rs-${i}`), add = cb?.closest('.service-addon');
     if (!add) return;
@@ -698,7 +700,7 @@ function updateFormState() {
   const depSum = pi.items.reduce((s, x) => s + depositEur(x.svc ? x.price : 99), 0);
   const depVars = { dep: depSum, rest: Math.max(0, price - depSum) };
   $('#bindingTitle').textContent = t(request ? 'bindingTitleReq' : 'bindingTitle');
-  $('#bindingText').textContent = request ? t(state.config.payEnabled ? 'bindingRequest' : 'bindingRequestSite') : t(dep ? 'bindingDeposit' : prepay ? 'bindingPrepay' : 'bindingOnSite',
+  $('#bindingText').textContent = request ? t((state.config.payEnabled ? 'bindingRequest' : 'bindingRequestSite') + (vs.some((v) => isRs(v.svc)) ? '' : 'Cp')) : t(dep ? 'bindingDeposit' : prepay ? 'bindingPrepay' : 'bindingOnSite',
     { min: state.config.paymentHoldMinutes || 30, h: state.config.rescheduleCutoffHours, ...depVars });
   $('#submitLabel').textContent = request ? t('submitRequest') : t(dep ? 'submitDeposit' : prepay ? 'submitPay' : 'submitSite', depVars);
   setBrand($('#submitBrand'), !request && prepay && loc ? payProviderFor($('#country').value, dep ? depVars.dep : price) : '');
