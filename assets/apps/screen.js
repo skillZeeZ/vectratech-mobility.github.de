@@ -50,7 +50,7 @@
       return s;
     }
     if (a.icon) { var i = new Image(); i.src = a.icon; i.alt = ""; i.loading = "lazy"; i.decoding = "async"; if (cls) i.className = cls; return i; }
-    return el("span", "ax-ico" + (cls ? " " + cls : ""), a.title.charAt(0));
+    var x = el("span", "ax-ico" + (cls ? " " + cls : ""), a.title.charAt(0)); x.setAttribute("aria-hidden", "true"); return x;
   }
   function chips(a) {
     var c = el("span", "ax-chips");
@@ -77,11 +77,11 @@
     slice.forEach(function (a, k) {
       var li = el("li"), b = el("button", "ax-tile" + (a.feat ? " feat" : "") + (anim ? " ax-in" : ""));
       b.type = "button"; b.style.setProperty("--k", k);
-      b.setAttribute("aria-label", a.title + " – " + desc(a));
-      if (a.feat) b.appendChild(el("em", null, T("lcTag")));
+      b.setAttribute("aria-label", (a.feat ? T("lcTag") + " " : "") + a.title + " " + (a.feat ? T("lcBy") : a.author) + " – " + desc(a)); // sichtbarer Text zuerst (WCAG 2.5.3)
+      if (a.feat) { b.appendChild(el("em", null, T("lcTag"))); b.appendChild(document.createTextNode(" ")); }
       b.appendChild(icon(a));
       b.appendChild(el("span", null, a.title));
-      b.appendChild(el("small", null, a.feat ? T("lcBy") : a.author));
+      b.appendChild(document.createTextNode(" ")); b.appendChild(el("small", null, a.feat ? T("lcBy") : a.author));
       b.addEventListener("click", function () { userAct(); select(k); });
       b.addEventListener("focus", function () { userAct(); select(k); });
       li.appendChild(b); grid.appendChild(li);

@@ -1,6 +1,8 @@
 // Buchungsseite (sq) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.sq = {
+  "revoke": "Tërhiqu nga kontrata",
+  "payInfo": "Pagesë me kartë, Apple Pay ose Google Pay. Në distancë kudo në botë, në vend në Ludwigshafen pranë Mannheimit.",
   "preSel": "Po rezervon",
   "otherSvc": "Zgjidh një shërbim tjetër",
   "quickTitle": "Terminet e para të lira",

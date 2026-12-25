@@ -25,6 +25,7 @@
           desc: "CarPlay & Android Auto for BMWs with iDrive 3 to 6 (€79), Google Maps in the gauge cluster and an app store for iDrive 7 and 8 (from €89). Software only, remote worldwide." }
   };
   var EN = {
+    revoke: "Withdraw from contract",
     cp_best: "Most popular",
     cp_fit: "Then you pay nothing. If you have already paid, you get your money back. If you want to be sure first, send us a photo on WhatsApp.",
     cp_finp: "Pick a time and we do the rest.",
@@ -249,7 +250,7 @@
     });
     document.querySelectorAll("[data-href-en]").forEach(function(a){
       if (!a.hasAttribute("data-href-de")) a.setAttribute("data-href-de", a.getAttribute("href"));
-      a.setAttribute("href", lang === "de" ? a.getAttribute("data-href-de") : a.getAttribute("data-href-en").replace("lang=en", "lang=" + lang));
+      a.setAttribute("href", lang === "de" ? a.getAttribute("data-href-de") : /^widerruf\.html/.test(a.getAttribute("data-href-en")) ? a.getAttribute("data-href-en") : a.getAttribute("data-href-en").replace("lang=en", "lang=" + lang));
     });
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";

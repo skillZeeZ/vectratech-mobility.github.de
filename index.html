@@ -795,6 +795,7 @@ html[data-auto] .pick:not([aria-current="true"]) .pick-img img{opacity:.45}html[
   .rv-actions .btn{width:100%}
 }
 @media (max-width:380px){.mbar .btn-book{font-size:15.5px;gap:8px}}
+.ftr-links .ftr-revoke{border:1.5px solid currentColor;border-radius:8px;padding:8px 14px;font-weight:600;text-decoration:none}
 </style>
 <script src="assets/boot.js?v=20261225dv"></script>
 <link rel="stylesheet" href="assets/reviews.css?v=20261221rv">
@@ -847,7 +848,7 @@ html[data-auto] .pick:not([aria-current="true"]) .pick-img img{opacity:.45}html[
 </header>
 
 <div class="progress" id="progress" aria-hidden="true"></div>
-<div class="autobar" id="autobar"><div class="wrap"><span class="lbl" data-i18n="cp_bar">Dein BMW:</span><div class="seg"><button type="button" data-auto="alt" aria-pressed="false" data-i18n="cp_36">iDrive 3 bis 6</button><button type="button" data-auto="neu" aria-pressed="false" data-i18n="cp_78">iDrive 7 und 8</button></div></div></div>
+<div class="autobar" id="autobar" role="region" aria-labelledby="autobarT"><div class="wrap"><span id="autobarT" class="lbl" data-i18n="cp_bar">Dein BMW:</span><div class="seg"><button type="button" data-auto="alt" aria-pressed="false" data-i18n="cp_36">iDrive 3 bis 6</button><button type="button" data-auto="neu" aria-pressed="false" data-i18n="cp_78">iDrive 7 und 8</button></div></div></div>
 <main id="top" tabindex="-1">
 
 <section class="hero hero2 dark">
@@ -1264,6 +1265,7 @@ html[data-auto] .pick:not([aria-current="true"]) .pick-img img{opacity:.45}html[
         <a href="barrierefreiheit.html" data-i18n="a11y" data-href-en="barrierefreiheit.html#en">Barrierefreiheit</a>
         <a href="widerrufsbelehrung.html" data-i18n="withdrawal" data-href-en="widerrufsbelehrung.html#en">Widerrufsbelehrung</a>
         <a href="agb.html" data-i18n="terms_link" data-href-en="agb.html#en">AGB</a>
+        <a class="ftr-revoke" href="widerruf.html" data-href-en="widerruf.html?lang=en" data-i18n="revoke">Vertrag widerrufen</a>
       </div>
     </div>
     <p class="ftr-bottom" data-i18n="disclaimer">Unabhängiger Anbieter, nicht mit der BMW AG verbunden. BMW und iDrive sind Marken der BMW AG.</p>
@@ -1321,14 +1323,14 @@ html[data-auto] .pick:not([aria-current="true"]) .pick-img img{opacity:.45}html[
 
 <p class="sr-only" id="lang-status" aria-live="polite"></p>
 
-<div class="mbar" id="mbar">
-  <a class="btn btn-primary btn-book" data-book href="terminbuchung/" data-href-en="terminbuchung/?lang=en"><svg aria-hidden="true" focusable="false"><use href="#i-cal"/></svg><span><span data-i18n="plan_book">Termin buchen</span><span data-for="alt"> · 79 €</span><span data-for="neu"> · <span data-i18n="cp_from">ab</span> 89 €</span></span></a>
+<div class="mbar" id="mbar" role="region" aria-labelledby="mbarT">
+  <a class="btn btn-primary btn-book" data-book href="terminbuchung/" data-href-en="terminbuchung/?lang=en"><svg aria-hidden="true" focusable="false"><use href="#i-cal"/></svg><span><span id="mbarT" data-i18n="plan_book">Termin buchen</span><span data-for="alt"> · 79 €</span><span data-for="neu"> · <span data-i18n="cp_from">ab</span> 89 €</span></span></a>
   <a class="btn btn-dark mbar-wa" data-wa href="https://wa.me/4962197506705" target="_blank" rel="noopener" aria-label="WhatsApp"><svg aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span class="sr-only" data-i18n="newtab"> (öffnet WhatsApp in neuem Tab)</span></a>
 </div>
 
-<script src="assets/apps/screen.js?v=20261225dv" defer></script>
+<script src="assets/apps/screen.js?v=20261225re" defer></script>
 <script src="terminbuchung/config.js"></script>
-<script src="assets/home.js?v=20261225dv"></script>
+<script src="assets/home.js?v=20261225re"></script>
 <script src="assets/idrive.js?v=20261225dv"></script>
 <script src="assets/reviews.js?v=20261225dv" defer></script>
 </body>

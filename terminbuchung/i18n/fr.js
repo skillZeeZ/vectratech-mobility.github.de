@@ -1,6 +1,8 @@
 // Buchungsseite (fr) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.fr = {
+  "revoke": "Renoncer au contrat",
+  "payInfo": "Paiement par carte, Apple Pay ou Google Pay. À distance dans le monde entier, sur place à Ludwigshafen près de Mannheim.",
   "preSel": "Vous réservez",
   "otherSvc": "Choisir une autre prestation",
   "quickTitle": "Prochains créneaux libres",

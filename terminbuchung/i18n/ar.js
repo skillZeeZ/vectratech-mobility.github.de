@@ -1,6 +1,8 @@
 // Buchungsseite (ar) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.ar = {
+  "revoke": "العدول عن العقد",
+  "payInfo": "الدفع بالبطاقة أو Apple Pay أو Google Pay. عن بُعد في أي مكان في العالم، أو في الموقع في لودفيغسهافن قرب مانهايم.",
   "preSel": "أنت تحجز",
   "otherSvc": "اختيار خدمة أخرى",
   "quickTitle": "أقرب المواعيد المتاحة",

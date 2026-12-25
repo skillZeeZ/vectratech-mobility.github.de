@@ -7,6 +7,7 @@ window.LANDING_I18N.it = {
   },
   "wa": "Ciao, vorrei sapere se funziona sulla mia BMW.",
   "dict": {
+    "revoke": "Recedere dal contratto",
     "cp_best": "Il più scelto",
     "cp_fit": "Allora non paghi nulla. Se hai già pagato, ti restituiamo i soldi. Se vuoi essere sicuro prima, mandaci una foto su WhatsApp.",
     "cp_finp": "Scegli un appuntamento, al resto pensiamo noi.",

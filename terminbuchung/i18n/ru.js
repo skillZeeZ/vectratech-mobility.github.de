@@ -1,6 +1,8 @@
 // Buchungsseite (ru) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.ru = {
+  "revoke": "Отказаться от договора",
+  "payInfo": "Оплата картой, Apple Pay или Google Pay. Удалённо по всему миру, на месте в Людвигсхафене под Мангеймом.",
   "preSel": "Вы бронируете",
   "otherSvc": "Выбрать другую услугу",
   "quickTitle": "Ближайшее свободное время",

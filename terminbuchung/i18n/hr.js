@@ -1,6 +1,8 @@
 // Buchungsseite (hr) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.hr = {
+  "revoke": "Odustani od ugovora",
+  "payInfo": "Plaćanje karticom, Apple Payom ili Google Payom. Na daljinu širom svijeta, na licu mjesta u Ludwigshafenu kod Mannheima.",
   "preSel": "Rezerviraš",
   "otherSvc": "Odaberi drugu uslugu",
   "quickTitle": "Sljedeći slobodni termini",

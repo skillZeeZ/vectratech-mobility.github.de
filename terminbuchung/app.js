@@ -92,6 +92,7 @@ function applyLang(next, { persist = true } = {}) {
   $('#footPrivacy').href = lang === 'de' ? '../datenschutz.html' : '../privacy.html';
   $('#footWithdrawal').href = lang === 'de' ? '../widerrufsbelehrung.html' : '../widerrufsbelehrung.html#en';
   $('#footTerms').href = lang === 'de' ? '../agb.html' : '../agb.html#en';
+  for (const id of ['#footRevoke', '#dlgRevoke']) $(id).href = lang === 'de' ? '../widerruf.html' : '../widerruf.html?lang=en';
   document.querySelectorAll('.binding-link').forEach((l) => { l.href = $('#footWithdrawal').href; });
   if (persist) {
     try { const u = new URL(location.href); if (lang !== 'de') u.searchParams.set('lang', lang); else u.searchParams.delete('lang'); history.replaceState(null, '', u); } catch { /* egal */ }
@@ -761,6 +762,8 @@ function updateFormState() {
   $('#bindingPrice').textContent = vs.length > 1
     ? `${pi.all ? ` · ${price} €${pi.disc ? ' ' + t('priceWas', { old: pi.list }) : ''}` : ''} · ${t('vehCountN', { n: vs.length })}`
     : pi.any ? ` · ${price} €${pi.disc ? ' ' + t('priceWas', { old: pi.list }) : ''}` : '';
+  // Direkt über dem Kaufknopf: was gebucht wird und wann (§ 312j Abs. 2 BGB)
+  $('#bindingSvc').textContent = vs.filter((v) => v.svc).map((v) => [svcLabel(v.svc), state.picks[v.i] ? shortWhen(state.picks[v.i]) : ''].filter(Boolean).join(' · ')).join('\n');
   couponMessage();
   const prepay = prepayChosen() || (!loc && state.config.payEnabled);
   const dep = depositChosen();
