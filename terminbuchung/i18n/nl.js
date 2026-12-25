@@ -1,6 +1,11 @@
 // Buchungsseite (nl) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.nl = {
+  "preSel": "Je boekt",
+  "otherSvc": "Andere dienst kiezen",
+  "quickTitle": "Eerstvolgende vrije tijden",
+  "guar": "Geld terug als de installatie technisch niet lukt op jouw BMW.",
+  "reqUsb": "Voor iDrive 3 en 4 heb je ook een lege USB-stick tot 32 GB nodig.",
   "rvMini": "Bekijk {n} klantreviews",
   "rvMini1": "Bekijk 1 klantreview",
   "withdrawalShort": "Herroepingsrecht",
@@ -54,7 +59,7 @@ window.I18N.nl = {
   "manage": "Boeking beheren",
   "eyebrow": "Online afspraak boeken",
   "h1a": "Jouw afspraak.",
-  "h1b": "In drie klikken.",
+  "h1b": "In twee minuten.",
   "sub": "Kies een dag, pak een vrij tijdslot van 60 minuten en klaar.",
   "step1": "Datum",
   "step2": "Tijd",
@@ -79,7 +84,7 @@ window.I18N.nl = {
   ],
   "chooseService": "Kies een dienst *",
   "vin": "Chassisnummer (VIN) *",
-  "vinHint": "17 tekens, staat op je kentekenbewijs (veld E).",
+  "vinHint": "17 tekens, staat op je kentekenbewijs (veld E). Of onderaan de voorruit.",
   "chooseLocation": "Waar moet de installatie plaatsvinden? *",
   "locRemote": "Op afstand",
   "locRemoteSub": "Online via toegang op afstand, wereldwijd",

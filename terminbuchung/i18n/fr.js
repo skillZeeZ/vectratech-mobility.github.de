@@ -1,6 +1,11 @@
 // Buchungsseite (fr) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.fr = {
+  "preSel": "Vous réservez",
+  "otherSvc": "Choisir une autre prestation",
+  "quickTitle": "Prochains créneaux libres",
+  "guar": "Remboursé si l’installation est techniquement impossible sur votre BMW.",
+  "reqUsb": "Pour iDrive 3 et 4, il vous faut aussi une clé USB vide de 32 Go maximum.",
   "svc_mgu_standard": "Installation du MGU-Store avec CarPlay & Android Auto Standard View",
   "svc_mgu_fullscreen": "Installation du MGU-Store avec CarPlay & Android Auto Fullscreen View (iDrive 7 uniquement)",
   "svc_fullscreen_only": "Activation de CarPlay & Android Auto Fullscreen View (iDrive 7 uniquement)",
@@ -58,7 +63,7 @@ window.I18N.fr = {
   "manage": "Gérer la réservation",
   "eyebrow": "Réservation en ligne",
   "h1a": "Votre rendez-vous.",
-  "h1b": "En trois clics.",
+  "h1b": "En deux minutes.",
   "sub": "Choisissez un jour, prenez un créneau libre de 60 minutes et c'est fait.",
   "step1": "Date",
   "step2": "Heure",
@@ -83,7 +88,7 @@ window.I18N.fr = {
   ],
   "chooseService": "Choisissez un service *",
   "vin": "Numéro de châssis (VIN) *",
-  "vinHint": "17 caractères, vous le trouvez sur la carte grise.",
+  "vinHint": "17 caractères, vous le trouvez sur la carte grise. Ou en bas du pare-brise.",
   "chooseLocation": "Où l'installation doit-elle avoir lieu ? *",
   "locRemote": "À distance",
   "locRemoteSub": "En ligne via accès à distance, dans le monde entier",

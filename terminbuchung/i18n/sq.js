@@ -1,6 +1,11 @@
 // Buchungsseite (sq) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.sq = {
+  "preSel": "Po rezervon",
+  "otherSvc": "Zgjidh një shërbim tjetër",
+  "quickTitle": "Terminet e para të lira",
+  "guar": "Kthim parash nëse instalimi në BMW-në tënde teknikisht nuk është i mundur.",
+  "reqUsb": "Për iDrive 3 dhe 4 të duhet edhe një USB e zbrazët deri në 32 GB.",
   "rvMini": "Shiko {n} vlerësime klientësh",
   "rvMini1": "Shiko 1 vlerësim klienti",
   "withdrawalShort": "E drejta e tërheqjes",
@@ -54,7 +59,7 @@ window.I18N.sq = {
   "manage": "Menaxho rezervimin",
   "eyebrow": "Rezervim online",
   "h1a": "Takimi yt.",
-  "h1b": "Me tre klikime.",
+  "h1b": "Për dy minuta.",
   "sub": "Zgjidh një ditë, merr një orar të lirë 60-minutësh dhe gati.",
   "step1": "Data",
   "step2": "Ora",
@@ -79,7 +84,7 @@ window.I18N.sq = {
   ],
   "chooseService": "Zgjidh shërbimin *",
   "vin": "Numri i shasisë (VIN) *",
-  "vinHint": "17 karaktere, gjendet në lejen e qarkullimit të automjetit.",
+  "vinHint": "17 karaktere, gjendet në lejen e qarkullimit të automjetit. Ose poshtë në xhamin e përparmë.",
   "chooseLocation": "Ku do të bëhet instalimi? *",
   "locRemote": "Në distancë",
   "locRemoteSub": "Online me qasje në distancë, kudo në botë",

@@ -1,6 +1,11 @@
 // Buchungsseite (it) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.it = {
+  "preSel": "Stai prenotando",
+  "otherSvc": "Scegli un altro servizio",
+  "quickTitle": "Prossimi orari liberi",
+  "guar": "Rimborso se l’installazione sulla tua BMW non è tecnicamente possibile.",
+  "reqUsb": "Per iDrive 3 e 4 ti serve anche una chiavetta USB vuota fino a 32 GB.",
   "rvMini": "Vedi {n} recensioni dei clienti",
   "rvMini1": "Vedi 1 recensione cliente",
   "withdrawalShort": "Diritto di recesso",
@@ -54,7 +59,7 @@ window.I18N.it = {
   "manage": "Gestisci prenotazione",
   "eyebrow": "Prenotazione online",
   "h1a": "Il tuo appuntamento.",
-  "h1b": "In tre clic.",
+  "h1b": "In due minuti.",
   "sub": "Scegli un giorno, prendi uno slot libero da 60 minuti e hai fatto.",
   "step1": "Data",
   "step2": "Ora",
@@ -79,7 +84,7 @@ window.I18N.it = {
   ],
   "chooseService": "Scegli un servizio *",
   "vin": "Numero di telaio (VIN) *",
-  "vinHint": "17 caratteri, lo trovi sul libretto di circolazione.",
+  "vinHint": "17 caratteri, lo trovi sul libretto di circolazione. Oppure in basso sul parabrezza.",
   "chooseLocation": "Dove deve avvenire l'installazione? *",
   "locRemote": "Da remoto",
   "locRemoteSub": "Online tramite accesso remoto, in tutto il mondo",

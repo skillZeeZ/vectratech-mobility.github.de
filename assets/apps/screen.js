@@ -241,5 +241,8 @@
       dash.classList.toggle("vis", visible); // Glanz-Animation nur, solange sichtbar
       if (visible) start();
     }, { threshold: 0.2 }).observe(dash);
+    // Kacheln schon kurz nach dem Laden im Leerlauf aufbauen, nicht erst mitten im Scrollen (gab dort einen Ruckler)
+    var early = function () { setTimeout(function () { (window.requestIdleCallback || setTimeout)(start); }, 1400); };
+    if (document.readyState === "complete") early(); else addEventListener("load", early);
   }).catch(function () { stand.textContent = ""; dash.classList.add("on"); });
 })();

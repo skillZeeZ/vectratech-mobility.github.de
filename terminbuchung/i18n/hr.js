@@ -1,6 +1,11 @@
 // Buchungsseite (hr) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.hr = {
+  "preSel": "Rezerviraš",
+  "otherSvc": "Odaberi drugu uslugu",
+  "quickTitle": "Sljedeći slobodni termini",
+  "guar": "Povrat novca ako instalacija na tvom BMW-u tehnički nije moguća.",
+  "reqUsb": "Za iDrive 3 i 4 treba ti i prazan USB stick do 32 GB.",
   "rvMini": "Pogledaj recenzije kupaca ({n})",
   "rvMini1": "Pogledaj 1 recenziju kupca",
   "withdrawalShort": "Pravo na odustanak",
@@ -54,7 +59,7 @@ window.I18N.hr = {
   "manage": "Upravljaj rezervacijom",
   "eyebrow": "Online zakazivanje termina",
   "h1a": "Tvoj termin.",
-  "h1b": "U tri klika.",
+  "h1b": "Za dvije minute.",
   "sub": "Odaberi dan, uzmi slobodan termin od 60 minuta i gotovo.",
   "step1": "Datum",
   "step2": "Vrijeme",
@@ -79,7 +84,7 @@ window.I18N.hr = {
   ],
   "chooseService": "Odaberi uslugu *",
   "vin": "Broj šasije (VIN) *",
-  "vinHint": "17 znakova, nalazi se u dozvoli za vozilo (saobraćajnoj/prometnoj dozvoli).",
+  "vinHint": "17 znakova, nalazi se u dozvoli za vozilo (saobraćajnoj/prometnoj dozvoli). Ili dolje na vjetrobranu.",
   "chooseLocation": "Gdje da se obavi instalacija? *",
   "locRemote": "Na daljinu",
   "locRemoteSub": "Online putem daljinskog pristupa, širom svijeta",

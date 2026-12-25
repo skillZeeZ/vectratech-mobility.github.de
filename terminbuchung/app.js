@@ -68,7 +68,7 @@ function renderRvMini() {
   avgEl.append(Object.assign(document.createElement('span'), { className: 'sr-only', textContent: ' / 5' }));
   document.getElementById('rvMiniTxt').textContent = t(rvMini.count === 1 ? 'rvMini1' : 'rvMini', { n: rvMini.count });
   a.removeAttribute('aria-label');
-  a.hidden = false;
+  a.classList.add('on');
 }
 fetch(`${API}/api/reviews`).then((r) => (r.ok ? r.json() : null)).then((d) => { rvMini = d; renderRvMini(); }).catch(() => {});
 
@@ -101,6 +101,8 @@ function applyLang(next, { persist = true } = {}) {
   renderVehBar();
   renderServices();
   updateFormState();
+  renderPre();
+  renderQuick();
   renderCountries();
   renderPhoneCc();
   if (state.selectedDate && document.querySelector('#panel-pick.active')) selectDate(state.selectedDate);
@@ -120,6 +122,8 @@ const state = {
   count: 1, // Anzahl Fahrzeuge (je Fahrzeug ein Termin, eine gemeinsame Zahlung)
   picks: [], // gewählte Termine [{ date, hour }], sortiert; Fahrzeug 1 = frühester
   slotsData: null, // zuletzt geladene Slots des gewählten Tages
+  quick: null, // Schnellwahl: die nächsten freien Termine [{ date, hour }]
+  svcOpen: false, // „Andere Leistung wählen“ geöffnet (sonst nur die mitgebrachte Leistung)
 };
 
 // ───────── Mehrere Fahrzeuge ─────────
@@ -184,6 +188,60 @@ function toast(msg, bad = false) {
   toastTimer = setTimeout(() => el.classList.remove('show'), 4200);
 }
 
+// ───────── Mitgebrachte Leistung (?leistung=…) oben anzeigen: was man bucht und was es kostet ─────────
+function renderPre() {
+  const svc = state.preService && !state.move && !multi() ? effSvc(0) || svcById(state.preService) : null;
+  $('#preSvc').hidden = !svc;
+  if (!svc) return;
+  $('#preSvcName').textContent = svcLabel(svc);
+  $('#preSvcPrice').textContent = `${svc.price} €`;
+}
+
+// ───────── Schnellwahl: die nächsten freien Termine mit einem Tipp ─────────
+function relDay(ymd) { // „Heute“, „Morgen“ (in jeder Sprache vom Browser), sonst „Mo., 28. Dez.“
+  const n = Math.round((fromYMD(ymd) - state.today) / 86400000);
+  if (n < 2) try { const s = new Intl.RelativeTimeFormat(locale(), { numeric: 'auto' }).format(n, 'day'); return s.charAt(0).toLocaleUpperCase(locale()) + s.slice(1); } catch { /* alter Browser */ }
+  return fromYMD(ymd).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' });
+}
+async function loadQuick() {
+  const found = [];
+  try {
+    const { ok, data } = await api(`/api/availability?from=${toYMD(state.today)}&days=14`);
+    const days = ok ? Object.keys(data.days || {}).filter((d) => data.days[d].free > 0).sort().slice(0, 2) : [];
+    const res = await Promise.all(days.map((d) => api(`/api/slots?date=${d}`)));
+    res.forEach((r, i) => {
+      const free = r.ok ? r.data.slots.filter((s) => s.status === 'free') : [];
+      if (!free.length) return;
+      const later = free.find((s) => s.hour >= free[0].hour + 3) || free[1]; // zweiter Vorschlag etwas später am selben Tag
+      [free[0], later].forEach((s) => { if (s) found.push({ date: days[i], hour: s.hour }); });
+    });
+  } catch { /* ohne Schnellwahl geht es über den Kalender */ }
+  state.quick = found.slice(0, 3);
+  renderQuick();
+}
+function renderQuick() {
+  if (!state.quick) return; // lädt noch (Platzhalter)
+  $('#quick').hidden = !state.quick.length || multi();
+  $('#quickList').replaceChildren(...state.quick.map((q) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'quick-b' });
+    b.append(Object.assign(document.createElement('span'), { textContent: relDay(q.date) }), ' ', Object.assign(document.createElement('strong'), { textContent: `${pad(q.hour)}:00` }));
+    const loc = localHM(q.date, q.hour);
+    if (loc) b.append(' ', Object.assign(document.createElement('small'), { textContent: t('local', { t: loc }) }));
+    b.addEventListener('click', async () => {
+      if (b.disabled) return;
+      b.classList.add('chosen');
+      const d = fromYMD(q.date);
+      state.viewMonth = new Date(d.getFullYear(), d.getMonth(), 1);
+      await selectDate(q.date);
+      const slot = state.slotsData?.date === q.date && state.slotsData.slots.find((s) => s.hour === q.hour && s.status === 'free');
+      const el = document.querySelector(`#slots .slot[data-hour="${q.hour}"]`);
+      if (slot && el) chooseSlot(slot, el); else loadQuick(); // inzwischen vergeben: neue Vorschläge
+      setTimeout(() => b.classList.remove('chosen'), 1200);
+    });
+    return b;
+  }));
+}
+
 // ───────── Schritte / Panels ─────────
 function setStep(n) {
   document.querySelectorAll('.steps li').forEach((li) => {
@@ -243,11 +301,13 @@ function renderCalendar() {
 
   const days = $('#days');
   days.replaceChildren();
-  const offset = (vm.getDay() + 6) % 7; // Montag zuerst
+  const inThis = vm.getTime() === firstOfThis.getTime();
+  const from = inThis ? Math.max(1, state.today.getDate() - ((state.today.getDay() + 6) % 7)) : 1; // Montag dieser Woche
+  const offset = from > 1 ? 0 : (vm.getDay() + 6) % 7; // Montag zuerst
   const count = new Date(vm.getFullYear(), vm.getMonth() + 1, 0).getDate();
   let i = 0;
   for (let k = 0; k < offset; k++) days.append(Object.assign(document.createElement('span'), { className: 'day blank' }));
-  for (let d = 1; d <= count; d++) {
+  for (let d = from; d <= count; d++) {
     const date = new Date(vm.getFullYear(), vm.getMonth(), d);
     const ymd = toYMD(date);
     const btn = document.createElement('button');
@@ -261,7 +321,7 @@ function renderCalendar() {
     if (ymd === toYMD(state.today)) btn.classList.add('today');
     if (ymd === state.selectedDate) btn.classList.add('selected');
     btn.setAttribute('aria-pressed', ymd === state.selectedDate ? 'true' : 'false');
-    if (!disabled) btn.addEventListener('click', () => selectDate(ymd));
+    if (!disabled) btn.addEventListener('click', () => selectDate(ymd, true));
     btn.dataset.ymd = ymd;
     days.append(btn);
   }
@@ -301,7 +361,7 @@ function changeMonth(delta) {
 }
 
 // ───────── Slots ─────────
-async function selectDate(ymd) {
+async function selectDate(ymd, byUser = false) {
   state.selectedDate = ymd;
   state.selectedSlot = null;
   renderCalendar();
@@ -325,6 +385,8 @@ async function selectDate(ymd) {
   }
   state.slotsData = data;
   renderSlots(data);
+  // Handy: die Uhrzeiten liegen unter dem Kalender – nach dem Tippen auf einen Tag hinscrollen
+  if (byUser && matchMedia('(max-width: 820px)').matches) document.querySelector('.slots-wrap').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
 }
 
 function renderSlots(data) {
@@ -386,7 +448,7 @@ function renderVehBar() {
   if (!bar || !state.config) return;
   const max = maxVeh();
   bar.hidden = Boolean(state.move) || max < 2;
-  if (bar.hidden) return;
+  if (bar.hidden) { renderPre(); return; }
   if (state.count > max) setCount(max);
   const opts = Array.from({ length: max }, (_, k) => {
     const n = k + 1;
@@ -409,6 +471,8 @@ function renderVehBar() {
   $('#vehSeg').replaceChildren(...opts);
   $('#vehHint').hidden = state.count < 2;
   renderPicks();
+  renderQuick();
+  renderPre();
 }
 function setCount(n) {
   state.count = n;
@@ -624,7 +688,10 @@ function renderServices() {
   const box = $('#services');
   serviceOptions(box, 'service', effSvc(0)?.id || state.preService, 0);
   const vehLegend = (i) => (multi() && state.picks[i] ? `${t('vehN', { n: i + 1 })} · ${shortWhen(state.picks[i])} – ${t('chooseService')}` : t('chooseService'));
-  box.querySelector('legend').textContent = vehLegend(0);
+  const fold = Boolean(state.preService) && !state.svcOpen && !multi();
+  box.classList.toggle('folded', fold);
+  $('#otherSvc').hidden = !fold;
+  box.querySelector('legend').textContent = fold ? t('preSel') : vehLegend(0);
   const extra = $('#vehExtra');
   const keep = {}; // Auswahl und VIN beim Neuaufbau (z. B. Sprachwechsel) behalten
   extra.querySelectorAll('.veh-block').forEach((blk) => { const i = Number(blk.dataset.i); keep[i] = { svc: effSvc(i)?.id || '', vin: vinEl(i)?.value || '' }; });
@@ -688,6 +755,7 @@ function updateFormState() {
   const loc = checked('location');
   $('#payMethods').hidden = loc !== 'vorort' || !state.config.payEnabled;
   $('#requirements').hidden = loc !== 'remote';
+  $('#reqUsb').hidden = !vs.some((v) => v.svc?.id === 'carplay_id3_6');
   $('#siteInfo').hidden = loc !== 'vorort';
   const pi = priceInfo(), price = pi.total;
   $('#bindingPrice').textContent = vs.length > 1
@@ -924,6 +992,7 @@ async function checkPayment(code, { tries = 1 } = {}) {
 
 function goBack() {
   setStep(2);
+  renderPre();
   showPanel('panel-pick');
   if (state.selectedDate) selectDate(state.selectedDate);
 }
@@ -1068,6 +1137,7 @@ async function init() {
     startLang = (navigator.languages || [navigator.language || 'de']).map((l) => String(l).toLowerCase().split('-')[0]).map((l) => map[l] || l).find((l) => LANGS[l]) || 'en';
   }
   applyLang(startLang, { persist: false });
+  if (qs.get('leistung')) $('#preSvc').hidden = false; // Platz gleich reservieren, Text folgt mit der Konfiguration
   $('#year').textContent = new Date().getFullYear();
 
   const { ok, data } = await api('/api/config');
@@ -1081,11 +1151,14 @@ async function init() {
   }
   const pre = qs.get('leistung');
   if (pre && data.services.some((s) => s.id === pre)) state.preService = pre;
+  else $('#preSvc').hidden = true;
   state.today = fromYMD(data.today);
   state.maxDate = new Date(state.today); state.maxDate.setDate(state.maxDate.getDate() + data.bookingHorizonDays);
   state.viewMonth = new Date(state.today.getFullYear(), state.today.getMonth(), 1);
   $('#brandName').textContent = data.businessName;
   applyLang(lang, { persist: false });
+  loadQuick();
+  $('#otherSvc').addEventListener('click', () => { state.svcOpen = true; renderServices(); updateFormState(); $('#services input:checked')?.focus(); });
 
   $('#langSelect').addEventListener('change', (e) => applyLang(e.target.value));
   $('#prevMonth').addEventListener('click', () => changeMonth(-1));

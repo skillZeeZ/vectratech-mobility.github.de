@@ -24,7 +24,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=20261222pf">
+  <link rel="stylesheet" href="styles.css?v=20261225dv">
 </head>
 <body>
   <div class="bg" aria-hidden="true">
@@ -60,9 +60,9 @@
   <main class="shell">
     <section class="hero">
       <p class="eyebrow" data-t="eyebrow">Online-Terminbuchung</p>
-      <h1><span data-t="h1a">Dein Termin.</span><br><span class="grad" data-t="h1b">In drei Klicks.</span></h1>
+      <h1><span data-t="h1a">Dein Termin.</span><br><span class="grad" data-t="h1b">In zwei Minuten.</span></h1>
       <p class="sub" data-t="sub">Wähle einen Tag, schnapp dir einen freien 60-Minuten-Slot und fertig.</p>
-      <a class="rv-mini" id="rvMini" href="../#bewertungen" hidden><span class="rv-mini-stars" id="rvMiniStars" aria-hidden="true">★★★★★</span><strong id="rvMiniAvg"></strong> <span id="rvMiniTxt"></span></a>
+      <a class="rv-mini" id="rvMini" href="../#bewertungen"><span class="rv-mini-stars" id="rvMiniStars" aria-hidden="true">★★★★★</span><strong id="rvMiniAvg"></strong> <span id="rvMiniTxt"></span></a>
     </section>
 
     <div class="maint-box" id="maintBox" role="status" hidden>
@@ -87,7 +87,10 @@
       <!-- Schritt 1 + 2: Kalender & Slots -->
       <div class="panel active" id="panel-pick">
         <!-- Mehrere Fahrzeuge: je Fahrzeug ein Termin, eine gemeinsame Zahlung -->
-        <div class="veh-bar" id="vehBar" hidden>
+        <p class="pre-svc" id="preSvc" hidden><span><small data-t="preSel">Du buchst</small><strong id="preSvcName"></strong></span><b id="preSvcPrice"></b></p>
+        <!-- Schnellwahl: die nächsten freien Termine mit einem Tipp -->
+        <div class="quick" id="quick" role="group" aria-labelledby="quickTitle"><span class="quick-t" id="quickTitle" data-t="quickTitle">Nächste freie Termine</span><div class="quick-list" id="quickList"><i></i><i></i><i></i></div></div>
+        <div class="veh-bar" id="vehBar">
           <div class="veh-row">
             <span class="veh-label" id="vehLabel" data-t="vehCount">Wie viele Fahrzeuge?</span>
             <div class="veh-seg" id="vehSeg" role="radiogroup" aria-labelledby="vehLabel"></div>
@@ -141,11 +144,12 @@
           <fieldset class="services" id="services">
             <legend data-t="chooseService">Leistung wählen *</legend>
           </fieldset>
+          <button class="ghost small other-svc" type="button" id="otherSvc" data-t="otherSvc" hidden>Andere Leistung wählen</button>
 
           <div class="field" id="vinField" hidden>
             <input id="vin" name="vin" maxlength="20" autocomplete="off" spellcheck="false" placeholder=" ">
             <label for="vin" data-t="vin">Fahrgestellnummer (VIN) *</label>
-            <small class="hint" data-t="vinHint">17 Zeichen, steht im Fahrzeugschein unter Feld E.</small>
+            <small class="hint" data-t="vinHint">17 Zeichen, steht im Fahrzeugschein unter Feld E. Oder unten an der Windschutzscheibe.</small>
           </div>
           <div id="vehExtra"></div>
 
@@ -177,6 +181,7 @@
               <li data-t="req1">ENET-Kabel (ca. 10 bis 15 €, z. B. bei Amazon)</li>
               <li data-t="req2">Laptop mit Windows 10 oder 11</li>
               <li data-t="req3">Stabile Internetverbindung am Fahrzeug, z. B. per Handy-Hotspot</li>
+              <li id="reqUsb" data-t="reqUsb" hidden>Für iDrive 3 und 4 brauchst du außerdem einen leeren USB-Stick bis 32 GB.</li>
             </ul>
             <label class="consent">
               <input type="checkbox" id="reqOk">
@@ -259,6 +264,7 @@
             <span id="bindingText"></span>
             <a class="binding-link" href="../widerrufsbelehrung.html" target="_blank" rel="noopener" data-t="withdrawalLink">Widerrufsbelehrung und Formular</a>
           </div>
+          <p class="guar"><span aria-hidden="true">✓</span> <span data-t="guar">Geld zurück, wenn die Installation bei deinem BMW technisch nicht klappt.</span></p>
           <p class="error" id="formError" role="alert"></p>
           <button class="primary" type="submit" id="submitBtn">
             <span class="label"><span id="submitLabel">Zahlungspflichtig buchen</span><span class="pay-brand" id="submitBrand" hidden></span></span>
@@ -341,17 +347,17 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="config.js?v=20261214"></script>
-  <script src="i18n.js?v=20261225cp"></script>
-  <script src="i18n/fr.js?v=20261225cp"></script>
-  <script src="i18n/pl.js?v=20261225cp"></script>
-  <script src="i18n/ru.js?v=20261225cp"></script>
-  <script src="i18n/hr.js?v=20261225cp"></script>
-  <script src="i18n/sq.js?v=20261225cp"></script>
-  <script src="i18n/it.js?v=20261225cp"></script>
-  <script src="i18n/es.js?v=20261225cp"></script>
-  <script src="i18n/nl.js?v=20261225cp"></script>
-  <script src="i18n/ar.js?v=20261225cp"></script>
-  <script src="app.js?v=20261225cp"></script>
+  <script src="i18n.js?v=20261225dv"></script>
+  <script src="i18n/fr.js?v=20261225dv"></script>
+  <script src="i18n/pl.js?v=20261225dv"></script>
+  <script src="i18n/ru.js?v=20261225dv"></script>
+  <script src="i18n/hr.js?v=20261225dv"></script>
+  <script src="i18n/sq.js?v=20261225dv"></script>
+  <script src="i18n/it.js?v=20261225dv"></script>
+  <script src="i18n/es.js?v=20261225dv"></script>
+  <script src="i18n/nl.js?v=20261225dv"></script>
+  <script src="i18n/ar.js?v=20261225dv"></script>
+  <script src="app.js?v=20261225dv"></script>
   <script src="space.js?v=20261217"></script>
 </body>
 </html>
