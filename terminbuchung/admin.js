@@ -509,7 +509,8 @@ function openDone(b) {
 // installiert LiveCockpit mit allen Paketen, trägt die Quelle im MGU Store ein und fragt am Ende, ob die Headunit neu starten soll.
 // Die MGU-IP sucht das Skript selbst; der SSH-Schlüssel liegt unter C:\MGU\ssh\data\enrollments\<FIN>\id_rsa.
 const LC_INSTALL_JS = 'https://raw.githubusercontent.com/skillZeeZ/livecockpit/mask-cutouts/tools/gate/add-source.js';
-const lcSshLine = (url, vin) => `irm ${LC_INSTALL_JS} -OutFile lc-install.js; if ($?) { node lc-install.js install ${url} --identity "C:\\MGU\\ssh\\data\\enrollments\\${vin}\\id_rsa" }`;
+// Startet immer in C:\MGU\ssh (dort liegen Schlüssel und lc-install.js), egal wo PowerShell gerade steht.
+const lcSshLine = (url, vin) => `cd C:\\MGU\\ssh; if ($?) { irm ${LC_INSTALL_JS} -OutFile lc-install.js; if ($?) { node lc-install.js install ${url} --identity "C:\\MGU\\ssh\\data\\enrollments\\${vin}\\id_rsa" } }`;
 function lcSshBtn(url, vinRaw) {
   const vin = vinClean(vinRaw);
   const b = el('button', { type: 'button', className: 'lc-btn', textContent: 'SSH-Befehl kopieren',
