@@ -8,12 +8,76 @@
     en: "Hi, I'd like to check if it works on my BMW."
   };
   var META = {
-    de: { title: "Google Maps im BMW-Tacho & CarPlay Vollbild (iDrive 7/8) | VectraTech",
-          desc: "Google Maps, Apple Maps oder Waze im Tacho und im Head-up-Display deines BMW mit iDrive 7 oder 8. Reine Software, ohne Umbau. Einmalig ab 45 €, remote weltweit oder vor Ort in Mannheim." },
-    en: { title: "Google Maps in your BMW cluster & CarPlay fullscreen (iDrive 7/8) | VectraTech",
-          desc: "Google Maps, Apple Maps or Waze in the gauge cluster and head-up display of your BMW with iDrive 7 or 8. Software only, no retrofit. One-time from €45, remote worldwide." }
+    de: { title: "CarPlay nachrüsten & Google Maps im BMW-Tacho (iDrive 3 bis 8) | VectraTech",
+          desc: "CarPlay & Android Auto für BMW mit iDrive 3 bis 6 (79 €), Google Maps im Tacho und App-Store für iDrive 7 und 8 (ab 89 €). Reine Software, remote weltweit oder vor Ort in Mannheim." },
+    en: { title: "Add CarPlay & Google Maps in your BMW cluster (iDrive 3 to 8) | VectraTech",
+          desc: "CarPlay & Android Auto for BMWs with iDrive 3 to 6 (€79), Google Maps in the gauge cluster and an app store for iDrive 7 and 8 (from €89). Software only, remote worldwide." }
   };
   var EN = {
+    // CarPlay/Android Auto für iDrive 3 bis 6 + Auswahl des BMW
+    cp_eyebrow: "BMW coding · remote worldwide or on-site in Mannheim",
+    cp_h1a: "CarPlay for older BMWs.",
+    cp_h1b: "Google Maps in the cluster for newer ones.",
+    cp_h1alt: "Add CarPlay and Android Auto to your BMW.",
+    cp_lead: "Tap your BMW and you only see what applies to it.",
+    cp_leadalt: "On the original screen, software only. One-time €79, no subscription.",
+    cp_new: "New",
+    cp_36: "iDrive 3 to 6",
+    cp_78: "iDrive 7 and 8",
+    cp_y36: "approx. 2009 to 2019",
+    cp_y78: "mostly 2019 and newer",
+    cp_from: "from",
+    cp_t_alt: "Add CarPlay &amp; Android Auto",
+    cp_t_neu: "Google Maps in the cluster + app store",
+    cp_go: "This is my BMW",
+    cp_know: "Which iDrive do I have?",
+    cp_round: "<b>Round gauges</b>iDrive 3 to 6",
+    cp_edgy: "<b>Angular digital gauges</b>iDrive 7, or iDrive 8 with the Curved Display",
+    cp_unsure: "Not sure? <a data-wa href=\"https://wa.me/4962197506705\" target=\"_blank\" rel=\"noopener\">Send us a photo on WhatsApp</a> and we'll tell you for free.",
+    cp_bar: "Your BMW:",
+    cp_sec_eb: "New · iDrive 3 to 6",
+    cp_sec_h2: "CarPlay and Android Auto on your original screen",
+    cp_sec_p: "No new radio and no different screen. We install it as software on your existing iDrive.",
+    cp_phone: "Your phone",
+    cp_plug: "Plug in your phone and drive",
+    cp_l1: "Google Maps, Waze, Spotify, calls and messages on the BMW screen",
+    cp_l2: "Controlled with the iDrive knob, sound through your speakers",
+    cp_l3: "Connected by USB cable",
+    cp_l4: "Your normal iDrive stays available",
+    cp_photo: "Photos from a BMW with iDrive 4. In the Android Auto picture the map has been redrawn for privacy.",
+    cp_menu: "<b>Where to find it in the car afterwards:</b> CarPlay is in the iDrive menu under Multimedia, next to CD and music collection.",
+    cp_sys_h: "What works with which iDrive?",
+    cp_sys_p: "The price is the same for all of them. We check for free beforehand whether your BMW fits.",
+    cp_y3: "CIC · approx. 2009 to 2013",
+    cp_g3: "CarPlay or Android Auto",
+    cp_i3: "Only with the wide 8.8-inch screen. The small 6.5-inch screen does not work.",
+    cp_y4: "NBT · approx. 2012 to 2016",
+    cp_g4: "CarPlay and Android Auto",
+    cp_i4: "Does your BMW have side cameras? Message us first: the camera button currently restarts iDrive.",
+    cp_56: "iDrive 5 and 6",
+    cp_y56: "NBT EVO · approx. 2016 to 2019",
+    cp_g56: "Android Auto or fullscreen CarPlay",
+    cp_i56: "Requirement: CarPlay is already activated in your BMW. Fullscreen is only available for iDrive 5.",
+    cp_once: "one-time,<br>no subscription",
+    cp_plan_d: "Installation on your original iDrive, remote or on-site. We first use your vehicle identification number (VIN) to check whether your BMW fits. You only pay after we confirm.",
+    cp_s4any: "Then you start everything right in iDrive.",
+    cp_s4alt: "Then you start CarPlay or Android Auto right from the iDrive menu.",
+    cp_usb: "An empty USB stick up to 32 GB (iDrive 3 and 4 only)",
+    cp_feat_h2: "Google Maps in the cluster and an app store",
+    cp_vs2: "Cluster &amp; app store",
+    cp_vs_cap: "From iDrive 3 to iDrive 8, we have something for you. From iDrive 8.5 on it unfortunately no longer works.",
+    cp_yes1: "iDrive 3 to 6, e.g. F10 or F30: CarPlay &amp; Android Auto",
+    cp_yes2: "iDrive 7 and 8: Google Maps in the cluster and app store",
+    cp_no1: "iDrive 3 with the small 6.5-inch screen",
+    cp_no3: "Map in the cluster with iDrive 3 to 6",
+    cp_safe3: "Everything we install can be removed again. BMW's original files stay backed up.",
+    cp_a1: "Look at your gauge cluster. Round gauges usually mean iDrive 3 to 6, angular digital gauges mean iDrive 7. If your BMW has the Curved Display, it is iDrive 8 or newer. To be sure, send us a photo on WhatsApp.",
+    cp_q2: "Does the map also show up in the cluster with iDrive 3 to 6?",
+    cp_a2: "No, the map in the cluster is only available with iDrive 7 and 8. With iDrive 3 to 6 you see CarPlay or Android Auto on the centre screen.",
+    cp_a5: "CarPlay &amp; Android Auto for iDrive 3 to 6 costs €79 once. You only pay after we have confirmed compatibility using your VIN.",
+    cp_alt1: "Apple CarPlay on the original screen of a BMW with iDrive 4",
+    cp_alt2: "Android Auto on the original screen of a BMW with iDrive 4",
+    cp_alt3: "iDrive Multimedia menu with the Apple CarPlay entry",
     logo_sub: "BMW Coding",
     nav_service: "Service", nav_how: "How it works", nav_price: "Price", nav_faq: "FAQ", nav_book: "Book online",
     nav_apps: "Apps",
@@ -274,18 +338,20 @@
       secs.forEach(function(sec){ sec.style.top = Math.min(hdrH(), innerHeight - sec.offsetHeight) + "px"; });
     };
     var ticking = false;
-    var lastP = [];
+    var lastP = [], lastN = 0;
     var stackFrame = function(){
       ticking = false;
       var ps = [], i;
-      for (i = 0; i < secs.length - 1; i++) {
-        var nt = secs[i + 1].getBoundingClientRect().top;
+      var vis = secs.filter(function(x){ return x.offsetHeight > 0; }); // ausgeblendete Abschnitte (Auswahl des BMW) zählen nicht
+      if (vis.length !== lastN) { lastN = vis.length; lastP = []; }
+      for (i = 0; i < vis.length - 1; i++) {
+        var nt = vis[i + 1].getBoundingClientRect().top;
         ps.push(Math.round(Math.max(0, Math.min(1, (innerHeight - nt) / innerHeight)) * 1000) / 1000);
       }
       for (i = 0; i < ps.length; i++) {
         var p = ps[i]; if (lastP[i] === p) continue; lastP[i] = p;
-        secs[i].style.setProperty("--p", p);
-        secs[i].style.transform = p > 0 ? "scale(" + (1 - p * 0.07).toFixed(4) + ") translateY(" + (p * -18).toFixed(1) + "px)" : "";
+        vis[i].style.setProperty("--p", p);
+        vis[i].style.transform = p > 0 ? "scale(" + (1 - p * 0.07).toFixed(4) + ") translateY(" + (p * -18).toFixed(1) + "px)" : "";
       }
     };
     addEventListener("scroll", function(){ if (!ticking) { ticking = true; requestAnimationFrame(stackFrame); } }, { passive: true });
