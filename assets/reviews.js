@@ -85,6 +85,13 @@
       relayout(); return;
     }
     sum.hidden = false;
+    var hr = document.getElementById('heroRate'); // kurze Fassung ganz oben auf der Startseite
+    if (hr) {
+      hr.children[0].style.setProperty('--f', (data.avg / 5 * 100) + '%');
+      hr.children[1].textContent = data.avg.toLocaleString(loc(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      hr.children[2].textContent = S(data.count === 1 ? 'rv_count1' : 'rv_count').replace('{n}', data.count);
+      hr.classList.add('on');
+    }
     $('#rvAvg').textContent = data.avg.toLocaleString(loc(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     var part = el('span', { className: 'rv-stars rv-part', textContent: '★★★★★', role: 'img' }); // anteilig gefüllt (z. B. 4,5)
     part.style.setProperty('--f', (data.avg / 5 * 100) + '%'); part.setAttribute('aria-label', data.avg + ' / 5');
@@ -103,8 +110,7 @@
       .catch(function () { /* Bewertungen sind optional – Seite funktioniert ohne */ });
   }
   $('#rvMore').addEventListener('click', function () { showAll = true; render(); });
-  var langSel = document.getElementById('langSelect');
-  if (langSel) langSel.addEventListener('change', function () { setTimeout(render, 0); });
+  document.addEventListener('vt:lang', function () { render(); }); // kommt von home.js, sobald die Texte stehen
 
   var zoomDlg = null;
   function zoom(src) {

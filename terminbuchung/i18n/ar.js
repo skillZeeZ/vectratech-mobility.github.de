@@ -1,6 +1,11 @@
 // Buchungsseite (ar) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.ar = {
+  "preSel": "أنت تحجز",
+  "otherSvc": "اختيار خدمة أخرى",
+  "quickTitle": "أقرب المواعيد المتاحة",
+  "guar": "استرداد المبلغ إذا تعذّر التثبيت تقنياً على سيارتك BMW.",
+  "reqUsb": "مع iDrive 3 و 4 تحتاج أيضاً إلى ذاكرة USB فارغة حتى 32 غيغابايت.",
   "rvMini": "عرض تقييمات العملاء ({n})",
   "rvMini1": "عرض تقييم عميل واحد",
   "withdrawalShort": "حق الانسحاب من العقد",
@@ -54,7 +59,7 @@ window.I18N.ar = {
   "manage": "إدارة الحجز",
   "eyebrow": "حجز المواعيد عبر الإنترنت",
   "h1a": "موعدك.",
-  "h1b": "في ثلاث نقرات.",
+  "h1b": "خلال دقيقتين.",
   "sub": "اختر يوماً، واحجز موعداً متاحاً مدته 60 دقيقة، وانتهى الأمر.",
   "step1": "التاريخ",
   "step2": "الوقت",
@@ -79,7 +84,7 @@ window.I18N.ar = {
   ],
   "chooseService": "اختر الخدمة *",
   "vin": "رقم الهيكل (VIN) *",
-  "vinHint": "17 خانة، تجده في رخصة السيارة الألمانية (Fahrzeugschein) في الحقل E.",
+  "vinHint": "17 خانة، تجده في رخصة السيارة الألمانية (Fahrzeugschein) في الحقل E. أو أسفل الزجاج الأمامي.",
   "chooseLocation": "أين تريد أن يتم التثبيت؟ *",
   "locRemote": "عن بُعد",
   "locRemoteSub": "عبر الإنترنت بالوصول عن بُعد، من أي مكان في العالم",

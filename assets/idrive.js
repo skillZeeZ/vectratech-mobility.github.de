@@ -8,10 +8,21 @@
   if (!picks.length || !bar || !hero) return;
   var btns = Array.prototype.slice.call(bar.querySelectorAll('button'));
 
+  // Buchen-Knöpfe ohne feste Leistung (Kopfzeile, Handyleiste, Bewertungen, Schluss) folgen der Auswahl
+  var books = Array.prototype.slice.call(document.querySelectorAll('[data-book]'));
+  function book(m) {
+    var q = m === 'alt' ? 'leistung=carplay_id3_6' : '';
+    books.forEach(function (a) {
+      var de = 'terminbuchung/' + (q ? '?' + q : ''), en = 'terminbuchung/?lang=en' + (q ? '&' + q : ''), l = root.lang || 'de';
+      a.setAttribute('data-href-de', de); a.setAttribute('data-href-en', en);
+      a.setAttribute('href', l === 'de' ? de : en.replace('lang=en', 'lang=' + l));
+    });
+  }
   function set(m) {
     if (m) root.setAttribute('data-auto', m); else root.removeAttribute('data-auto');
     picks.forEach(function (p) { if (p.getAttribute('data-auto') === m) p.setAttribute('aria-current', 'true'); else p.removeAttribute('aria-current'); });
     btns.forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-auto') === m)); });
+    book(m);
     dispatchEvent(new Event('resize')); // Stapel-Effekt neu berechnen (andere Abschnitte sichtbar)
   }
   // Karten sind Links (#carplay / #leistung): erst umschalten, dann springt home.js zum Abschnitt
@@ -30,10 +41,12 @@
 
   // Leiste zeigen, sobald die Karten weggescrollt sind (kein IntersectionObserver: am Computer bleibt der Kopf wegen des
   // Stapel-Effekts „sticky“ hinter den anderen Abschnitten und gilt dort immer als sichtbar)
-  var on = false;
-  function check() { var v = scrollY > hero.offsetHeight - 90; if (v !== on) { on = v; bar.classList.toggle('show', v); } }
+  var on = false, limit = Infinity; // Höhe nur bei Größenänderung messen, nicht bei jedem Scrollen
+  function check() { var v = scrollY > limit; if (v !== on) { on = v; bar.classList.toggle('show', v); } }
+  function size() { limit = hero.offsetHeight - 90; check(); }
   addEventListener('scroll', check, { passive: true });
-  check();
+  if ('ResizeObserver' in window) new ResizeObserver(size).observe(hero); else addEventListener('resize', size);
+  size();
 
   // iPhone / Android
   var ev = document.getElementById('evDemo');

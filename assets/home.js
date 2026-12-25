@@ -1,6 +1,17 @@
 (function(){
-  // Weitere Sprachen kommen aus lang/<code>.js (window.LANDING_I18N[code] = { dict, meta, wa })
-  var EXTRA = window.LANDING_I18N || {};
+  // Weitere Sprachen kommen aus lang/<code>.js (window.LANDING_I18N[code] = { dict, meta, wa }) und werden erst geladen,
+  // wenn sie gebraucht werden (vorher lud jeder Besucher alle neun Dateien)
+  var EXTRA = window.LANDING_I18N = window.LANDING_I18N || {};
+  var FILES = ["fr", "pl", "ru", "hr", "sq", "it", "es", "nl", "ar"];
+  var VER = (document.currentScript && document.currentScript.src.split("?")[1]) || "";
+  var wanted = "";
+  function loadLang(lang) {
+    var el = document.createElement("script");
+    el.src = "lang/" + lang + ".js" + (VER ? "?" + VER : "");
+    el.onload = function(){ if (wanted === lang) setLang(EXTRA[lang] ? lang : "en"); };
+    el.onerror = function(){ if (wanted === lang) setLang("en"); };
+    document.head.appendChild(el);
+  }
   var LANG_NAMES = { de: "Sprache: Deutsch", en: "Language: English", pl: "Język: polski", ru: "Язык: русский", hr: "Jezik: BKS", sq: "Gjuha: shqip", it: "Lingua: italiano", es: "Idioma: español", nl: "Taal: Nederlands", ar: "اللغة: العربية" };
   var WA = "4962197506705";
   var WA_TEXT = {
@@ -14,6 +25,17 @@
           desc: "CarPlay & Android Auto for BMWs with iDrive 3 to 6 (€79), Google Maps in the gauge cluster and an app store for iDrive 7 and 8 (from €89). Software only, remote worldwide." }
   };
   var EN = {
+    cp_best: "Most popular",
+    cp_fit: "Then you pay nothing. If you have already paid, you get your money back. If you want to be sure first, send us a photo on WhatsApp.",
+    cp_finp: "Pick a time and we do the rest.",
+    cp_fin_neu: "Ready for Google Maps in your cluster?",
+    cp_fin_alt: "Ready for CarPlay in your BMW?",
+    cp_nolap: "<b>No laptop or cable?</b> Book an on-site appointment in Ludwigshafen near Mannheim. You won't need any of this there.",
+    cp_need1h: "About one hour of time",
+    cp_st4: "Drive off",
+    cp_st3d: "You see every step live and can ask questions at any time.",
+    cp_st1d: "Pick a day and time and pay online. Not sure your BMW fits? Send us a photo on WhatsApp first.",
+    cp_guar: "<b>Money back:</b> If the installation is technically not possible on your BMW, we refund the full price.",
     // CarPlay/Android Auto für iDrive 3 bis 6 + Auswahl des BMW
     cp_eyebrow: "BMW coding · remote worldwide or on-site in Mannheim",
     cp_h1a: "CarPlay for older BMWs.",
@@ -47,7 +69,7 @@
     cp_photo: "Photos from a BMW with iDrive 4. In the Android Auto picture the map has been redrawn for privacy.",
     cp_menu: "<b>Where to find it in the car afterwards:</b> CarPlay is in the iDrive menu under Multimedia, next to CD and music collection.",
     cp_sys_h: "What works with which iDrive?",
-    cp_sys_p: "The price is the same for all of them. We check for free beforehand whether your BMW fits.",
+    cp_sys_p: "The price is the same for all of them. If your BMW isn't compatible, you get your money back.",
     cp_y3: "CIC · approx. 2009 to 2013",
     cp_g3: "CarPlay or Android Auto",
     cp_i3: "Only with the wide 8.8-inch screen. The small 6.5-inch screen does not work.",
@@ -59,7 +81,7 @@
     cp_g56: "Android Auto or fullscreen CarPlay",
     cp_i56: "Requirement: CarPlay is already activated in your BMW. Fullscreen is only available for iDrive 5.",
     cp_once: "one-time,<br>no subscription",
-    cp_plan_d: "Installation on your original iDrive, remote or on-site. We first use your vehicle identification number (VIN) to check whether your BMW fits. You only pay after we confirm.",
+    cp_plan_d: "Installed on your original iDrive, remotely or on-site. Pick a time, pay online, done.",
     cp_s4any: "Then you start everything right in iDrive.",
     cp_s4alt: "Then you start CarPlay or Android Auto right from the iDrive menu.",
     cp_usb: "An empty USB stick up to 32 GB (iDrive 3 and 4 only)",
@@ -74,7 +96,7 @@
     cp_a1: "Look at your gauge cluster. Round gauges usually mean iDrive 3 to 6, angular digital gauges mean iDrive 7. If your BMW has the Curved Display, it is iDrive 8 or newer. To be sure, send us a photo on WhatsApp.",
     cp_q2: "Does the map also show up in the cluster with iDrive 3 to 6?",
     cp_a2: "No, the map in the cluster is only available with iDrive 7 and 8. With iDrive 3 to 6 you see CarPlay or Android Auto on the centre screen.",
-    cp_a5: "CarPlay &amp; Android Auto for iDrive 3 to 6 costs €79 once. You only pay after we have confirmed compatibility using your VIN.",
+    cp_a5: "CarPlay &amp; Android Auto for iDrive 3 to 6 costs €79 once. You pay when you book; for an on-site appointment a €30 deposit is enough.",
     cp_alt1: "Apple CarPlay on the original screen of a BMW with iDrive 4",
     cp_alt2: "Android Auto on the original screen of a BMW with iDrive 4",
     cp_alt3: "iDrive Multimedia menu with the Apple CarPlay entry",
@@ -208,9 +230,11 @@
   altNodes.forEach(function(el){ DE_ALT[el.getAttribute("data-i18n-alt")] = el.getAttribute("alt"); });
 
   var announce = false;
-  var supported = function(l){ return l === "de" || l === "en" || !!EXTRA[l]; };
+  var supported = function(l){ return l === "de" || l === "en" || FILES.indexOf(l) !== -1; };
   function setLang(lang){
     if (!supported(lang)) lang = "de";
+    wanted = lang;
+    if (FILES.indexOf(lang) !== -1 && !EXTRA[lang]) { loadLang(lang); return; }
     var x = EXTRA[lang];
     var dict = lang === "de" ? DE : lang === "en" ? EN : x.dict;
     nodes.forEach(function(el){
@@ -262,6 +286,9 @@
       if (lang !== "de") u.searchParams.set("lang", lang); else u.searchParams.delete("lang");
       history.replaceState(null, "", u.toString());
     } catch (e) {}
+    // Bewertungen neu beschriften, Stapel-Effekt neu vermessen (andere Textlängen)
+    document.dispatchEvent(new Event("vt:lang"));
+    dispatchEvent(new Event("resize"));
   }
 
   var langSel = document.getElementById("langSelect");
@@ -313,7 +340,7 @@
     ];
     var rio = new IntersectionObserver(function(entries){
       entries.forEach(function(e){ if (e.isIntersecting) { e.target.classList.add("in"); rio.unobserve(e.target); } });
-    }, { threshold: 0.15, rootMargin: "0px 0px -40px 0px" });
+    }, { threshold: 0.05, rootMargin: "0px 0px 60px 0px" });
     groups.forEach(function(g){
       document.querySelectorAll(g[0]).forEach(function(el){
         if (el.classList.contains("rv")) return;
@@ -429,6 +456,14 @@
       return true;
     };
     window.vtJump = flatJump;
+    // Kurz nach dem Laden die unteren Abschnitte in Leerlaufzeiten nacheinander vorberechnen: spart Ladezeit am Anfang
+    // und das erste Scrollen läuft trotzdem ohne Ruckler
+    var idle = window.requestIdleCallback || function(f){ return setTimeout(f, 120); };
+    addEventListener("load", function(){ setTimeout(function(){
+      var rest = flatSecs.slice(1);
+      var next = function(){ var x = rest.shift(); if (!x) return; x.style.contentVisibility = "visible"; idle(next, { timeout: 1500 }); };
+      idle(next, { timeout: 1500 });
+    }, 900); });
     document.addEventListener("click", function(ev){
       var a = ev.target.closest && ev.target.closest('a[href^="#"]'); if (!a || ev.defaultPrevented) return;
       var id = a.getAttribute("href").slice(1);

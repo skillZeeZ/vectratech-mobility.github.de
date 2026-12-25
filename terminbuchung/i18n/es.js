@@ -1,6 +1,11 @@
 // Buchungsseite (es) – automatisch erzeugt aus der Übersetzung; Texte hier direkt anpassen.
 window.I18N = window.I18N || {};
 window.I18N.es = {
+  "preSel": "Estás reservando",
+  "otherSvc": "Elegir otro servicio",
+  "quickTitle": "Próximas citas libres",
+  "guar": "Te devolvemos el dinero si la instalación no es técnicamente posible en tu BMW.",
+  "reqUsb": "Para iDrive 3 y 4 también necesitas una memoria USB vacía de hasta 32 GB.",
   "rvMini": "Ver {n} reseñas de clientes",
   "rvMini1": "Ver 1 reseña de cliente",
   "withdrawalShort": "Derecho de desistimiento",
@@ -54,7 +59,7 @@ window.I18N.es = {
   "manage": "Gestionar reserva",
   "eyebrow": "Reserva de citas online",
   "h1a": "Tu cita.",
-  "h1b": "En tres clics.",
+  "h1b": "En dos minutos.",
   "sub": "Elige un día, coge una franja libre de 60 minutos y listo.",
   "step1": "Fecha",
   "step2": "Hora",
@@ -79,7 +84,7 @@ window.I18N.es = {
   ],
   "chooseService": "Elige un servicio *",
   "vin": "Número de bastidor (VIN) *",
-  "vinHint": "17 caracteres; lo encuentras en el permiso de circulación (campo E).",
+  "vinHint": "17 caracteres; lo encuentras en el permiso de circulación (campo E). O abajo en el parabrisas.",
   "chooseLocation": "¿Dónde quieres hacer la instalación? *",
   "locRemote": "En remoto",
   "locRemoteSub": "Online por acceso remoto, en todo el mundo",

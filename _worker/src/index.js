@@ -19,10 +19,10 @@ const CONFIG = {
   // base: Kombi aus Store-Installation + Remote Start (auf der Seite ein Häkchen unter der Store-Leistung)
   // noteKey: Hinweis unter der Leistung auf der Buchungsseite · mailNote: Hinweis hinter der Leistung in Mails
   services: {
-    // CarPlay & Android Auto für ältere BMW: gleicher Ablauf wie Remote Start (Anfrage → VIN prüfen → Freigabe → Zahlung)
-    carplay_id3_6: { label: 'CarPlay & Android Auto für iDrive 3 bis 6 (CIC, NBT, NBT EVO)', price: 79, needsVin: true, request: true,
-      note: 'Wir prüfen vorab anhand der VIN, ob dein BMW kompatibel ist. Bei iDrive 5 und 6 muss CarPlay schon freigeschaltet sein. Bezahlt wird erst nach unserer Bestätigung',
-      noteEn: 'We check compatibility using your VIN first. With iDrive 5 and 6, CarPlay must already be activated. You only pay after we confirm', noteKey: 'noteCarplay', reqKey: 'requirementsCarplay' },
+    // CarPlay & Android Auto für ältere BMW: feste Buchung mit Zahlung wie die Store-Leistungen (VIN Pflicht, damit wir vor dem Termin prüfen können)
+    carplay_id3_6: { label: 'CarPlay & Android Auto für iDrive 3 bis 6 (CIC, NBT, NBT EVO)', price: 79, needsVin: true,
+      note: "Bei iDrive 5 und 6 muss CarPlay schon freigeschaltet sein, bei iDrive 3 geht es nur mit dem 8,8-Zoll-Bildschirm. Passt dein BMW nicht, bekommst du dein Geld zurück",
+      noteEn: "With iDrive 5 and 6, CarPlay must already be activated; with iDrive 3 it only works with the 8.8-inch screen. If your BMW isn't compatible, you get your money back", noteKey: 'noteCarplay', reqKey: 'requirementsCarplay' },
     mgu_standard: { label: 'Installation MGU-Store inkl. CarPlay & Android Auto Standard View', price: 89 },
     mgu_fullscreen: { label: 'Installation MGU-Store inkl. CarPlay & Android Auto Fullscreen View (nur iDrive 7)', price: 119, needsVin: true, lc: true },
     fullscreen_only: { label: 'Freischaltung CarPlay & Android Auto Fullscreen View (nur iDrive 7)', price: 45, needsVin: true, lc: true,
@@ -316,7 +316,7 @@ function localTimeText(b, L) {
 const langParam = (b) => (b.lang && b.lang !== 'de' && LANGS.includes(b.lang) ? `&lang=${b.lang}` : '');
 const manageUrl = (env, b) => (env.PUBLIC_URL ? `${env.PUBLIC_URL}?code=${b.code}${langParam(b)}` : '');
 // Fassung der AGB (agb.html), wird pro Online-Buchung in bookings.terms_version gespeichert. Bei Änderung der AGB anpassen.
-const TERMS_VERSION = '2026-12-19';
+const TERMS_VERSION = '2026-12-25';
 const termsUrl = (L) => 'https://vectratech.de/agb.html' + (L === 'de' ? '' : '#en');
 const bindingText = (lang) => m(lang, 'binding', { h: CONFIG.rescheduleCutoffHours });
 // Zusatz je Leistung (reqKey), z. B. USB-Stick bei CarPlay für iDrive 3 und 4
@@ -479,17 +479,14 @@ const msgLines = (L, msg) => (msg ? `${m(L, 'lblOurMessage')}:\n${msg}\n\n` : ''
 const RS_REMOVED = 'Remote Start herausgenommen';
 const rsRemoved = (rows) => rows.some((r) => String(r.admin_note || '').includes(RS_REMOVED));
 // Anfrage eingegangen: Kunde (noch nichts zu zahlen), Inhaber (VIN prüfen) und Push
-// Remote Start einzeln oder als Kombi (base) – alles andere mit request ist CarPlay für iDrive 3 bis 6
-const isRs = (b) => b.service === 'remote_start' || Boolean(CONFIG.services[b.service]?.base);
 function notifyRequest(env, rows, origin) {
   const b = rows[0], n = rows.length;
-  const what = [rows.some(isRs) && 'Remote Start', rows.some((r) => r.service === 'carplay_id3_6') && 'CarPlay iDrive 3–6'].filter(Boolean).join(' + ') || 'Buchung';
   return sendMails(env, [
     customerMail(env, b, bilingual(b, (L) => m(L, 'subjRequest'),
-      (L) => `${greet(b, L)}\n\n${m(L, (n > 1 ? 'introRequestMulti' : 'introRequest') + (rows.some(isRs) ? '' : 'Cp'), { n })}\n\n${detailsFor(env, rows, origin, L, 'request')}\n\n${bye(L)}`)),
-    { to: ownerEmail(env), replyTo: b.email, subject: `Neue Anfrage (${what}, VIN prüfen): ${b.name} – ${whenText(b)}`,
+      (L) => `${greet(b, L)}\n\n${m(L, n > 1 ? 'introRequestMulti' : 'introRequest', { n })}\n\n${detailsFor(env, rows, origin, L, 'request')}\n\n${bye(L)}`)),
+    { to: ownerEmail(env), replyTo: b.email, subject: `Neue Anfrage (Remote Start, VIN prüfen): ${b.name} – ${whenText(b)}`,
       text: `Neue Anfrage – noch nicht bezahlt. Bitte die VIN prüfen und im Admin „Freigeben“ (Kunde bekommt den Zahlungslink) oder „Absagen“ wählen.\n\n${rows.map((r, i) => (n > 1 ? `── Fahrzeug ${i + 1} ──\n` : '') + ownerDetails(r)).join('\n\n')}` },
-  ]).finally(() => pushOwner(env, { title: `🔎 Anfrage ${what}: ${b.name}${n > 1 ? ` (${n} Fahrzeuge)` : ''}`, body: 'VIN prüfen · ' + rows.map(pushWhen).join(' | ') + (b.visitor ? ' · 👤 ' + b.visitor : ''), tag: 'r-' + b.code }));
+  ]).finally(() => pushOwner(env, { title: `🔎 Anfrage Remote Start: ${b.name}${n > 1 ? ` (${n} Fahrzeuge)` : ''}`, body: 'VIN prüfen · ' + rows.map(pushWhen).join(' | ') + (b.visitor ? ' · 👤 ' + b.visitor : ''), tag: 'r-' + b.code }));
 }
 // Freigegeben: Kunde soll bis zur Frist bezahlen; fest gebucht (Bestätigungsmail) wird erst mit der Zahlung
 function notifyApproved(env, rows, origin, msg = '') {
