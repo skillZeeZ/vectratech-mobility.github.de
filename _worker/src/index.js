@@ -23,8 +23,8 @@ const CONFIG = {
   services: {
     // CarPlay & Android Auto für ältere BMW: feste Buchung mit Zahlung wie die Store-Leistungen (VIN Pflicht, damit wir vor dem Termin prüfen können)
     carplay_id3_6: { label: 'CarPlay & Android Auto für iDrive 3 bis 6 (CIC, NBT, NBT EVO)', price: 79, needsVin: true,
-      note: "Bei iDrive 5 und 6 muss CarPlay schon freigeschaltet sein, bei iDrive 3 geht es nur mit dem 8,8-Zoll-Bildschirm. Passt dein BMW nicht, bekommst du dein Geld zurück",
-      noteEn: "With iDrive 5 and 6, CarPlay must already be activated; with iDrive 3 it only works with the 8.8-inch screen. If your BMW isn't compatible, you get your money back", noteKey: 'noteCarplay', reqKey: 'requirementsCarplay' },
+      note: "Ist CarPlay bei iDrive 5 oder 6 noch nicht freigeschaltet, machen wir das ohne Aufpreis mit. Bei iDrive 3 geht es nur mit dem 8,8-Zoll-Bildschirm. Passt dein BMW nicht, bekommst du dein Geld zurück",
+      noteEn: "If CarPlay isn't activated yet on iDrive 5 or 6, we do that too, at no extra cost. With iDrive 3 it only works with the 8.8-inch screen. If your BMW isn't compatible, you get your money back", noteKey: 'noteCarplay', reqKey: 'requirementsCarplay' },
     mgu_standard: { label: 'Installation MGU-Store inkl. CarPlay & Android Auto Standard View', price: 89 },
     mgu_fullscreen: { label: 'Installation MGU-Store inkl. CarPlay & Android Auto Fullscreen View (nur iDrive 7)', price: 119, needsVin: true, lc: true },
     fullscreen_only: { label: 'Freischaltung CarPlay & Android Auto Fullscreen View (nur iDrive 7)', price: 45, needsVin: true, lc: true,
@@ -321,7 +321,7 @@ function localTimeText(b, L) {
 const langParam = (b) => (b.lang && b.lang !== 'de' && LANGS.includes(b.lang) ? `&lang=${b.lang}` : '');
 const manageUrl = (env, b) => (env.PUBLIC_URL ? `${env.PUBLIC_URL}?code=${b.code}${langParam(b)}` : '');
 // Fassung der AGB (agb.html), wird pro Online-Buchung in bookings.terms_version gespeichert. Bei Änderung der AGB anpassen.
-const TERMS_VERSION = '2026-12-25';
+const TERMS_VERSION = '2026-12-26';
 const termsUrl = (L) => 'https://vectratech.de/agb.html' + (L === 'de' ? '' : '#en');
 // Letzte Zeile der Buchungsdaten: hängen AGB und Widerrufsbelehrung als PDF an (Vertragsbestätigung, § 312f Abs. 2 BGB), reicht der kurze Hinweis, sonst Link zu den AGB
 const termsLine = (L, attached) => (attached ? m(L, 'legalAttached') : `${m(L, 'lblTerms')}: ${termsUrl(L)}`);
