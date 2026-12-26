@@ -16,6 +16,7 @@ const CONFIG = {
   minLeadMinutes: 3 * 60, // Standard-Vorlaufzeit (frühester buchbarer Termin ab jetzt); im Admin änderbar (Tabelle settings)
   timezone: 'Europe/Berlin',
   // Buchbare Leistungen (id -> Text + Preis in €). Die ids werden gespeichert, also nicht nachträglich umbenennen.
+  // Ein neuer Preis gilt nur für neue Buchungen: Der Listenpreis wird bei der Buchung festgeschrieben (list_price).
   // needsVin: VIN Pflicht · lc: bekommt nach Zahlung die LiveCockpit-Freischaltung (Fullscreen View)
   // request: wird erst als Anfrage gebucht (Status 'anfrage'): wir prüfen die VIN, bezahlt wird erst nach der Freigabe
   // base: Kombi aus Store-Installation + Remote Start (auf der Seite ein Häkchen unter der Store-Leistung)
@@ -29,13 +30,13 @@ const CONFIG = {
     mgu_fullscreen: { label: 'Installation MGU-Store inkl. CarPlay & Android Auto Fullscreen View (nur iDrive 7)', price: 119, needsVin: true, lc: true },
     fullscreen_only: { label: 'Freischaltung CarPlay & Android Auto Fullscreen View (nur iDrive 7)', price: 45, needsVin: true, lc: true,
       note: 'Voraussetzung: MGU-Store ist bereits installiert', noteEn: 'Requires MGU-Store to be installed already', noteKey: 'noteMguStore', mailNote: 'noteMguStore' },
-    // Remote Start (Motor-Fernstart), nur BMW G-Reihe mit Benzinmotor (und nicht alle): einzeln 299 €, zusammen mit einer Store-Installation 150 € Aufpreis
+    // Remote Start (Motor-Fernstart), nur BMW G-Reihe mit Benzinmotor (und nicht alle): einzeln 299 €, zusammen mit der Store-Installation insgesamt 329 € (Standard) bzw. 350 € (Fullscreen)
     remote_start: { label: 'Remote Start (nur BMW G-Reihe, Benziner)', price: 299, needsVin: true, request: true,
       note: 'Nur Benziner der G-Reihe, aber auch nicht alle – wir prüfen vorab anhand der VIN, ob dein BMW kompatibel ist. Bezahlt wird erst nach unserer Bestätigung',
       noteEn: 'Petrol G series only, and not all of them – we check compatibility using your VIN first. You only pay after we confirm', noteKey: 'noteRemoteStart' },
-    mgu_standard_rs: { label: 'Installation MGU-Store inkl. CarPlay & Android Auto Standard View + Remote Start (nur G-Reihe, Benziner)', price: 89 + 150,
+    mgu_standard_rs: { label: 'Installation MGU-Store inkl. CarPlay & Android Auto Standard View + Remote Start (nur G-Reihe, Benziner)', price: 329,
       needsVin: true, request: true, base: 'mgu_standard' },
-    mgu_fullscreen_rs: { label: 'Installation MGU-Store inkl. CarPlay & Android Auto Fullscreen View (nur iDrive 7) + Remote Start (nur G-Reihe, Benziner)', price: 119 + 150,
+    mgu_fullscreen_rs: { label: 'Installation MGU-Store inkl. CarPlay & Android Auto Fullscreen View (nur iDrive 7) + Remote Start (nur G-Reihe, Benziner)', price: 350,
       needsVin: true, lc: true, request: true, base: 'mgu_fullscreen' },
   },
   rescheduleCutoffHours: 24, // Kunden können bis so viele Stunden vor dem Termin selbst verschieben
@@ -76,8 +77,10 @@ async function loadCoupon(env, code) {
   return r;
 }
 const bookingDiscount = (b) => (b.coupon && b.coupon_service === b.service ? Number(b.coupon_discount) || 0 : 0);
+// Listenpreis dieser Buchung: bei der Buchung festgeschrieben (list_price, price_service). Wechselt die Leistung, gilt der aktuelle Preis
+const listPrice = (b) => (b.list_price != null && b.price_service === b.service ? Number(b.list_price) : servicePrice(b.service));
 // Preis dieser Buchung (Listenpreis abzüglich Gutschein) – Grundlage für Zahlung, Mails, Admin und Statistik
-const bookingPrice = (b) => Math.max(0, servicePrice(b.service) - bookingDiscount(b));
+const bookingPrice = (b) => Math.max(0, listPrice(b) - bookingDiscount(b));
 const euro = (n) => `${Number.isInteger(Number(n)) ? Number(n) : Number(n).toFixed(2).replace('.', ',')} €`;
 const SESSION_MS = 12 * 3_600_000;
 // anfrage: Remote-Start-Anfrage, Slot blockiert, noch nicht bezahlbar (erst nach Freigabe im Admin → reserviert mit approved_at)
@@ -1401,10 +1404,11 @@ const publicBooking = (b, env, origin, rows = null) => {
 };
 const byCode = (env, code) => env.DB.prepare('SELECT * FROM bookings WHERE code = ?').bind(code).first();
 const insertStmt = (env, b) => env.DB.prepare(
-  'INSERT INTO bookings (code, date, hour, name, email, phone, note, created_at, status, service, vin, lang, location, pay_method, street, zip, city, state, country, tz, terms_version, coupon, coupon_discount, coupon_service, group_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  'INSERT INTO bookings (code, date, hour, name, email, phone, note, created_at, status, service, vin, lang, location, pay_method, street, zip, city, state, country, tz, terms_version, coupon, coupon_discount, coupon_service, group_code, list_price, price_service) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
 ).bind(b.code, b.date, b.hour, b.name, b.email, b.phone || null, b.note || null, b.created_at || new Date().toISOString(), b.status,
   b.service || null, b.vin || null, b.lang || null, b.location || null, b.pay_method || null,
-  b.street || null, b.zip || null, b.city || null, b.state || null, b.country || null, b.tz || null, b.terms_version || null, b.coupon || null, b.coupon_discount || null, b.coupon_service || null, b.group_code || null);
+  b.street || null, b.zip || null, b.city || null, b.state || null, b.country || null, b.tz || null, b.terms_version || null, b.coupon || null, b.coupon_discount || null, b.coupon_service || null, b.group_code || null,
+  b.service ? servicePrice(b.service) : null, b.service || null);
 const insertBooking = (env, b) => insertStmt(env, b).run();
 
 // ── Mehrere Fahrzeuge in einer Buchung ──
@@ -2109,9 +2113,10 @@ async function handle(req, env, ctx) {
       };
       try {
         await env.DB.prepare(
-          'INSERT INTO bookings (code, date, hour, name, email, phone, note, created_at, status, service, vin, lang, location, pay_method, street, zip, city, state, country, tz, payment_status, paid_at, reminder_sent, admin_note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+          'INSERT INTO bookings (code, date, hour, name, email, phone, note, created_at, status, service, vin, lang, location, pay_method, street, zip, city, state, country, tz, payment_status, paid_at, reminder_sent, admin_note, list_price, price_service) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         ).bind(b.code, b.date, b.hour, b.name, b.email, b.phone || null, b.note || null, b.created_at, b.status, b.service, b.vin, b.lang, b.location, b.pay_method,
-          b.street || null, b.zip || null, b.city || null, b.state, b.country, b.tz, b.payment_status, b.paid_at, b.reminder_sent, b.admin_note).run();
+          b.street || null, b.zip || null, b.city || null, b.state, b.country, b.tz, b.payment_status, b.paid_at, b.reminder_sent, b.admin_note,
+          b.service ? servicePrice(b.service) : null, b.service || null).run();
       } catch (e) {
         if (String(e.message).includes('UNIQUE')) return json(409, { error: 'Dieser Slot wurde gerade belegt.' });
         throw e;
