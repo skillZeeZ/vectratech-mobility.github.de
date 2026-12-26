@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-25",
+ "updated": "2026-12-26",
  "count": 35,
  "apps": [
   {
@@ -330,7 +330,7 @@
   {
    "id": "jap_ridetube",
    "title": "RideTube",
-   "version": "0.7.4",
+   "version": "0.7.5",
    "hmi": [
     "ID7"
    ],
