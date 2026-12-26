@@ -1293,9 +1293,10 @@ async function bookingsCsv(env, from, to) {
   return { csv: csvFile([header, ...rows]), count: rows.length, sum: 0 };
 }
 
-// Einnahmen für die Buchhaltung: eine Zeile je eingegangener Zahlung, Zeitraum nach Zahlungsdatum (Berliner Zeit).
+// Zahlungsliste: eine Zeile je eingegangener Zahlung mit Zahlungstag (Berliner Zeit) – Grundlage für CSV „Einnahmen“ UND Statistik.
 // Online-Checkout (eine Zeile je Zahlung, auch für mehrere Fahrzeuge), vor Ort kassiert, Zahlungslinks, auch später stornierte Buchungen.
-async function incomeCsv(env, from, to) {
+// parts: Anteil je Fahrzeug bzw. Link (gone = Buchung inzwischen storniert, zählt nicht in der Statistik)
+async function paymentLedger(env) {
   const all = (q) => env.DB.prepare(q).all().then((r) => r.results || []);
   const [bs, cs, xs] = await Promise.all([
     all("SELECT * FROM bookings WHERE status != 'blockiert'"),
@@ -1307,9 +1308,10 @@ async function incomeCsv(env, from, to) {
   for (const c of cs) { const s = snap(c); info.set(c.code, { name: c.name || s.name, service: c.service || s.service, country: s.country, date: c.date, gone: c.reason }); }
   for (const b of bs) info.set(b.code, b);
   const lines = [], byCheckout = new Map();
-  const line = (o) => { const l = { amount: 0, codes: [], dates: [], services: [], coupons: [], notes: [], ...o }; lines.push(l); return l; };
+  const line = (o) => { const l = { amount: 0, codes: [], dates: [], services: [], coupons: [], notes: [], parts: [], ...o }; lines.push(l); return l; };
   const attach = (l, b, amount, note) => {
     l.amount = r2(l.amount + amount);
+    l.parts.push({ service: b.service || '–', amount, gone: Boolean(note) });
     if (!l.codes.includes(b.code)) { l.codes.push(b.code); l.dates.push(b.date); l.services.push(serviceLabel(b.service) || b.service || ''); }
     const d = bookingDiscount(b);
     if (d) l.coupons.push(`${b.coupon} (−${csvEur(d)} €)`);
@@ -1324,15 +1326,15 @@ async function incomeCsv(env, from, to) {
       const exact = onlineAtExact(b, onsite);
       let l = b.checkout_id ? byCheckout.get(b.checkout_id) : null;
       if (!l) {
-        l = line({ at: exact ? b.paid_at : b.approved_at || b.created_at, approx: !exact, fallback: b.date, via: providerName(b.checkout_id),
+        l = line({ at: exact ? b.paid_at : b.approved_at || b.created_at, approx: !exact, fallback: b.date, src: 'online', via: providerName(b.checkout_id),
           kind: isDeposit(b) ? 'Anzahlung online' : 'Online-Zahlung', ref: b.checkout_id || '', name: b.name, country: b.country });
         if (b.checkout_id) byCheckout.set(b.checkout_id, l);
       } else if (l.approx && exact) { l.at = b.paid_at; l.approx = false; }
       attach(l, b, online, note);
     }
     const base = { at: b.paid_at, fallback: b.date, name: b.name, country: b.country };
-    if (onsite > 0) attach(line({ ...base, via: b.onsite_tx ? 'SumUp (Tap to Pay)' : 'vor Ort (bar/Karte)', kind: online > 0 ? 'Restzahlung vor Ort' : 'Zahlung vor Ort', ref: b.onsite_tx || '' }), b, onsite, note);
-    if (rest > 0) attach(line({ ...base, via: 'nicht erfasst', kind: 'als bezahlt markiert', ref: '' }), b, rest, note);
+    if (onsite > 0) attach(line({ ...base, src: 'onsite', via: b.onsite_tx ? 'SumUp (Tap to Pay)' : 'vor Ort (bar/Karte)', kind: online > 0 ? 'Restzahlung vor Ort' : 'Zahlung vor Ort', ref: b.onsite_tx || '' }), b, onsite, note);
+    if (rest > 0) attach(line({ ...base, src: 'manual', via: 'nicht erfasst', kind: 'als bezahlt markiert', ref: '' }), b, rest, note);
   };
   for (const b of bs) {
     if (!isSettled(b)) continue;
@@ -1349,18 +1351,22 @@ async function incomeCsv(env, from, to) {
   }
   for (const x of xs) {
     const b = info.get(x.booking_code) || {};
-    const l = line({ at: x.paid_at || x.created_at, fallback: x.date || b.date, via: x.provider || providerName(x.checkout_id),
+    const l = line({ at: x.paid_at || x.created_at, fallback: x.date || b.date, src: 'extra', via: x.provider || providerName(x.checkout_id),
       kind: x.title ? `Zahlungslink: ${x.title}` : 'Zahlungslink', ref: x.checkout_id || '', name: b.name || '', country: b.country || '' });
-    l.amount = r2(Number(x.amount) || 0); l.codes.push(x.booking_code); l.dates.push(x.date || b.date || '');
+    l.amount = r2(Number(x.amount) || 0); l.parts.push({ service: '__extra', amount: l.amount }); l.codes.push(x.booking_code); l.dates.push(x.date || b.date || '');
     if (b.service) l.services.push(serviceLabel(b.service) || b.service);
     if (b.gone) l.notes.push(`Buchung ${b.gone}`);
   }
   const out = [];
   for (const l of lines) {
     const a = berlinAt(l.at), ymd = a?.ymd || l.fallback || '';
-    if (!(l.amount > 0) || !ymd || (from && ymd < from) || (to && ymd > to)) continue;
-    out.push({ ymd, time: a?.time || '', l, guess: !a });
+    if (l.amount > 0 && ymd) out.push({ ymd, time: a?.time || '', l, guess: !a });
   }
+  return { bookings: bs, restLinks, payments: out };
+}
+// Einnahmen für die Buchhaltung: Zahlungsliste im Zeitraum (nach Zahlungsdatum)
+async function incomeCsv(env, from, to) {
+  const out = (await paymentLedger(env)).payments.filter(({ ymd }) => (!from || ymd >= from) && (!to || ymd <= to));
   out.sort((p, q) => (p.ymd + p.time).localeCompare(q.ymd + q.time));
   const header = ['Zahlungsdatum', 'Uhrzeit', 'Betrag (€)', 'Zahlungsweg', 'Art', 'Referenz', 'Buchung', 'Termin', 'Leistung', 'Kunde', 'Land', 'Gutschein', 'Hinweis'];
   const rows = out.map(({ ymd, time, l, guess }) => [fmtDE(ymd), time, csvEur(l.amount), l.via, l.codes.length > 1 ? `${l.kind} (${l.codes.length} Fahrzeuge)` : l.kind,
@@ -1424,9 +1430,20 @@ function bucketOf(ymd, group) {
   if (group === 'week') { const d = ymdUTC(ymd); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return fmtYMD(d); } // Montag der Woche
   return ymd;
 }
-// Umsatz = tatsächlich eingegangen (online + vor Ort), zugeordnet nach Termindatum. Bezahlte Aufträge ohne
+// Kauftag: Tag der Online-Zahlung; ist der nicht (mehr) genau gespeichert oder wird vor Ort bezahlt, der Tag der Freigabe bzw. Buchung
+const boughtDay = (b) => berlinAt(onlinePaid(b) > 0 && onlineAtExact(b, Number(b.onsite_amount) || 0) ? b.paid_at : b.approved_at || b.created_at)?.ymd || b.date;
+const cancelBoughtDay = (c) => berlinAt(c.created_at)?.ymd || c.date;
+// Nichts hängt am Termin: Aufträge (auch stornierte) zählen am Kauftag, Umsatz = tatsächlich eingegangen, am Tag der Zahlung
+// (gleiche Zahlungsliste wie der CSV-Export, ohne inzwischen stornierte Buchungen). Bezahlte Aufträge ohne
 // Zahlungsquelle (manuell angelegt, vor Ort vor dem 16.12.2026 abgehakt) zählen als „ohne Zuordnung“.
-function buildStats(rows, cancels, from, to, group, today, extras = []) {
+function buildStats({ bookings, restLinks, payments }, cancels, from, to, group, today) {
+  const isOrder = (b) => b.status !== 'reserviert' && b.status !== 'anfrage'; // unbezahlte Reservierung/Anfrage: noch kein Auftrag
+  if (from === 'auto') { // „Gesamt“: ganze Monate vom ersten Kauf bis heute
+    const days = [today, ...bookings.filter(isOrder).map(boughtDay), ...payments.map((x) => x.ymd), ...cancels.map(cancelBoughtDay)].sort();
+    const z = days[days.length - 1];
+    from = days[0].slice(0, 8) + '01'; to = fmtYMD(new Date(Date.UTC(+z.slice(0, 4), +z.slice(5, 7), 0)));
+  }
+  const within = (ymd) => ymd >= from && ymd <= to;
   const keys = [];
   for (let d = ymdUTC(from), end = ymdUTC(to); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
     const k = bucketOf(fmtYMD(d), group);
@@ -1434,39 +1451,42 @@ function buildStats(rows, cancels, from, to, group, today, extras = []) {
   }
   const blank = () => ({ erledigt: 0, offen: 0, nicht_erschienen: 0, reserviert: 0, storniert: 0, abgelaufen: 0, revenue: 0 });
   const series = Object.fromEntries(keys.map((k) => [k, blank()]));
-  const t = { ...blank(), total: 0, open_amount: 0, missed_amount: 0, online_stripe: 0, online_sumup: 0, onsite: 0, unassigned: 0,
+  const t = { ...blank(), total: 0, order_value: 0, open_amount: 0, missed_amount: 0, online_stripe: 0, online_sumup: 0, onsite: 0, unassigned: 0,
     cancelled_paid: 0, vorort: 0, remote: 0 };
   const bySvc = {};
-  for (const b of rows) {
-    const st = STATUSES.includes(b.status) ? b.status : 'offen';
-    const s = series[bucketOf(b.date, group)];
-    if (st === 'reserviert' || st === 'anfrage') { t.reserviert++; if (s) s.reserviert++; continue; } // unbezahlte Reservierung/Anfrage: noch kein Auftrag
-    const price = bookingPrice(b), paid = paidTotal(b), online = Math.min(onlinePaid(b), paid);
-    const onsite = Math.min(Number(b.onsite_amount) || 0, paid - online);
-    t[st]++; t.total++; t.revenue += paid;
-    if (s) { s[st]++; s.revenue += paid; }
-    if (online) t[providerName(b.checkout_id) === 'Stripe' ? 'online_stripe' : 'online_sumup'] += online;
-    t.onsite += onsite; t.unassigned += paid - online - onsite;
-    if (st === 'nicht_erschienen') t.missed_amount += price - paid; else t.open_amount += price - paid;
-    const sv = (bySvc[b.service || '–'] ||= { label: serviceLabel(b.service) || 'ohne Leistung', count: 0, done: 0, revenue: 0 });
-    sv.count++; if (st === 'erledigt') sv.done++; sv.revenue += paid;
+  const svcOf = (id) => (bySvc[id] ||= { label: id === '__extra' ? 'Zahlungslinks (eigener Betrag)' : serviceLabel(id) || 'ohne Leistung', count: 0, done: 0, revenue: 0 });
+  for (const b of bookings) { // Aufträge am Kauftag
+    const day = boughtDay(b);
+    if (!within(day)) continue;
+    const st = STATUSES.includes(b.status) ? b.status : 'offen', s = series[bucketOf(day, group)];
+    if (!isOrder(b)) { t.reserviert++; s.reserviert++; continue; }
+    const price = bookingPrice(b), linked = restLinks.get(b.code) || 0;
+    const open = Math.max(0, price - linked - splitPaid(paidTotal(b), onlinePaid(b), b.onsite_amount, linked).direct);
+    t[st]++; t.total++; t.order_value += price; s[st]++;
+    if (st === 'nicht_erschienen') t.missed_amount += open; else t.open_amount += open;
+    const sv = svcOf(b.service || '–');
+    sv.count++; if (st === 'erledigt') sv.done++;
     if (b.location === 'vorort' || b.location === 'remote') t[b.location]++;
   }
-  for (const x of extras) { // Zahlungslinks mit eigenem Betrag: Umsatz am Termindatum der Buchung
-    const amt = Number(x.amount) || 0, s = series[bucketOf(x.date, group)];
-    t.revenue += amt; if (s) s.revenue += amt;
-    t[x.provider === 'Stripe' ? 'online_stripe' : 'online_sumup'] += amt;
-    const sv = (bySvc['__extra'] ||= { label: 'Zahlungslinks (eigener Betrag)', count: 0, done: 0, revenue: 0 });
-    sv.count++; sv.done++; sv.revenue += amt;
+  for (const { ymd, l } of payments) { // Umsatz am Tag der Zahlung
+    if (!within(ymd)) continue;
+    for (const p of l.parts) {
+      if (p.gone) continue;
+      t.revenue += p.amount; series[bucketOf(ymd, group)].revenue += p.amount;
+      t[l.src === 'onsite' ? 'onsite' : l.src === 'manual' ? 'unassigned' : l.via === 'Stripe' ? 'online_stripe' : 'online_sumup'] += p.amount;
+      const sv = svcOf(p.service);
+      sv.revenue += p.amount; if (p.service === '__extra') { sv.count++; sv.done++; }
+    }
   }
   for (const c of cancels) {
+    const day = cancelBoughtDay(c);
+    if (!within(day)) continue;
     const k = c.reason === 'abgelaufen' || c.reason === 'abgelehnt' ? 'abgelaufen' : 'storniert'; // abgelehnte Anfrage: nie ein Auftrag
-    t[k]++;
-    const s = series[bucketOf(c.date, group)]; if (s) s[k]++;
+    t[k]++; series[bucketOf(day, group)][k]++;
     if (k === 'storniert') t.cancelled_paid += Number(c.paid_amount) || 0;
   }
   const r2 = (n) => Math.round(n * 100) / 100;
-  for (const k of ['revenue', 'open_amount', 'missed_amount', 'online_stripe', 'online_sumup', 'onsite', 'unassigned', 'cancelled_paid']) t[k] = r2(t[k]);
+  for (const k of ['revenue', 'order_value', 'open_amount', 'missed_amount', 'online_stripe', 'online_sumup', 'onsite', 'unassigned', 'cancelled_paid']) t[k] = r2(t[k]);
   return { from, to, group, today, totals: t,
     byService: Object.values(bySvc).sort((a, c) => c.revenue - a.revenue).map((x) => ({ ...x, revenue: r2(x.revenue) })),
     series: keys.map((k) => ({ key: k, ...series[k], revenue: r2(series[k].revenue) })) };
@@ -2191,11 +2211,11 @@ async function handle(req, env, ctx) {
       return imgResponse(row, 'private, no-store');
     }
 
-    // Storno-Historie: archivierte Aufträge im Zeitraum (nach Termindatum), mit Kontaktdaten bei Admin-Stornos
+    // Storno-Historie: archivierte Aufträge im Zeitraum (nach Kauftag wie die Statistik), mit Kontaktdaten bei Admin-Stornos
     if (p === '/api/admin/cancellations' && req.method === 'GET') {
       const from = url.searchParams.get('from') || '0000-01-01', to = url.searchParams.get('to') || '9999-12-31';
-      const { results } = await env.DB.prepare('SELECT * FROM cancellations WHERE date >= ? AND date <= ? ORDER BY date DESC, hour DESC LIMIT 500').bind(from, to).all();
-      return json(200, { cancellations: results.map((c) => {
+      const { results } = await env.DB.prepare('SELECT * FROM cancellations ORDER BY date DESC, hour DESC').all();
+      return json(200, { cancellations: results.filter((c) => { const d = cancelBoughtDay(c); return d >= from && d <= to; }).slice(0, 500).map((c) => {
         let s = {};
         try { s = c.snapshot ? JSON.parse(c.snapshot) : {}; } catch { /* leer */ }
         return { code: c.code, date: c.date, hour: c.hour, name: c.name, service: serviceLabel(c.service) || c.service, price: c.price, reason: c.reason,
@@ -2205,24 +2225,16 @@ async function handle(req, env, ctx) {
       }) });
     }
 
-    // Statistik: Aufträge und Umsatz (tatsächlich eingegangen) im Zeitraum, zugeordnet nach Termindatum
+    // Statistik: Aufträge (nach Kauftag) und Umsatz (nach Zahlungstag) im Zeitraum; from=auto: „Gesamt“
     if (p === '/api/admin/stats' && req.method === 'GET') {
-      let from = url.searchParams.get('from') || '', to = url.searchParams.get('to') || '';
-      if (from === 'auto') { // „Gesamt“: vom ersten bis zum letzten Auftrag (auch künftige, schon bezahlte Termine)
-        const r = await env.DB.prepare("SELECT MIN(date) AS a, MAX(date) AS z FROM bookings WHERE status NOT IN ('blockiert', 'reserviert', 'anfrage')").first();
-        const today = todayYMD(), a = r?.a && r.a < today ? r.a : today, z = r?.z && r.z > today ? r.z : today;
-        from = a.slice(0, 8) + '01'; to = fmtYMD(new Date(Date.UTC(+z.slice(0, 4), +z.slice(5, 7), 0)));
-      }
+      const from = url.searchParams.get('from') || '', to = url.searchParams.get('to') || '';
       const group = ['day', 'week', 'month'].includes(url.searchParams.get('group')) ? url.searchParams.get('group') : 'day';
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) return json(400, { error: 'Ungültiger Zeitraum.' });
-      if ((ymdUTC(to) - ymdUTC(from)) / 86_400_000 > 3660) return json(400, { error: 'Zeitraum zu lang.' });
-      const [bk, cx, ex] = await Promise.all([
-        env.DB.prepare("SELECT * FROM bookings WHERE date >= ? AND date <= ? AND status != 'blockiert'").bind(from, to).all(),
-        env.DB.prepare('SELECT * FROM cancellations WHERE date >= ? AND date <= ?').bind(from, to).all().catch(() => ({ results: [] })),
-        env.DB.prepare("SELECT x.amount, x.provider, COALESCE(b.date, x.date) AS date FROM extra_payments x LEFT JOIN bookings b ON b.code = x.booking_code WHERE x.status = 'bezahlt' AND COALESCE(b.date, x.date) >= ? AND COALESCE(b.date, x.date) <= ?")
-          .bind(from, to).all().catch(() => ({ results: [] })),
-      ]);
-      return json(200, buildStats(bk.results, cx.results, from, to, group, todayYMD(), ex.results));
+      if (from !== 'auto') {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) return json(400, { error: 'Ungültiger Zeitraum.' });
+        if ((ymdUTC(to) - ymdUTC(from)) / 86_400_000 > 3660) return json(400, { error: 'Zeitraum zu lang.' });
+      }
+      const [ledger, cx] = await Promise.all([paymentLedger(env), env.DB.prepare('SELECT date, created_at, reason, paid_amount FROM cancellations').all()]);
+      return json(200, buildStats(ledger, cx.results, from, to, group, todayYMD()));
     }
 
     if (p === '/api/admin/export.csv' && req.method === 'GET') {

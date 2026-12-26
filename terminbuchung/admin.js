@@ -1141,7 +1141,7 @@ $('#blockBtn').addEventListener('click', () => {
 $('#blockDate').addEventListener('change', loadBlockDay);
 $('#blockSave').addEventListener('click', saveBlock);
 // ───────── Statistik ─────────
-// Umsatz = tatsächlich eingegangen, nach Termindatum. Zwei getrennte Diagramme (Euro / Anzahl), keine Doppelachse.
+// Aufträge zählen am Kauftag, Umsatz am Tag der Zahlung (nicht am Termin). Zwei getrennte Diagramme (Euro / Anzahl), keine Doppelachse.
 const stState = { range: 'month', anchor: null };
 const eur = (n) => `${Number(n || 0).toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} €`;
 const ymdLocal = (d) => toYMD(d);
@@ -1214,7 +1214,7 @@ function renderStats2(d) {
   const t = d.totals;
   const tile = (label, value, sub, cls = '') => el('div', { className: `st-tile ${cls}` }, el('span', { textContent: label }), el('strong', { textContent: value }), ...(sub ? [el('small', { textContent: sub })] : []));
   const tiles = el('div', { className: 'st-tiles' },
-    tile('Umsatz eingegangen', eur(t.revenue), t.total ? `Ø ${eur(t.revenue / t.total)} pro Auftrag` : '', 'hero'),
+    tile('Umsatz eingegangen', eur(t.revenue), t.total && t.order_value != null ? `Ø Auftragswert ${eur(t.order_value / t.total)}` : '', 'hero'),
     tile('Aufträge', String(t.total), `${t.vorort} vor Ort · ${t.remote} remote`),
     tile('Abgeschlossen', String(t.erledigt), t.total ? `${Math.round((t.erledigt / t.total) * 100)} %` : ''),
     tile('Noch offen', String(t.offen), t.open_amount ? `${eur(t.open_amount)} noch zu zahlen` : 'alles bezahlt'),
@@ -1252,7 +1252,7 @@ function renderStats2(d) {
     c2.append(det);
     parts.push(el('div', { className: 'st-grid' }, c1, c2));
   }
-  parts.push(el('p', { className: 'st-note', textContent: 'Zuordnung nach Termindatum. Umsatz = tatsächlich eingegangene Zahlungen (Anzahlungen zählen, sobald bezahlt). Stornos und verfallene Reservierungen werden erst seit dem 16.12.2026 erfasst; unbezahlte Reservierungen zählen nicht als Auftrag.' }));
+  parts.push(el('p', { className: 'st-note', textContent: 'Aufträge zählen am Tag des Kaufs, Umsatz am Tag der Zahlung – der Termin spielt keine Rolle. Wer vor Ort zahlt, zählt als Auftrag am Buchungstag, das Geld an dem Tag, an dem du es kassierst. Stornos und verfallene Reservierungen werden erst seit dem 16.12.2026 erfasst; unbezahlte Reservierungen zählen nicht als Auftrag.' }));
   $('#sxBody').replaceChildren(...parts);
 }
 async function loadStats() {
