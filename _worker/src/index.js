@@ -1254,8 +1254,8 @@ function berlinAt(iso) {
 const deStamp = (iso) => { const a = berlinAt(iso); return a ? `${a.de} ${a.time}` : ''; };
 const CSV_STATUS = { anfrage: 'Anfrage (wartet auf Freigabe)', reserviert: 'reserviert (Zahlung offen)', offen: 'offen', erledigt: 'erledigt', nicht_erschienen: 'nicht erschienen' };
 const CSV_PAY = { online: 'online', anzahlung: 'Anzahlung online + Rest vor Ort', vorort: 'bar/Karte vor Ort' };
-// Anschrift in einer Zeile zum Kopieren in die Rechnung: „Straße Nr., PLZ Ort“ (Land hat eine eigene Spalte)
-const csvAddress = (b) => oneLine([String(b.street ?? '').trim().replace(/,+$/, ''), [b.zip, b.city, b.state].filter(Boolean).join(' ')].filter(Boolean).join(', '));
+// Anschrift für die Rechnung, je Feld eine Spalte: [Straße Nr., PLZ, Ort]; PLZ mit führender 0 als Text, sonst kürzt die Tabelle sie
+const csvAddress = (b) => [oneLine(b.street).replace(/,+$/, ''), /^0/.test(b.zip || '') ? asText(b.zip) : b.zip || '', [b.city, b.state].filter(Boolean).join(', ')];
 const csvFile = (rows) => '\uFEFF' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
 const uniq = (a) => [...new Set(a.filter(Boolean))];
 const r2 = (n) => Math.round(n * 100) / 100;
@@ -1373,9 +1373,9 @@ async function paymentLedger(env) {
 async function incomeCsv(env, from, to) {
   const out = (await paymentLedger(env)).payments.filter(({ ymd }) => (!from || ymd >= from) && (!to || ymd <= to));
   out.sort((p, q) => (p.ymd + p.time).localeCompare(q.ymd + q.time));
-  const header = ['Zahlungsdatum', 'Uhrzeit', 'Betrag (€)', 'Zahlungsweg', 'Art', 'Referenz', 'Buchung', 'Termin', 'Leistung', 'Kunde', 'Adresse', 'Land', 'Gutschein', 'Hinweis'];
+  const header = ['Zahlungsdatum', 'Uhrzeit', 'Betrag (€)', 'Zahlungsweg', 'Art', 'Referenz', 'Buchung', 'Termin', 'Leistung', 'Kunde', 'Straße', 'PLZ', 'Ort', 'Land', 'Gutschein', 'Hinweis'];
   const rows = out.map(({ ymd, time, l, guess }) => [fmtDE(ymd), time, csvEur(l.amount), l.via, l.codes.length > 1 ? `${l.kind} (${l.codes.length} Fahrzeuge)` : l.kind,
-    l.ref, l.codes.join(', '), uniq(l.dates).map(fmtDE).join(', '), uniq(l.services).join(' + '), l.name || '', l.address || '', l.country || '', uniq(l.coupons).join(', '),
+    l.ref, l.codes.join(', '), uniq(l.dates).map(fmtDE).join(', '), uniq(l.services).join(' + '), l.name || '', ...l.address, l.country || '', uniq(l.coupons).join(', '),
     [guess ? 'Datum = Termin (Zahlungszeitpunkt nicht gespeichert)' : l.approx ? 'Zeitpunkt ≈ Buchung/Freigabe (Anzahlung, genauer Zeitpunkt nicht gespeichert)' : '', ...l.notes].filter(Boolean).join(' · ')]);
   return { csv: csvFile([header, ...rows]), count: rows.length, sum: r2(out.reduce((s, x) => s + x.l.amount, 0)) };
 }
