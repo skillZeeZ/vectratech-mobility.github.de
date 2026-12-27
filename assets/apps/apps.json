@@ -1,11 +1,11 @@
 {
- "updated": "2026-12-26",
- "count": 35,
+ "updated": "2026-12-27",
+ "count": 36,
  "apps": [
   {
    "id": "ambient_config",
    "title": "Ambient config",
-   "version": "2.8.34",
+   "version": "2.8.35",
    "hmi": [
     "ID7",
     "ID8"
@@ -221,7 +221,7 @@
   {
    "id": "dtc_scanner",
    "title": "Fault Scanner",
-   "version": "2.15.12",
+   "version": "2.15.13",
    "hmi": [
     "ID7",
     "ID8"
@@ -231,6 +231,19 @@
    "author": "cauliflowermossgrape",
    "url": "https://github.com/cauliflowermossgrape/idrive7-apps/tree/main/apps/dtc_scanner",
    "icon": "assets/apps/icons/dtc_scanner.png?v=ed6ff7b5"
+  },
+  {
+   "id": "flex_fuel",
+   "title": "Flex Fuel",
+   "version": "0.16.1",
+   "hmi": [
+    "ID7"
+   ],
+   "de": null,
+   "en": "The ethanol content of your fuel (E%) live from the engine unit (MHD, bootmod3 or any flex fuel kit that feeds the …",
+   "author": "cauliflowermossgrape",
+   "url": "https://github.com/cauliflowermossgrape/idrive7-apps/tree/main/apps/flex_fuel",
+   "icon": "assets/apps/icons/flex_fuel.png?v=13b14c95"
   },
   {
    "id": "gforce",
@@ -316,7 +329,7 @@
   {
    "id": "redline",
    "title": "Redline",
-   "version": "2.2.9",
+   "version": "2.2.10",
    "hmi": [
     "ID7",
     "ID8"
@@ -467,7 +480,7 @@
   {
    "id": "robertn_waze_cluster",
    "title": "Waze on Cluster",
-   "version": "0.11.3",
+   "version": "0.11.5",
    "hmi": [
     "ID7"
    ],
