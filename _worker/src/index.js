@@ -1254,6 +1254,8 @@ function berlinAt(iso) {
 const deStamp = (iso) => { const a = berlinAt(iso); return a ? `${a.de} ${a.time}` : ''; };
 const CSV_STATUS = { anfrage: 'Anfrage (wartet auf Freigabe)', reserviert: 'reserviert (Zahlung offen)', offen: 'offen', erledigt: 'erledigt', nicht_erschienen: 'nicht erschienen' };
 const CSV_PAY = { online: 'online', anzahlung: 'Anzahlung online + Rest vor Ort', vorort: 'bar/Karte vor Ort' };
+// Anschrift für die Rechnung, je Feld eine Spalte: [Straße Nr., PLZ, Ort]; PLZ mit führender 0 als Text, sonst kürzt die Tabelle sie
+const csvAddress = (b) => [oneLine(b.street).replace(/,+$/, ''), /^0/.test(b.zip || '') ? asText(b.zip) : b.zip || '', [b.city, b.state].filter(Boolean).join(', ')];
 const csvFile = (rows) => '\uFEFF' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
 const uniq = (a) => [...new Set(a.filter(Boolean))];
 const r2 = (n) => Math.round(n * 100) / 100;
@@ -1308,7 +1310,7 @@ async function paymentLedger(env) {
   ]);
   const snap = (c) => { try { return c.snapshot ? JSON.parse(c.snapshot) : {}; } catch { return {}; } };
   const info = new Map(); // Buchungscode → Kundendaten (für Zahlungslinks)
-  for (const c of cs) { const s = snap(c); info.set(c.code, { name: c.name || s.name, service: c.service || s.service, country: s.country, date: c.date, gone: c.reason }); }
+  for (const c of cs) { const s = snap(c); info.set(c.code, { name: c.name || s.name, service: c.service || s.service, street: s.street, zip: s.zip, city: s.city, state: s.state, country: s.country, date: c.date, gone: c.reason }); }
   for (const b of bs) info.set(b.code, b);
   const lines = [], byCheckout = new Map();
   const line = (o) => { const l = { amount: 0, codes: [], dates: [], services: [], coupons: [], notes: [], parts: [], ...o }; lines.push(l); return l; };
@@ -1330,12 +1332,12 @@ async function paymentLedger(env) {
       let l = b.checkout_id ? byCheckout.get(b.checkout_id) : null;
       if (!l) {
         l = line({ at: exact ? b.paid_at : b.approved_at || b.created_at, approx: !exact, fallback: b.date, src: 'online', via: providerName(b.checkout_id),
-          kind: isDeposit(b) ? 'Anzahlung online' : 'Online-Zahlung', ref: b.checkout_id || '', name: b.name, country: b.country });
+          kind: isDeposit(b) ? 'Anzahlung online' : 'Online-Zahlung', ref: b.checkout_id || '', name: b.name, address: csvAddress(b), country: b.country });
         if (b.checkout_id) byCheckout.set(b.checkout_id, l);
       } else if (l.approx && exact) { l.at = b.paid_at; l.approx = false; }
       attach(l, b, online, note);
     }
-    const base = { at: b.paid_at, fallback: b.date, name: b.name, country: b.country };
+    const base = { at: b.paid_at, fallback: b.date, name: b.name, address: csvAddress(b), country: b.country };
     if (onsite > 0) attach(line({ ...base, src: 'onsite', via: b.onsite_tx ? 'SumUp (Tap to Pay)' : 'vor Ort (bar/Karte)', kind: online > 0 ? 'Restzahlung vor Ort' : 'Zahlung vor Ort', ref: b.onsite_tx || '' }), b, onsite, note);
     if (rest > 0) attach(line({ ...base, src: 'manual', via: 'nicht erfasst', kind: 'als bezahlt markiert', ref: '' }), b, rest, note);
   };
@@ -1355,7 +1357,7 @@ async function paymentLedger(env) {
   for (const x of xs) {
     const b = info.get(x.booking_code) || {};
     const l = line({ at: x.paid_at || x.created_at, fallback: x.date || b.date, src: 'extra', via: x.provider || providerName(x.checkout_id),
-      kind: x.title ? `Zahlungslink: ${x.title}` : 'Zahlungslink', ref: x.checkout_id || '', name: b.name || '', country: b.country || '' });
+      kind: x.title ? `Zahlungslink: ${x.title}` : 'Zahlungslink', ref: x.checkout_id || '', name: b.name || '', address: csvAddress(b), country: b.country || '' });
     l.amount = r2(Number(x.amount) || 0); l.parts.push({ service: '__extra', amount: l.amount }); l.codes.push(x.booking_code); l.dates.push(x.date || b.date || '');
     if (b.service) l.services.push(serviceLabel(b.service) || b.service);
     if (b.gone) l.notes.push(`Buchung ${b.gone}`);
@@ -1371,9 +1373,9 @@ async function paymentLedger(env) {
 async function incomeCsv(env, from, to) {
   const out = (await paymentLedger(env)).payments.filter(({ ymd }) => (!from || ymd >= from) && (!to || ymd <= to));
   out.sort((p, q) => (p.ymd + p.time).localeCompare(q.ymd + q.time));
-  const header = ['Zahlungsdatum', 'Uhrzeit', 'Betrag (€)', 'Zahlungsweg', 'Art', 'Referenz', 'Buchung', 'Termin', 'Leistung', 'Kunde', 'Land', 'Gutschein', 'Hinweis'];
+  const header = ['Zahlungsdatum', 'Uhrzeit', 'Betrag (€)', 'Zahlungsweg', 'Art', 'Referenz', 'Buchung', 'Termin', 'Leistung', 'Kunde', 'Straße', 'PLZ', 'Ort', 'Land', 'Gutschein', 'Hinweis'];
   const rows = out.map(({ ymd, time, l, guess }) => [fmtDE(ymd), time, csvEur(l.amount), l.via, l.codes.length > 1 ? `${l.kind} (${l.codes.length} Fahrzeuge)` : l.kind,
-    l.ref, l.codes.join(', '), uniq(l.dates).map(fmtDE).join(', '), uniq(l.services).join(' + '), l.name || '', l.country || '', uniq(l.coupons).join(', '),
+    l.ref, l.codes.join(', '), uniq(l.dates).map(fmtDE).join(', '), uniq(l.services).join(' + '), l.name || '', ...l.address, l.country || '', uniq(l.coupons).join(', '),
     [guess ? 'Datum = Termin (Zahlungszeitpunkt nicht gespeichert)' : l.approx ? 'Zeitpunkt ≈ Buchung/Freigabe (Anzahlung, genauer Zeitpunkt nicht gespeichert)' : '', ...l.notes].filter(Boolean).join(' · ')]);
   return { csv: csvFile([header, ...rows]), count: rows.length, sum: r2(out.reduce((s, x) => s + x.l.amount, 0)) };
 }
