@@ -5,6 +5,7 @@ window.I18N.nl = {
   "payInfo": "Betalen met kaart, Apple Pay of Google Pay. Op afstand wereldwijd, ter plaatse in Ludwigshafen bij Mannheim.",
   "preSel": "Je boekt",
   "otherSvc": "Andere dienst kiezen",
+  "moreSvc": "Meer diensten tonen",
   "quickTitle": "Eerstvolgende vrije tijden",
   "guar": "Geld terug als de installatie technisch niet lukt op jouw BMW.",
   "reqUsb": "Voor iDrive 3 en 4 heb je ook een lege USB-stick tot 32 GB nodig.",

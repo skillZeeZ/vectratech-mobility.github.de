@@ -124,7 +124,8 @@ const state = {
   picks: [], // gewählte Termine [{ date, hour }], sortiert; Fahrzeug 1 = frühester
   slotsData: null, // zuletzt geladene Slots des gewählten Tages
   quick: null, // Schnellwahl: die nächsten freien Termine [{ date, hour }]
-  svcOpen: false, // „Andere Leistung wählen“ geöffnet (sonst nur die mitgebrachte Leistung)
+  svcOpen: false, // „Andere Leistung wählen“ bzw. „Weitere Leistungen anzeigen“ geöffnet
+  gen: '', // BMW des Kunden, von der Startseite mitgebracht: 'alt' = iDrive 3 bis 6, 'neu' = iDrive 7/8, '' = unbekannt
 };
 
 // ───────── Mehrere Fahrzeuge ─────────
@@ -652,12 +653,30 @@ function serviceTitle(text) {
   strong.append(key, ' ' + (text.slice(0, m.index) + text.slice(m.index + m[0].length)).replace(/\s+\(/, ' (').trim());
   return strong;
 }
+// Welche Leistungen stehen zur Auswahl? Zuerst nur die Hauptleistungen, der Rest erst nach „Weitere Leistungen anzeigen“:
+//   iDrive 7/8: Standard + Fullscreen · unbekannt: dazu CarPlay für iDrive 3 bis 6
+//   iDrive 3 bis 6: nie die 45-€-Freischaltung und Remote Start (gehört beides zu neueren BMW)
+const OLD_SVC = 'carplay_id3_6', STORE_SVCS = ['mgu_standard', 'mgu_fullscreen'];
+function serviceList(keep) {
+  const all = (state.config.services || []).filter((s) => !s.base);
+  const main = (s) => s.id === keep || STORE_SVCS.includes(s.id) || (s.id === OLD_SVC && state.gen !== 'neu');
+  const list = state.svcOpen && state.gen !== 'alt' ? all : all.filter(main);
+  return state.gen === 'neu' ? list.sort((a, b) => (a.id === OLD_SVC) - (b.id === OLD_SVC)) : list; // neuere BMW: das für ältere ganz unten
+}
+// Restliche Leistungen einblenden; Fokus auf die Auswahl bzw. die erste neue Leistung in der Liste von Fahrzeug i
+function openServices(i = 0) {
+  const radios = () => [...svcBoxEl(i).querySelectorAll('input[type="radio"]')];
+  const before = radios().map((r) => r.value);
+  state.svcOpen = true; renderServices(); updateFormState();
+  const now = radios();
+  (now.find((r) => r.checked) || now.find((r) => !before.includes(r.value)) || now[0])?.focus({ preventScroll: true });
+}
 // Leistungen als Radiobuttons in box (name: service bzw. service-1, service-2 … für weitere Fahrzeuge).
 // Kombis (Store + Remote Start) sind keine eigenen Radiobuttons, sondern das Häkchen #rs-i unter der gewählten Store-Leistung.
 function serviceOptions(box, name, keep, i = 0) {
   box.querySelectorAll('.service').forEach((el) => el.remove());
   const keepSvc = svcById(keep), keepBase = keepSvc?.base || keep;
-  for (const s of (state.config.services || []).filter((x) => !x.base)) {
+  for (const s of serviceList(keepBase)) {
     const label = document.createElement('label');
     label.className = 'service';
     const input = Object.assign(document.createElement('input'), { type: 'radio', name, value: s.id, checked: s.id === keepBase });
@@ -691,7 +710,8 @@ function renderServices() {
   const vehLegend = (i) => (multi() && state.picks[i] ? `${t('vehN', { n: i + 1 })} · ${shortWhen(state.picks[i])} – ${t('chooseService')}` : t('chooseService'));
   const fold = Boolean(state.preService) && !state.svcOpen && !multi();
   box.classList.toggle('folded', fold);
-  $('#otherSvc').hidden = !fold;
+  const more = !state.svcOpen && (fold || state.gen !== 'alt'), other = $('#otherSvc');
+  other.hidden = !more; other.dataset.t = fold ? 'otherSvc' : 'moreSvc'; other.textContent = t(other.dataset.t);
   box.querySelector('legend').textContent = fold ? t('preSel') : vehLegend(0);
   const extra = $('#vehExtra');
   const keep = {}; // Auswahl und VIN beim Neuaufbau (z. B. Sprachwechsel) behalten
@@ -709,7 +729,13 @@ function renderServices() {
     inp.addEventListener('input', () => { inp.value = inp.value.toUpperCase(); });
     field.append(inp, Object.assign(document.createElement('label'), { htmlFor: `vin-${i}`, textContent: t('vin') }),
       Object.assign(document.createElement('small'), { className: 'hint', textContent: t('vinHint') }));
-    blk.append(fs, field);
+    blk.append(fs);
+    if (more) { // auch bei weiteren Fahrzeugen: erst die Hauptleistungen
+      const btn = Object.assign(document.createElement('button'), { type: 'button', className: 'ghost small other-svc', textContent: t('moreSvc') });
+      btn.addEventListener('click', () => openServices(i));
+      blk.append(btn);
+    }
+    blk.append(field);
     return blk;
   }));
 }
@@ -1155,13 +1181,14 @@ async function init() {
   const pre = qs.get('leistung');
   if (pre && data.services.some((s) => s.id === pre)) state.preService = pre;
   else $('#preSvc').hidden = true;
+  state.gen = state.preService ? (pre === OLD_SVC ? 'alt' : 'neu') : qs.get('idrive') === '7-8' ? 'neu' : '';
   state.today = fromYMD(data.today);
   state.maxDate = new Date(state.today); state.maxDate.setDate(state.maxDate.getDate() + data.bookingHorizonDays);
   state.viewMonth = new Date(state.today.getFullYear(), state.today.getMonth(), 1);
   $('#brandName').textContent = data.businessName;
   applyLang(lang, { persist: false });
   loadQuick();
-  $('#otherSvc').addEventListener('click', () => { state.svcOpen = true; renderServices(); updateFormState(); $('#services input:checked')?.focus(); });
+  $('#otherSvc').addEventListener('click', () => openServices());
 
   $('#langSelect').addEventListener('change', (e) => applyLang(e.target.value));
   $('#prevMonth').addEventListener('click', () => changeMonth(-1));

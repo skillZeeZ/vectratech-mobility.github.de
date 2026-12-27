@@ -5,6 +5,7 @@ window.I18N.it = {
   "payInfo": "Pagamento con carta, Apple Pay o Google Pay. Da remoto in tutto il mondo, di persona a Ludwigshafen vicino a Mannheim.",
   "preSel": "Stai prenotando",
   "otherSvc": "Scegli un altro servizio",
+  "moreSvc": "Mostra altri servizi",
   "quickTitle": "Prossimi orari liberi",
   "guar": "Rimborso se l’installazione sulla tua BMW non è tecnicamente possibile.",
   "reqUsb": "Per iDrive 3 e 4 ti serve anche una chiavetta USB vuota fino a 32 GB.",

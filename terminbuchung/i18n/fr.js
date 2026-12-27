@@ -5,6 +5,7 @@ window.I18N.fr = {
   "payInfo": "Paiement par carte, Apple Pay ou Google Pay. À distance dans le monde entier, sur place à Ludwigshafen près de Mannheim.",
   "preSel": "Vous réservez",
   "otherSvc": "Choisir une autre prestation",
+  "moreSvc": "Afficher d’autres prestations",
   "quickTitle": "Prochains créneaux libres",
   "guar": "Remboursé si l’installation est techniquement impossible sur votre BMW.",
   "reqUsb": "Pour iDrive 3 et 4, il vous faut aussi une clé USB vide de 32 Go maximum.",
