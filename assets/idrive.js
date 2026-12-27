@@ -11,7 +11,7 @@
   // Buchen-Knöpfe ohne feste Leistung (Kopfzeile, Handyleiste, Bewertungen, Schluss) folgen der Auswahl
   var books = Array.prototype.slice.call(document.querySelectorAll('[data-book]'));
   function book(m) {
-    var q = m === 'alt' ? 'leistung=carplay_id3_6' : '';
+    var q = m === 'alt' ? 'leistung=carplay_id3_6' : m === 'neu' ? 'idrive=7-8' : '';
     books.forEach(function (a) {
       var de = 'terminbuchung/' + (q ? '?' + q : ''), en = 'terminbuchung/?lang=en' + (q ? '&' + q : ''), l = root.lang || 'de';
       a.setAttribute('data-href-de', de); a.setAttribute('data-href-en', en);

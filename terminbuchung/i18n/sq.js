@@ -5,6 +5,7 @@ window.I18N.sq = {
   "payInfo": "Pagesë me kartë, Apple Pay ose Google Pay. Në distancë kudo në botë, në vend në Ludwigshafen pranë Mannheimit.",
   "preSel": "Po rezervon",
   "otherSvc": "Zgjidh një shërbim tjetër",
+  "moreSvc": "Shfaq shërbime të tjera",
   "quickTitle": "Terminet e para të lira",
   "guar": "Kthim parash nëse instalimi në BMW-në tënde teknikisht nuk është i mundur.",
   "reqUsb": "Për iDrive 3 dhe 4 të duhet edhe një USB e zbrazët deri në 32 GB.",

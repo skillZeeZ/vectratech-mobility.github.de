@@ -5,6 +5,7 @@ window.I18N.hr = {
   "payInfo": "Plaćanje karticom, Apple Payom ili Google Payom. Na daljinu širom svijeta, na licu mjesta u Ludwigshafenu kod Mannheima.",
   "preSel": "Rezerviraš",
   "otherSvc": "Odaberi drugu uslugu",
+  "moreSvc": "Prikaži više usluga",
   "quickTitle": "Sljedeći slobodni termini",
   "guar": "Povrat novca ako instalacija na tvom BMW-u tehnički nije moguća.",
   "reqUsb": "Za iDrive 3 i 4 treba ti i prazan USB stick do 32 GB.",
