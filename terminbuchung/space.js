@@ -134,16 +134,23 @@
   $('#langSelect')?.addEventListener('change', () => setTimeout(updateGreet, 0));
 
   // ───────── Bestätigt: Willkommen an Bord ─────────
-  document.addEventListener('vt:done', (e) => {
+  let done = null;
+  function renderVip() {
+    if (!done) return;
     const vip = $('#doneVip');
-    const fn = firstName(e.detail?.name);
+    const fn = firstName(done.name);
     if (vip) {
       vip.replaceChildren(
         Object.assign(document.createElement('span'), { className: 'crown big', textContent: '👑' }),
         Object.assign(document.createElement('strong'), { textContent: fn ? tx('vipWelcome', { name: fn }) : '' }),
         Object.assign(document.createElement('span'), { className: 'muted', textContent: tx('vipPromise') }));
-      vip.hidden = !fn || Boolean(e.detail?.moved);
+      vip.hidden = !fn || Boolean(done.moved);
     }
+  }
+  $('#langSelect')?.addEventListener('change', () => setTimeout(renderVip, 0));
+  document.addEventListener('vt:done', (e) => {
+    done = e.detail || {};
+    renderVip();
     setTimeout(() => window.spaceWarp(1600), 250);
   });
 })();

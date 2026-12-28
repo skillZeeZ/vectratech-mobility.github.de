@@ -274,7 +274,14 @@ h1 { font-size: clamp(2.2rem, 6vw, 4rem); line-height: 1.05; margin: 0 0 14px; l
 .field textarea:focus + label, .field textarea:not(:placeholder-shown) + label {
   transform: translateY(-10px) scale(.75); color: var(--accent-2);
 }
-.field.invalid input { border-color: var(--bad); animation: shake .45s; }
+.field.invalid input, .field.invalid select { border-color: var(--bad); animation: shake .45s; }
+.boot-error { text-align: center; }
+#manageMsg:empty { display: none; }
+/* zurück von der Bezahlseite: kurzer Wartehinweis, bis die Zahlung geprüft ist */
+.pay-wait { display: none; padding: 48px 0; text-align: center; }
+.checking .pay-wait { display: block; }
+.checking > :not(.pay-wait) { display: none; }
+.pay-spin { display: inline-block; width: 34px; height: 34px; margin-top: 22px; border: 3px solid rgba(255,255,255,.18); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
 .error { color: var(--bad); min-height: 1.2em; font-size: 14px; margin: 4px 0 12px; }
 
 .primary {
@@ -359,12 +366,14 @@ dialog p { margin: 0 0 18px; }
 .toast {
   position: fixed; left: 50%; bottom: 26px; z-index: 60; transform: translate(-50%, calc(100% + 40px));
   opacity: 0; visibility: hidden;
-  padding: 12px 20px; border-radius: 999px; font-size: 14px; font-weight: 500;
+  padding: 12px 20px; border-radius: 22px; font-size: 14px; font-weight: 500; line-height: 1.4; text-align: center; width: max-content;
   background: #1E2430; border: 1px solid var(--card-border); box-shadow: 0 14px 40px -10px rgba(0,0,0,.7);
-  transition: transform .5s var(--spring), opacity .3s, visibility .5s; max-width: calc(100vw - 32px);
+  transition: transform .5s var(--spring), opacity .3s, visibility .5s; max-width: min(520px, calc(100vw - 32px));
 }
 .toast.show { transform: translate(-50%, 0); opacity: 1; visibility: visible; transition: transform .5s var(--spring), opacity .3s; }
 .toast.bad { border-color: rgba(251,113,133,.5); }
+/* Überschriften bekommen nach einem Seitenwechsel nur für Screenreader den Fokus – ohne sichtbaren Rahmen */
+h2[tabindex="-1"]:focus-visible, h3[tabindex="-1"]:focus-visible, .summary[tabindex="-1"]:focus-visible { outline: none; }
 
 /* ───────── Consent, Kalender-Button, Footer, Rechtstexte ───────── */
 .consent { position: relative; display: flex; gap: 12px; align-items: flex-start; font-size: 13px; color: var(--muted); cursor: pointer; margin: 4px 0 6px; line-height: 1.45; }
@@ -475,7 +484,7 @@ dialog p { margin: 0 0 18px; }
 .requirements ul { margin: 0 0 12px; padding-left: 20px; font-size: 13px; color: var(--muted); line-height: 1.6; }
 .requirements.invalid { border-color: var(--bad); animation: shake .45s; }
 @media (max-width: 520px) { .top { gap: 10px; } .top-actions .ghost { padding: 8px 12px; font-size: 13px; } }
-.field-row { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; }
+.field-row { display: grid; grid-template-columns: minmax(128px, 1fr) 2fr; gap: 12px; }
 .field-row.half { grid-template-columns: 1fr 1fr; }
 @media (max-width: 360px) { .field-row.half { grid-template-columns: 1fr; } }
 /* Zahlungsdienst im Bezahlknopf */
@@ -489,13 +498,16 @@ dialog p { margin: 0 0 18px; }
 .tz-hint[hidden] { display: none; }
 .summary .local-full { display: block; font-size: 13px; color: var(--accent-2); }
 .select-field select { width: 100%; appearance: none; color: var(--text); background: rgba(255,255,255,.04); border: 1px solid var(--card-border);
-  border-radius: 14px; padding: 22px 40px 8px 16px; font: inherit; font-size: 15px; cursor: pointer;
+  border-radius: 14px; padding: 22px 40px 8px 16px; font: inherit; font-size: 16px; cursor: pointer;
   background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
   background-position: calc(100% - 20px) 50%, calc(100% - 15px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
 .select-field select option { color: #111; }
 .select-field label { top: 8px !important; font-size: 11px !important; transform: none !important; }
 .field[hidden] { display: none; }
 .field-row.phone-row { grid-template-columns: minmax(118px, 1fr) 2fr; }
+/* Vorwahl zugeklappt: nur Flagge + Nummer statt eines abgeschnittenen Ländernamens (die Liste zeigt weiter alles) */
+.cc-field select { color: transparent; }
+.cc-face { position: absolute; inset-inline-start: 17px; bottom: 9px; font-size: 16px; line-height: 1.3; color: var(--text); pointer-events: none; white-space: nowrap; }
 
 /* ───────── Weltraum-Erlebnis (space.js) ───────── */
 #stars { position: absolute; inset: 0; z-index: 0; }
@@ -604,7 +616,12 @@ html.warping .card { animation: warpShake .9s ease-in-out; }
 /* Arabisch (dir=rtl) */
 [dir=rtl] .slot, [dir=rtl] .consent { text-align: right; }
 [dir=rtl] .slot .tag { right: auto; left: 12px; }
-[dir=rtl] .field label { left: auto; right: 16px; }
+[dir=rtl] .field label { left: auto; right: 16px; transform-origin: right top; }
+[dir=rtl] .cc-face { left: auto; right: 17px; }
+[dir=rtl] .steps::after { left: auto; right: calc(50% - min(210px, 40%)); background: linear-gradient(270deg, var(--accent), #fff); }
+/* lange Feldnamen (z. B. Postleitzahl) bleiben einzeilig im Feld */
+.field:not(.select-field) label { max-width: calc(100% - 26px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 480px) { label[for=vin], label[for=coupon] { font-size: 13px; line-height: 22px; } }
 [dir=rtl] .dlg-close { right: auto; left: 14px; }
 [dir=rtl] .requirements ul { padding-left: 0; padding-right: 20px; }
 [dir=rtl] .pay-brand { margin-left: 0; margin-right: .55em; }

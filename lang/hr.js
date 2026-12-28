@@ -248,7 +248,7 @@ window.LANDING_I18N.hr = {
     "q4": "Treba li mi tehničko znanje?",
     "a4": "Ne. Priključiš kabel i pokreneš program za daljinski pristup. Ostalo radimo mi, a ti možeš sve vrijeme gledati.",
     "q5": "Postoji li pretplata?",
-    "a5": "Ne. Plaćaš jednom: 89 € (Standard View), 119 € (Fullscreen View, samo iDrive 7) ili 45 € (otključavanje Fullscreen, samo iDrive 7, potrebno je da MGU-Store već bude instaliran). Plaća se unaprijed pri zakazivanju; za termine na licu mjesta možeš platiti i karticom na terminu. Remote Start (samo serija G, benzin) jednokratno stoji 299 €, a uz instalaciju MGU-Storea ukupno 329 € (Standard View) ili 350 € (Fullscreen View) – plaćaš tek kad prema tvom VIN-u potvrdimo kompatibilnost.",
+    "a5": "Ne. Plaćaš jednom: 89 € (Standard View), 119 € (Fullscreen View, samo iDrive 7) ili 45 € (otključavanje Fullscreen, samo iDrive 7, potrebno je da MGU-Store već bude instaliran). Plaćaš pri rezervaciji, a za termin na licu mjesta dovoljan je predujam od 30 €. Remote Start (samo serija G, benzin) jednokratno stoji 299 €, a uz instalaciju MGU-Storea ukupno 329 € (Standard View) ili 350 € (Fullscreen View) – plaćaš tek kad prema tvom VIN-u potvrdimo kompatibilnost.",
     "q6": "Jeste li vi razvili MGU Store?",
     "a6": "Ne. MGU Store je besplatno open-source rješenje. Mi se brinemo o instalaciji i podešavanju, da ti ne moraš.",
     "q7": "Prestaje li BMW jamstvo?",

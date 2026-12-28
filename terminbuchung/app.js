@@ -13,7 +13,13 @@ const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
 const LANGS = { de: 'de-DE', en: 'en-GB', fr: 'fr-FR', pl: 'pl-PL', ru: 'ru-RU', hr: 'hr-HR', sq: 'sq-AL', it: 'it-IT', es: 'es-ES', nl: 'nl-NL', ar: 'ar-u-nu-latn' };
 let lang = 'de';
 const locale = () => LANGS[lang] || 'de-DE';
-const langQuery = (sep = '?') => (lang === 'de' ? '' : `${sep}lang=${lang}`);
+const AUTO_LANG = (() => { // wie assets/home.js: Deutsch bei deutscher Browsersprache oder deutscher Zeitzone, sonst erste angebotene Sprache (bs/sr/sh/cnr → BKS), sonst Englisch
+  const map = { bs: 'hr', sr: 'hr', sh: 'hr', cnr: 'hr' };
+  const list = (navigator.languages?.length ? [...navigator.languages] : [navigator.language || '']).map((l) => String(l).toLowerCase().split('-')[0]).map((l) => map[l] || l);
+  let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { /* alter Browser */ }
+  return list.includes('de') || ['Europe/Berlin', 'Europe/Busingen', 'Europe/Vienna'].includes(tz) ? 'de' : list.find((l) => LANGS[l]) || 'en';
+})();
+const langQuery = (sep = '?') => (lang === 'de' && AUTO_LANG === 'de' ? '' : `${sep}lang=${lang}`);
 function t(key, vars = {}) {
   const s = (window.I18N[lang] || window.I18N.de)[key] ?? window.I18N.de[key] ?? key;
   return typeof s === 'string' ? s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? '')) : s;
@@ -52,7 +58,7 @@ function localFull(ymd, hour) {
 const svcLabel = (s) => s.labels?.[lang] || window.I18N[lang]?.[`svc_${s.id}`] || (lang === 'de' ? s.label : s.labelEn || s.label);
 const svcById = (id) => (state.config?.services || []).find((s) => s.id === id);
 // Kombi „Store-Installation + Remote Start“ zur Store-Leistung id (auf der Seite das Häkchen „Remote Start dazu“)
-const comboOf = (id) => (state.config?.services || []).find((s) => s.base === id);
+const comboOf = (id) => (state.gen === 'alt' ? undefined : (state.config?.services || []).find((s) => s.base === id));
 // Gutschein gilt für die Leistung – bei der Kombi auch, wenn er für die Store-Leistung gilt (wie im Worker)
 const couponFits = (c, s) => Boolean(c && s && (c.services.includes(s.id) || (s.base && c.services.includes(s.base))));
 
@@ -95,7 +101,7 @@ function applyLang(next, { persist = true } = {}) {
   for (const id of ['#footRevoke', '#dlgRevoke']) $(id).href = lang === 'de' ? '../widerruf.html' : '../widerruf.html?lang=en';
   document.querySelectorAll('.binding-link').forEach((l) => { l.href = $('#footWithdrawal').href; });
   if (persist) {
-    try { const u = new URL(location.href); if (lang !== 'de') u.searchParams.set('lang', lang); else u.searchParams.delete('lang'); history.replaceState(null, '', u); } catch { /* egal */ }
+    try { const u = new URL(location.href); if (langQuery()) u.searchParams.set('lang', lang); else u.searchParams.delete('lang'); history.replaceState(null, '', u); } catch { /* egal */ }
   }
   if (!state.config) return;
   renderCalendar();
@@ -108,6 +114,10 @@ function applyLang(next, { persist = true } = {}) {
   renderPhoneCc();
   if (state.selectedDate && document.querySelector('#panel-pick.active')) selectDate(state.selectedDate);
   if (state.selectedSlot && document.querySelector('#panel-form.active')) renderSummary();
+  $('#formError').textContent = '';
+  if (state.move) { renderMove(); if (state.selectedSlot && document.querySelector('#panel-move.active')) renderSummary($('#moveSummary')); }
+  if (state.pending && document.querySelector('#panel-pay.active')) renderPending();
+  if (state.done && document.querySelector('#panel-done.active')) renderDone(...state.done);
 }
 
 const state = {
@@ -150,6 +160,8 @@ const vehicles = () => Array.from({ length: multi() ? state.count : 1 }, (_, i) 
 const isRequest = () => vehicles().some((v) => v.svc?.request);
 // Remote Start (einzeln oder als Kombi) hat eigene Hinweise; CarPlay für iDrive 3 bis 6 ist auch eine Anfrage, bekommt aber die neutralen Texte
 const isRs = (svc) => Boolean(svc && (svc.id === 'remote_start' || svc.base));
+// Großbuchstaben beim Tippen, ohne dass der Cursor ans Ende springt
+const upper = (el) => { const v = el.value.toUpperCase(), p = el.selectionStart; if (v === el.value) return; el.value = v; try { el.setSelectionRange(p, p); } catch { /* egal */ } };
 const normVin = (v) => String(v || '').toUpperCase().replace(/[\s-]/g, '');
 // Gutschein mit Mindestanzahl Fahrzeuge (zählt alle Fahrzeuge der Buchung), aber zu wenige gewählt
 const couponTooFew = () => Boolean(state.coupon?.minVehicles) && vehicles().length < state.coupon.minVehicles;
@@ -263,30 +275,45 @@ function setMaintenance(on) {
 // Barrierefreiheit: nach einem Panel-Wechsel den Fokus auf die Überschrift bzw. Zusammenfassung setzen,
 // damit Tastatur- und Screenreader-Nutzer nicht am Seitenanfang landen.
 function focusPanel(panel) {
-  const target = panel.querySelector('h2, h3, .summary');
+  const target = [...panel.querySelectorAll('h2, h3, .summary')].find((el) => el.offsetParent);
   if (!target) return;
   target.setAttribute('tabindex', '-1');
   target.focus({ preventScroll: true });
-  target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
 }
 
+// Hinscrollen und nachsehen, ob wir auch angekommen sind: Safari auf dem iPhone bricht weiches Scrollen ab, wenn sich die Seite
+// gleichzeitig umbaut – man blieb mitten im Formular stehen. Sobald der Kunde selbst tippt oder scrollt, greifen wir nicht mehr ein.
+let scrollJob = 0;
+for (const ev of ['pointerdown', 'touchstart', 'wheel', 'keydown']) addEventListener(ev, () => { scrollJob++; }, { capture: true, passive: true });
+function scrollToEl(el, { smooth = false } = {}) {
+  if (!el) return;
+  const job = ++scrollJob;
+  const goal = () => Math.max(0, Math.min(Math.round(el.getBoundingClientRect().top + scrollY - 14), document.documentElement.scrollHeight - innerHeight));
+  if (smooth && !reduceMotion) scrollTo({ top: goal(), behavior: 'smooth' }); else scrollTo(0, goal());
+  let last = -1, n = 0;
+  (function check() {
+    setTimeout(() => {
+      if (job !== scrollJob || ++n > 12) return;
+      const off = Math.abs(scrollY - goal()) > 6;
+      if (off && scrollY === last) scrollTo(0, goal()); // steht still, aber an der falschen Stelle
+      last = scrollY;
+      if (off || n < 4) check();
+    }, 150);
+  })();
+}
+
+let panelTimer = 0;
 function showPanel(id) {
+  clearTimeout(panelTimer); // Wechsel mitten im Wechsel: nur der letzte zählt
+  document.querySelectorAll('.panel.leaving').forEach((p) => p.classList.remove('leaving'));
   const current = document.querySelector('.panel.active');
   const next = document.getElementById(id);
   if (current === next) return;
-  if (!current || reduceMotion) {
-    current?.classList.remove('active');
-    next.classList.add('active');
-    if (current) focusPanel(next);
-    return;
-  }
-  current.classList.remove('active');
+  const enter = () => { next.classList.add('active'); focusPanel(next); scrollToEl($('.steps')); }; // oben anfangen: Fortschritt, Termin, Leistung
+  current?.classList.remove('active');
+  if (!current || reduceMotion) { enter(); return; }
   current.classList.add('leaving');
-  setTimeout(() => {
-    current.classList.remove('leaving');
-    next.classList.add('active');
-    focusPanel(next);
-  }, 280);
+  panelTimer = setTimeout(() => { current.classList.remove('leaving'); enter(); }, 280);
 }
 
 // ───────── Kalender ─────────
@@ -388,7 +415,7 @@ async function selectDate(ymd, byUser = false) {
   state.slotsData = data;
   renderSlots(data);
   // Handy: die Uhrzeiten liegen unter dem Kalender – nach dem Tippen auf einen Tag hinscrollen
-  if (byUser && matchMedia('(max-width: 820px)').matches) document.querySelector('.slots-wrap').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  if (byUser && matchMedia('(max-width: 820px)').matches) scrollToEl($('.slots-wrap'), { smooth: true });
 }
 
 function renderSlots(data) {
@@ -553,12 +580,14 @@ function chooseSlot(slot, el) {
   if (!state.move) { notifyInterest(state.selectedDate, slot.hour); state.picks = [{ date: state.selectedDate, hour: slot.hour }]; }
   el.classList.add('chosen');
   setTimeout(() => {
+    if (state.selectedSlot !== slot) return; // inzwischen einen anderen Tag angetippt
     if (state.move) { renderSummary($('#moveSummary')); $('#moveError').textContent = ''; showPanel('panel-move'); return; }
     goToForm();
   }, reduceMotion ? 0 : 220);
 }
 function goToForm() {
   sortPicks();
+  if (state.picks.length) { state.selectedDate = state.picks[0].date; state.selectedSlot = { ...(state.selectedSlot || {}), hour: state.picks[0].hour }; }
   renderServices();
   updateFormState();
   renderSummary();
@@ -625,17 +654,27 @@ function renderPhoneCc() {
   sel.replaceChildren(Object.assign(document.createElement('option'), { value: '', textContent: '+ …' }),
     ...list.map(({ c, n }) => Object.assign(document.createElement('option'), { value: c, textContent: `${flag(c)} +${PHONE_CC[c]} ${n}` })));
   sel.value = keep;
+  ccFace();
 }
+function ccFace() { const c = $('#phoneCc').value; $('#ccFace').textContent = PHONE_CC[c] ? `${flag(c)} +${PHONE_CC[c]}` : '+ …'; }
 function followCountryCc() {
   const c = $('#country').value;
   if (!phoneCcTouched && PHONE_CC[c]) $('#phoneCc').value = c;
+  ccFace();
 }
 // "+49 1701234567": eine selbst eingegebene internationale Nummer (+… oder 00…) hat Vorrang vor der Auswahl
 function phoneValue() {
-  const raw = $('#phone').value.trim();
-  if (/^(\+|00)/.test(raw)) { const d = raw.replace(/^00/, '').replace(/\D/g, ''); return d ? '+' + d : ''; }
+  const raw = $('#phone').value.trim().replace(/\(0\)/g, '');
+  const zeroOk = ['39', '378', '225', '229', '241', '242']; // Italien, San Marino, Elfenbeinküste, Benin, Gabun, Kongo: die 0 gehört zur Nummer
+  if (/^(\+|00)/.test(raw)) {
+    const d = raw.replace(/^00/, '').replace(/\D/g, '');
+    const own = Object.values(PHONE_CC).filter((c) => d.startsWith(c + '0')).sort((a, b) => b.length - a.length)[0];
+    return d ? '+' + (own && !zeroOk.includes(own) ? own + d.slice(own.length).replace(/^0+/, '') : d) : '';
+  }
   const cc = PHONE_CC[$('#phoneCc').value];
-  const nat = raw.replace(/\D/g, '').replace(/^0+/, '');
+  let nat = raw.replace(/\D/g, '');
+  if (!zeroOk.includes(cc)) nat = nat.replace(/^0+/, '');
+  if (cc === '7' && nat.length === 11 && nat[0] === '8') nat = nat.slice(1); // 8 9xx … = +7 9xx …
   return cc && nat ? `+${cc} ${nat}` : '';
 }
 function updateStateField() {
@@ -726,7 +765,7 @@ function renderServices() {
     serviceOptions(fs, svcName(i), keep[i]?.svc || '', i);
     const field = Object.assign(document.createElement('div'), { className: 'field', id: `vinField-${i}`, hidden: true });
     const inp = Object.assign(document.createElement('input'), { id: `vin-${i}`, name: `vin-${i}`, maxLength: 20, autocomplete: 'off', spellcheck: false, placeholder: ' ', value: keep[i]?.vin || '' });
-    inp.addEventListener('input', () => { inp.value = inp.value.toUpperCase(); });
+    inp.addEventListener('input', () => upper(inp));
     field.append(inp, Object.assign(document.createElement('label'), { htmlFor: `vin-${i}`, textContent: t('vin') }),
       Object.assign(document.createElement('small'), { className: 'hint', textContent: t('vinHint') }));
     blk.append(fs);
@@ -791,7 +830,8 @@ function updateFormState() {
   // Direkt über dem Kaufknopf: was gebucht wird und wann (§ 312j Abs. 2 BGB)
   $('#bindingSvc').textContent = vs.filter((v) => v.svc).map((v) => [svcLabel(v.svc), state.picks[v.i] ? shortWhen(state.picks[v.i]) : ''].filter(Boolean).join(' · ')).join('\n');
   couponMessage();
-  const prepay = prepayChosen() || (!loc && state.config.payEnabled);
+  const nothing = pi.all && price === 0; // Gutschein deckt alles
+  const prepay = !nothing && (prepayChosen() || (!loc && state.config.payEnabled));
   const dep = depositChosen();
   // Anzahlung je Fahrzeug (30 €, höchstens der Preis); ohne gewählte Leistung zunächst 30 €
   const depSum = pi.items.reduce((s, x) => s + depositEur(x.svc ? x.price : 99), 0);
@@ -799,7 +839,10 @@ function updateFormState() {
   $('#bindingTitle').textContent = t(request ? 'bindingTitleReq' : 'bindingTitle');
   $('#bindingText').textContent = request ? t((state.config.payEnabled ? 'bindingRequest' : 'bindingRequestSite') + (vs.some((v) => isRs(v.svc)) ? '' : 'Cp')) : t(dep ? 'bindingDeposit' : prepay ? 'bindingPrepay' : 'bindingOnSite',
     { min: state.config.paymentHoldMinutes || 30, h: state.config.rescheduleCutoffHours, ...depVars });
-  $('#submitLabel').textContent = request ? t('submitRequest') : t(dep ? 'submitDeposit' : prepay ? 'submitPay' : 'submitSite', depVars);
+  if (nothing && !request) $('#bindingText').textContent = '';
+  // mehrere Fahrzeuge: die Anzahlung gilt je Fahrzeug
+  document.querySelector('[data-t="paySite"]').textContent = t('paySite').replace('30', depSum || 30);
+  $('#submitLabel').textContent = request ? t('submitRequest') : t(dep && !nothing ? 'submitDeposit' : prepay ? 'submitPay' : 'submitSite', depVars);
   setBrand($('#submitBrand'), !request && prepay && loc ? payProviderFor($('#country').value, dep ? depVars.dep : price) : '');
 }
 function couponMessage() {
@@ -830,12 +873,17 @@ function validate() {
   document.querySelectorAll('#form [aria-invalid]').forEach((el) => el.removeAttribute('aria-invalid'));
   const focusFirst = (el) => {
     const target = el && (el.matches('input, select, textarea') ? el : el.querySelector('input:not([type=hidden]), select, textarea'));
-    if (target) target.focus();
+    if (!target) return;
+    scrollJob++; // eine noch laufende Korrektur vom Seitenwechsel beenden
+    target.focus();
+    const box = target.closest('.services, .requirements, .field, .consent') || target, r = box.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > innerHeight) box.scrollIntoView({ block: r.height > innerHeight ? 'start' : 'center' });
   };
   const err = (key, el, fields = [], vars) => {
     if (el) shake(el);
     fields.forEach((f) => f.setAttribute('aria-invalid', 'true'));
     $('#formError').textContent = t(key, vars);
+    toast(t(key, vars), true); // die Meldung unten am Knopf ist nach dem Sprung zum Feld nicht mehr zu sehen
     focusFirst(fields[0] || el);
     return false;
   };
@@ -853,7 +901,7 @@ function validate() {
     if (seen.has(vin)) { field.classList.add('invalid'); return err('errVinDup', null, [v.vin]); }
     seen.set(vin, v.i);
   }
-  if (couponTooFew()) return err('couponMinVeh', null, [$('#coupon')], { code: state.coupon.code, n: state.coupon.minVehicles });
+  if (couponTooFew() && vs.some((v) => couponFits(state.coupon, v.svc))) return err('couponMinVeh', null, [$('#coupon')], { code: state.coupon.code, n: state.coupon.minVehicles });
   const loc = checked('location');
   if (!loc) return err('errLocation', $('#locations'));
   if (loc === 'vorort' && state.config.payEnabled && !checked('payMethod')) return err('errPay', $('#payMethods'));
@@ -879,6 +927,7 @@ function validate() {
   return true;
 }
 
+function resetSubmit() { const btn = $('#submitBtn'); btn.disabled = false; btn.classList.remove('loading'); if (state.config) updateFormState(); }
 async function submit(e) {
   e.preventDefault();
   $('#formError').textContent = '';
@@ -889,8 +938,8 @@ async function submit(e) {
   const loc = checked('location');
   const vs = vehicles();
   const payload = {
-    date: state.selectedDate,
-    hour: state.selectedSlot.hour,
+    date: state.picks[0]?.date || state.selectedDate,
+    hour: state.picks[0]?.hour ?? state.selectedSlot?.hour,
     service: vs[0].svc.id, // ggf. Kombi mit Remote Start
     vin: $('#vin').value,
     // mehrere Fahrzeuge: je Fahrzeug Termin, Leistung und VIN (Fahrzeug 1 = frühester Termin)
@@ -911,7 +960,7 @@ async function submit(e) {
     tz: USER_TZ,
     note: $('#note').value,
     consent: true, // kein Häkchen mehr: Datenschutzhinweis steht als Link im Formular (Art. 6 Abs. 1 lit. b DSGVO, keine Einwilligung nötig)
-    coupon: state.coupon?.code || $('#coupon').value.trim(),
+    coupon: state.coupon ? (vs.some((v) => couponFits(state.coupon, v.svc)) ? state.coupon.code : '') : $('#coupon').value.trim(),
     terms: $('#terms').checked,
     softwareNote: $('#terms').checked, // Software-Hinweis steht jetzt im AGB-Häkchen (eigenes Häkchen entfernt)
     lang,
@@ -930,11 +979,20 @@ async function submit(e) {
     state.picks = []; state.count = 1; renderVehBar(); renderServices();
     renderPhoneCc(); updateStateField(); updateFormState(); return success(data);
   }
-  if (status === 409) { toast(t('errTaken'), true); if (multi()) await prunePicks(); goBack(); return; }
+  if (status === 409) { toast(t('errTaken'), true); if (multi()) await prunePicks(); refreshAvail(); goBack(); return; }
   $('#formError').textContent = data.error || t('errBooking');
 }
 
 function success(b, { moved = false } = {}) {
+  state.done = [b, moved];
+  renderDone(b, moved);
+  setStep(4);
+  document.querySelectorAll('.steps li').forEach((li) => li.classList.add('done'));
+  showPanel('panel-done');
+  document.dispatchEvent(new CustomEvent('vt:done', { detail: { name: b.name, moved } }));
+  if (!reduceMotion && !moved && !(b.request)) setTimeout(confetti, 450);
+}
+function renderDone(b, moved) {
   const date = fromYMD(b.date);
   const svc = svcById(b.service);
   const grp = !moved && Array.isArray(b.group) && b.group.length > 1 ? b.group : null;
@@ -980,11 +1038,6 @@ function success(b, { moved = false } = {}) {
   $('#doneCode').textContent = grp ? grp.map((g) => g.code).join(' · ') : b.code;
   $('#doneCode').classList.toggle('multi', Boolean(grp));
   $('#icsLink').href = `${API}/api/bookings/${b.code}.ics`; // bei mehreren Fahrzeugen: alle Termine in einer Datei
-  setStep(4);
-  document.querySelectorAll('.steps li').forEach((li) => li.classList.add('done'));
-  showPanel('panel-done');
-  document.dispatchEvent(new CustomEvent('vt:done', { detail: { name: b.name, moved } }));
-  if (!reduceMotion && !moved && !req) setTimeout(confetti, 450);
 }
 
 // ───────── Zahlung ausstehend / Rücksprung von SumUp ─────────
@@ -995,8 +1048,23 @@ function holdText(iso) {
   return hu.toDateString() === new Date().toDateString() ? hu.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
     : hu.toLocaleString(locale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
+// Während wir beim Zahlungsdienst nachfragen
+function showChecking() {
+  $('#panel-pay').classList.add('checking');
+  setStep(3);
+  showPanel('panel-pay');
+}
 function showPending(b) {
+  const waiting = $('#panel-pay').classList.contains('checking') && $('#panel-pay').classList.contains('active');
   state.pending = b;
+  $('#panel-pay').classList.remove('checking');
+  renderPending();
+  setStep(3);
+  showPanel('panel-pay');
+  if (waiting) focusPanel($('#panel-pay'));
+}
+function renderPending() {
+  const b = state.pending;
   const svc = svcById(b.service);
   const until = holdText(b.holdUntil);
   $('#payPendingText').textContent = Array.isArray(b.group) && b.group.length > 1
@@ -1005,22 +1073,25 @@ function showPending(b) {
   $('#payPendingLink').href = b.payUrl || '#';
   $('#payPendingLink').hidden = !b.payUrl;
   setBrand($('#payPendingBrand'), b.payUrl ? b.payProvider : '');
-  setStep(3);
-  showPanel('panel-pay');
 }
 
-async function checkPayment(code, { tries = 1 } = {}) {
-  for (let i = 0; i < tries; i++) {
-    const { ok, data } = await api(`/api/bookings/${code}`);
-    if (!ok) { try { sessionStorage.removeItem('vt-pending'); } catch { /* egal */ } toast(data.expired ? t('payExpired') : data.error || t('notFound'), true); showPanel('panel-pick'); setStep(1); return; }
-    if (!data.pending) { try { sessionStorage.removeItem('vt-pending'); } catch { /* egal */ } success(data); return; }
-    if (i < tries - 1) await new Promise((r) => setTimeout(r, 2000));
-    else { showPending(data); return data; }
+const forgetPending = () => { state.pending = null; try { sessionStorage.removeItem('vt-pending'); } catch { /* egal */ } };
+async function checkPayment(code, { tries = 1, manage = false } = {}) {
+  for (let i = 1; ; i++) {
+    const { ok, status, data } = await api(`/api/bookings/${code}`);
+    const noAnswer = !ok && (!status || status === 429 || status >= 500); // Netz oder Server kurz weg: sagt nichts über die Buchung
+    if (!ok && !noAnswer) { forgetPending(); toast(data.expired ? t('payExpired') : data.error || t('notFound'), true); showPanel('panel-pick'); setStep(1); return; }
+    if (ok && !data.pending) { forgetPending(); success(data); return; }
+    if (i < tries) { await new Promise((r) => setTimeout(r, 2000)); continue; }
+    if (ok) { showPending(data); return data; }
+    toast(data.error || t('errServer'), true);
+    if (manage) { showPanel('panel-pick'); setStep(1); $('#codeInput').value = code; if (!$('#manage').open) $('#manage').showModal(); $('#lookupResult').textContent = data.error || t('errServer'); } // Code bleibt stehen, „Suchen“ prüft erneut
+    return;
   }
 }
 
 function goBack() {
-  setStep(2);
+  setStep(state.selectedDate ? 2 : 1);
   renderPre();
   showPanel('panel-pick');
   if (state.selectedDate) selectDate(state.selectedDate);
@@ -1030,8 +1101,11 @@ function restart() {
   state.selectedSlot = null;
   state.picks = [];
   renderVehBar();
+  refreshAvail();
   goBack();
 }
+// Nach einer Buchung oder einem vergebenen Termin: Kalenderfarben und Schnellwahl neu laden
+function refreshAvail() { state.avail = {}; renderCalendar(); loadQuick(); }
 
 // ───────── Verwalten ─────────
 async function lookup() {
@@ -1039,7 +1113,10 @@ async function lookup() {
   const out = $('#lookupResult');
   out.replaceChildren();
   if (!/^[A-F0-9]{8}$/.test(code)) { out.textContent = t('codeFormat'); return; }
+  const run = (state.lookup = (state.lookup || 0) + 1);
   const { ok, data } = await api(`/api/bookings/${code}`);
+  if (run !== state.lookup) return;
+  out.replaceChildren();
   if (!ok) { out.textContent = data.error || t('notFound'); return; }
   const svc = svcById(data.service);
 
@@ -1084,16 +1161,19 @@ function startMove(b) {
   state.move = b;
   renderVehBar();
   $('#manage').close();
-  const svc = svcById(b.service);
-  const vars = { service: svc ? svcLabel(svc) : b.serviceLabel, date: fmtLong(fromYMD(b.date)), time: `${pad(b.hour)}:00` };
-  $('#moveBannerText').textContent = t('moveBanner', vars);
-  $('#moveFrom').textContent = t('moveFrom', { ...vars, time: timeText(b.hour) });
+  renderMove();
   $('#moveBanner').hidden = false;
   state.selectedSlot = null;
   setStep(1);
   showPanel('panel-pick');
   if (state.selectedDate) selectDate(state.selectedDate);
-  $('#moveBanner').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  scrollToEl($('.steps'));
+}
+function renderMove() {
+  const b = state.move, svc = svcById(b.service);
+  const vars = { service: svc ? svcLabel(svc) : b.serviceLabel, date: fmtLong(fromYMD(b.date)), time: `${pad(b.hour)}:00` };
+  $('#moveBannerText').textContent = t('moveBanner', vars);
+  $('#moveFrom').textContent = t('moveFrom', { ...vars, time: timeText(b.hour) });
 }
 
 function endMove() {
@@ -1111,7 +1191,7 @@ async function confirmMove() {
   });
   btn.disabled = false; btn.classList.remove('loading');
   if (!ok) {
-    if (status === 409) { toast(data.error || t('moveTaken'), true); goBack(); return; }
+    if (status === 409) { toast(data.error || t('moveTaken'), true); refreshAvail(); goBack(); return; }
     $('#moveError').textContent = data.error || t('moveFail');
     return;
   }
@@ -1157,50 +1237,69 @@ function confetti() {
   })(start);
 }
 
+function setToday() {
+  state.today = fromYMD(state.config.today);
+  state.maxDate = new Date(state.today); state.maxDate.setDate(state.maxDate.getDate() + state.config.bookingHorizonDays);
+}
+// Tab war länger im Hintergrund (Handy über Nacht): „Heute/Morgen“ und freie Termine auffrischen
+let freshAt = Date.now();
+async function refreshIfOld() {
+  if (document.visibilityState !== 'visible' || !state.config || state.config.maintenance || Date.now() - freshAt < 5 * 60_000) return;
+  freshAt = Date.now();
+  const { ok, data } = await api('/api/config');
+  if (!ok || data.maintenance) return;
+  state.config = data;
+  setToday();
+  refreshAvail();
+  if (state.selectedDate && $('#panel-pick').classList.contains('active')) { if (fromYMD(state.selectedDate) >= state.today) selectDate(state.selectedDate); }
+}
+document.addEventListener('visibilitychange', refreshIfOld);
+
 // ───────── Init ─────────
 async function init() {
   const qs = new URLSearchParams(location.search);
-  let startLang = qs.get('lang');
-  if (!startLang) { // erste Browsersprache, die wir anbieten (bs/sr/sh/cnr → BKS), sonst Englisch
-    const map = { bs: 'hr', sr: 'hr', sh: 'hr', cnr: 'hr' };
-    startLang = (navigator.languages || [navigator.language || 'de']).map((l) => String(l).toLowerCase().split('-')[0]).map((l) => map[l] || l).find((l) => LANGS[l]) || 'en';
-  }
-  applyLang(startLang, { persist: false });
+  const code = (qs.get('code') || '').toUpperCase(), z = qs.get('zahlung');
+  applyLang(qs.get('lang') || AUTO_LANG, { persist: false });
+  $('#langSelect').addEventListener('change', (e) => applyLang(e.target.value));
+  if (/^[A-F0-9]{8}$/.test(code) && ['zurueck', 'abbruch'].includes(z)) showChecking(); // von der Bezahlseite zurück: nicht erst den leeren Kalender zeigen
   if (qs.get('leistung')) $('#preSvc').hidden = false; // Platz gleich reservieren, Text folgt mit der Konfiguration
   $('#year').textContent = new Date().getFullYear();
 
-  const { ok, data } = await api('/api/config');
-  if (!ok) { toast(t('errOffline'), true); return; }
+  let cfg = await api('/api/config');
+  for (let i = 1; !cfg.ok; i++) { if (i > 2) $('#bootError').hidden = false; await new Promise((r) => setTimeout(r, Math.min(1200 * i, 8000))); cfg = await api('/api/config'); }
+  $('#bootError').hidden = true;
+  const { data } = cfg;
   state.config = data;
   // Wartung: komplette Terminseite gesperrt (nur Hinweis + Sprachwahl), nichts weiter initialisieren
   if (data.maintenance) {
     setMaintenance(true);
-    $('#langSelect').addEventListener('change', (e) => applyLang(e.target.value));
     return;
   }
   const pre = qs.get('leistung');
   if (pre && data.services.some((s) => s.id === pre)) state.preService = pre;
   else $('#preSvc').hidden = true;
   state.gen = state.preService ? (pre === OLD_SVC ? 'alt' : 'neu') : qs.get('idrive') === '7-8' ? 'neu' : '';
-  state.today = fromYMD(data.today);
-  state.maxDate = new Date(state.today); state.maxDate.setDate(state.maxDate.getDate() + data.bookingHorizonDays);
+  setToday();
   state.viewMonth = new Date(state.today.getFullYear(), state.today.getMonth(), 1);
   $('#brandName').textContent = data.businessName;
   applyLang(lang, { persist: false });
   loadQuick();
   $('#otherSvc').addEventListener('click', () => openServices());
 
-  $('#langSelect').addEventListener('change', (e) => applyLang(e.target.value));
   $('#prevMonth').addEventListener('click', () => changeMonth(-1));
   $('#nextMonth').addEventListener('click', () => changeMonth(1));
   $('#form').addEventListener('submit', submit);
   $('#form').addEventListener('change', updateFormState);
+  for (const ev of ['input', 'change']) $('#form').addEventListener(ev, (e) => {
+    e.target.removeAttribute('aria-invalid');
+    for (let el = e.target.closest('.invalid'); el; el = el.parentElement?.closest('.invalid')) el.classList.remove('invalid');
+  });
   $('#country').addEventListener('change', () => { updateStateField(); followCountryCc(); updateFormState(); });
-  $('#phoneCc').addEventListener('change', () => { phoneCcTouched = true; });
+  $('#phoneCc').addEventListener('change', () => { phoneCcTouched = true; ccFace(); });
   $('#couponBtn').addEventListener('click', applyCoupon);
   $('#coupon').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyCoupon(); } });
   $('#coupon').addEventListener('input', () => { if (state.coupon) { state.coupon = null; $('#couponMsg').textContent = ''; updateFormState(); } });
-  $('#vin').addEventListener('input', () => { $('#vin').value = $('#vin').value.toUpperCase(); });
+  $('#vin').addEventListener('input', () => upper($('#vin')));
   $('#backBtn').addEventListener('click', goBack);
   $('#againBtn').addEventListener('click', restart);
   $('#copyBtn').addEventListener('click', async () => {
@@ -1208,13 +1307,21 @@ async function init() {
     catch { toast(t('copyFail'), true); }
   });
   $('#manageBtn').addEventListener('click', () => {
-    $('#lookupResult').replaceChildren(); $('#codeInput').value = '';
+    $('#lookupResult').replaceChildren(); $('#codeInput').value = ''; $('#manageMsg').textContent = '';
     $('#manage').showModal();
   });
   $('#lookupBtn').addEventListener('click', lookup);
   $('#codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') lookup(); });
   $('#moveBtn').addEventListener('click', confirmMove);
   $('#moveBackBtn').addEventListener('click', goBack);
+  $('#payBackBtn').addEventListener('click', async (e) => {
+    const btn = e.currentTarget, code = state.pending?.code;
+    btn.disabled = true;
+    const { data } = code ? await api(`/api/bookings/${code}/release`, { method: 'POST' }) : { data: {} };
+    btn.disabled = false;
+    if (data.paid) { checkPayment(code); return; } // war doch schon bezahlt
+    forgetPending(); resetSubmit(); restart();
+  });
   $('#moveCancel').addEventListener('click', endMove);
   $('#payRecheck').addEventListener('click', async () => {
     if (!state.pending) return;
@@ -1224,27 +1331,23 @@ async function init() {
   });
 
   // Links aus der Mail bzw. Rücksprung von SumUp: ?code=XXXXXXXX[&zahlung=zurueck|fehler|aus|abgelaufen]
-  const code = (qs.get('code') || '').toUpperCase();
-  const z = qs.get('zahlung');
-  if (z === 'fehler') toast(t('payFail'), true);
-  else if (z === 'aus') toast(t('payOff'), true);
-  else if (z === 'abgelaufen') toast(t('payExpired'), true);
-  else if (z === 'anfrage') toast(t('payRequest'), true); // Zahlungslink vor unserer Freigabe geöffnet
+  const note = { fehler: 'payFail', aus: 'payOff', abgelaufen: 'payExpired', anfrage: 'payRequest' }[z] || ''; // anfrage: Zahlungslink vor unserer Freigabe geöffnet
+  if (note) toast(t(note), true);
   // Zurück-Taste von der SumUp-Seite: offene Reservierung erkennen und Status zeigen
   let open = '';
   try { open = sessionStorage.getItem('vt-pending') || ''; } catch { /* egal */ }
   if (!code && /^[A-F0-9]{8}$/.test(open)) { await checkPayment(open, { tries: 1 }); }
-  addEventListener('pageshow', (e) => { if (e.persisted) { let c = ''; try { c = sessionStorage.getItem('vt-pending') || ''; } catch { /* egal */ } if (c) checkPayment(c, { tries: 1 }); } });
+  addEventListener('pageshow', (e) => { if (e.persisted) { resetSubmit(); let c = ''; try { c = sessionStorage.getItem('vt-pending') || ''; } catch { /* egal */ } if (c) checkPayment(c, { tries: 1 }); } });
   if (/^[A-F0-9]{8}$/.test(code)) {
     history.replaceState(null, '', location.pathname + langQuery());
-    if (z === 'zurueck') { // nach der Zahlung: bestätigen, sobald SumUp die Zahlung meldet
-      toast(t('payChecking'));
-      await checkPayment(code, { tries: 4 });
+    if (z === 'zurueck' || z === 'abbruch') { // nach der Zahlung: bestätigen, sobald Stripe/SumUp die Zahlung meldet (abgebrochen: nicht warten)
+      await checkPayment(code, { tries: z === 'abbruch' ? 1 : 4, manage: true });
       return;
     }
     if (z !== 'abgelaufen') {
       $('#codeInput').value = code;
       $('#manage').showModal();
+      $('#manageMsg').textContent = note ? t(note) : ''; // der Toast läge hinter dem Fenster
       lookup();
     }
   }

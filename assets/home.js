@@ -212,7 +212,7 @@
     q2: "What if my BMW isn't compatible?", a2: "Then we tell you beforehand, and you don't pay anything.",
     q3: "Do all apps work on every BMW?", a3: "Not always. It depends on your car and its software. We tell you beforehand what works on yours.",
     q4: "Do I need technical skills?", a4: "No. You plug in the cable and start a remote access program. We do the rest, and you can watch the whole time.",
-    q5: "Is there a subscription?", a5: "No. You pay once: €89 (Standard View), €119 (Fullscreen View, iDrive 7 only) or €45 (Fullscreen unlock, iDrive 7 only, requires MGU-Store to be installed). Payment is made in advance when booking; for on-site appointments you can also pay by card at the appointment. Remote Start (G series, petrol only) costs a one-time €299, or a total of €329 (Standard View) or €350 (Fullscreen View) together with the MGU-Store installation – you only pay once we have confirmed compatibility using your VIN.",
+    q5: "Is there a subscription?", a5: "No. You pay once: €89 (Standard View), €119 (Fullscreen View, iDrive 7 only) or €45 (Fullscreen unlock, iDrive 7 only, requires MGU-Store to be installed). You pay when you book; for an on-site appointment a €30 deposit is enough. Remote Start (G series, petrol only) costs a one-time €299, or a total of €329 (Standard View) or €350 (Fullscreen View) together with the MGU-Store installation – you only pay once we have confirmed compatibility using your VIN.",
     q6: "Did you develop the MGU Store?", a6: "No. The MGU Store is a free open-source project. We take care of the installation and setup, so you don't have to.",
     q7: "Does it void my BMW warranty?", a7: "Good question <span aria-hidden=\"true\">👍🏻</span> The warranty doesn't simply disappear completely. At most, BMW can refuse to cover damage that is related to the change <span aria-hidden=\"true\">🙌🏻</span>",
     final_h2: "Check if it works on your BMW.",
@@ -232,6 +232,10 @@
 
   var announce = false;
   var supported = function(l){ return l === "de" || l === "en" || FILES.indexOf(l) !== -1; };
+  // Deutsch gewählt, obwohl das Gerät von selbst eine andere Sprache bekäme: Sprache an die Buchungsseite mitgeben
+  var autoLang = "de";
+  function vtDe(h){ return autoLang !== "de" && /^terminbuchung\//.test(h) ? h + (h.indexOf("?") < 0 ? "?" : "&") + "lang=de" : h; }
+  window.vtDe = vtDe;
   function setLang(lang){
     if (!supported(lang)) lang = "de";
     wanted = lang;
@@ -250,7 +254,7 @@
     });
     document.querySelectorAll("[data-href-en]").forEach(function(a){
       if (!a.hasAttribute("data-href-de")) a.setAttribute("data-href-de", a.getAttribute("href"));
-      a.setAttribute("href", lang === "de" ? a.getAttribute("data-href-de") : /^widerruf\.html/.test(a.getAttribute("data-href-en")) ? a.getAttribute("data-href-en") : a.getAttribute("data-href-en").replace("lang=en", "lang=" + lang));
+      a.setAttribute("href", lang === "de" ? vtDe(a.getAttribute("data-href-de")) : /^widerruf\.html/.test(a.getAttribute("data-href-en")) ? a.getAttribute("data-href-en") : a.getAttribute("data-href-en").replace("lang=en", "lang=" + lang));
     });
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
@@ -284,7 +288,7 @@
     }
     try {
       var u = new URL(window.location.href);
-      if (lang !== "de") u.searchParams.set("lang", lang); else u.searchParams.delete("lang");
+      if (lang !== "de" || autoLang !== "de") u.searchParams.set("lang", lang); else u.searchParams.delete("lang");
       history.replaceState(null, "", u.toString());
     } catch (e) {}
     // Bewertungen neu beschriften, Stapel-Effekt neu vermessen (andere Textlängen)
@@ -297,9 +301,7 @@
 
   var start = "de";
   try {
-    var p = new URLSearchParams(window.location.search).get("lang");
-    if (p && supported(p)) start = p;
-    else {
+    {
       // German if the phone/browser language is German OR the device is set to a German-speaking time zone
       // (works without sending any data to third parties, unlike an IP lookup)
       var langs = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""]);
@@ -310,8 +312,10 @@
       // sonst die erste Browsersprache, die wir anbieten (bs/sr/sh/cnr → BKS), sonst Englisch
       var map = { bs: "hr", sr: "hr", sh: "hr", cnr: "hr" };
       var first = langs.map(function(l){ l = String(l).toLowerCase().split("-")[0]; return map[l] || l; }).filter(supported)[0];
-      start = isDe ? "de" : (first || "en");
+      start = autoLang = isDe ? "de" : (first || "en");
     }
+    var p = new URLSearchParams(window.location.search).get("lang");
+    if (p && supported(p)) start = p;
   } catch (e) {}
   setLang(start);
   announce = true;
