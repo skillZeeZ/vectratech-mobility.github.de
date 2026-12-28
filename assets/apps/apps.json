@@ -1,11 +1,11 @@
 {
- "updated": "2026-12-27",
+ "updated": "2026-12-28",
  "count": 36,
  "apps": [
   {
    "id": "ambient_config",
    "title": "Ambient config",
-   "version": "2.8.35",
+   "version": "2.8.36",
    "hmi": [
     "ID7",
     "ID8"
@@ -194,7 +194,7 @@
   {
    "id": "live_adjustments",
    "title": "Engine Config",
-   "version": "0.9.32",
+   "version": "0.9.35",
    "hmi": [
     "ID7",
     "ID8"
@@ -221,7 +221,7 @@
   {
    "id": "dtc_scanner",
    "title": "Fault Scanner",
-   "version": "2.15.13",
+   "version": "2.15.14",
    "hmi": [
     "ID7",
     "ID8"
@@ -329,7 +329,7 @@
   {
    "id": "redline",
    "title": "Redline",
-   "version": "2.2.10",
+   "version": "2.2.12",
    "hmi": [
     "ID7",
     "ID8"
@@ -480,7 +480,7 @@
   {
    "id": "robertn_waze_cluster",
    "title": "Waze on Cluster",
-   "version": "0.11.5",
+   "version": "0.11.7",
    "hmi": [
     "ID7"
    ],
