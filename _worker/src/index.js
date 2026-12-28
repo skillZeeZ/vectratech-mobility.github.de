@@ -76,6 +76,20 @@ async function loadCoupon(env, code) {
   if (!r || !r.active || (r.validUntil && r.validUntil < todayYMD()) || (r.maxUses != null && r.uses >= r.maxUses)) return null;
   return r;
 }
+// Admin: Gutschein nachträglich bzw. beim Anlegen. Der Inhaber darf auch inaktive, abgelaufene oder ausgeschöpfte Codes
+// eintragen (Kulanz) – das steht dann im Protokoll; die Leistung muss aber passen.
+async function adminCoupon(env, code, service) {
+  const c = normCoupon(code);
+  if (!COUPON_RE.test(c)) return { error: 'Ungültiger Gutscheincode.' };
+  const r = couponRow(await env.DB.prepare(`SELECT c.*, (SELECT COUNT(*) FROM bookings b WHERE b.coupon = c.code AND b.${COUPON_USED}) AS uses FROM coupons c WHERE c.code = ?`).bind(c).first());
+  if (!r) return { error: `Gutschein ${c} gibt es nicht.` };
+  if (!couponFits(r, service)) return { error: `Gutschein ${c} gilt nicht für ${serviceLabel(service)}.` };
+  const notes = [];
+  if (!r.active) notes.push('inaktiv');
+  if (r.validUntil && r.validUntil < todayYMD()) notes.push('abgelaufen');
+  if (r.maxUses != null && r.uses >= r.maxUses) notes.push('Kontingent ausgeschöpft');
+  return { coupon: r, discount: Math.min(r.amount, servicePrice(service)), note: notes.length ? ` (trotz ${notes.join(', ')})` : '' };
+}
 const bookingDiscount = (b) => (b.coupon && b.coupon_service === b.service ? Number(b.coupon_discount) || 0 : 0);
 // Listenpreis dieser Buchung: bei der Buchung festgeschrieben (list_price, price_service). Wechselt die Leistung, gilt der aktuelle Preis
 const listPrice = (b) => (b.list_price != null && b.price_service === b.service ? Number(b.list_price) : servicePrice(b.service));
@@ -599,6 +613,9 @@ async function switchLocation(env, ctx, b, to, opts, origin) {
     if (to === 'remote') { upd.pay_method = 'online'; log.push(`${euro(bookingPrice(b))} online über den Buchungslink`); }
     else if (opts.onsitePay === 'vorort' || !payEnabled(env)) { upd.pay_method = 'vorort'; log.push(`${euro(bookingPrice(b))} vor Ort mit Karte`); }
     else { upd.pay_method = 'anzahlung'; log.push(`Anzahlung ${euro(Math.min(DEPOSIT_EUR, bookingPrice(b)))} online, Rest vor Ort`); }
+    // Reservierung (wartet auf Zahlung): der Inhaber übernimmt sie fest – sonst würde sie nach Ablauf der Frist gelöscht.
+    // Bezahlt wird dann wie bei jeder offenen Buchung (Buchungslink, Anzahlung bzw. vor Ort).
+    if (b.status === 'reserviert') { upd.status = 'offen'; log.push('Reservierung fest übernommen'); }
   }
   const keys = Object.keys(upd);
   await env.DB.prepare(`UPDATE bookings SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE code = ?`).bind(...keys.map((k) => upd[k]), b.code).run();
@@ -2122,6 +2139,8 @@ async function handle(req, env, ctx) {
       if (email && !EMAIL_RE.test(email)) return json(400, { error: 'Die E-Mail-Adresse ist ungültig.' });
       if (vin && !VIN_RE.test(vin)) return json(400, { error: 'Die FIN ist ungültig (17 Zeichen, ohne I, O, Q).' });
       if (countryCode && !COUNTRIES.includes(countryCode)) return json(400, { error: 'Unbekanntes Land.' });
+      const cp = normCoupon(body.coupon) ? await adminCoupon(env, body.coupon, service) : null;
+      if (cp?.error) return json(400, { error: cp.error });
 
       const past = berlinEpoch(date, hour) <= Date.now();
       const warnings = [];
@@ -2152,14 +2171,15 @@ async function handle(req, env, ctx) {
         payment_status: paid ? 'bezahlt' : null, paid_at: paid ? new Date().toISOString() : null,
         // Erinnerung 1 h vorher nur, wenn der Kunde auch die Bestätigung bekommt
         reminder_sent: notify && status === 'offen' ? null : 'manuell',
-        admin_note: [adminText, `${stamp} ＋ Manuell angelegt im Admin${past ? ' (rückwirkend)' : ''}${paid ? ', bezahlt' : ''}`].filter(Boolean).join('\n').slice(-1000),
+        coupon: cp ? cp.coupon.code : null, coupon_discount: cp ? cp.discount : null, coupon_service: cp ? service : null,
+        admin_note: [adminText, `${stamp} ＋ Manuell angelegt im Admin${past ? ' (rückwirkend)' : ''}${paid ? ', bezahlt' : ''}${cp ? `, Gutschein ${cp.coupon.code} −${euro(cp.discount)}${cp.note}` : ''}`].filter(Boolean).join('\n').slice(-1000),
       };
       try {
         await env.DB.prepare(
-          'INSERT INTO bookings (code, date, hour, name, email, phone, note, created_at, status, service, vin, lang, location, pay_method, street, zip, city, state, country, tz, payment_status, paid_at, reminder_sent, admin_note, list_price, price_service) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+          'INSERT INTO bookings (code, date, hour, name, email, phone, note, created_at, status, service, vin, lang, location, pay_method, street, zip, city, state, country, tz, payment_status, paid_at, reminder_sent, admin_note, list_price, price_service, coupon, coupon_discount, coupon_service) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         ).bind(b.code, b.date, b.hour, b.name, b.email, b.phone || null, b.note || null, b.created_at, b.status, b.service, b.vin, b.lang, b.location, b.pay_method,
           b.street || null, b.zip || null, b.city || null, b.state, b.country, b.tz, b.payment_status, b.paid_at, b.reminder_sent, b.admin_note,
-          b.service ? servicePrice(b.service) : null, b.service || null).run();
+          b.service ? servicePrice(b.service) : null, b.service || null, b.coupon, b.coupon_discount, b.coupon_service).run();
       } catch (e) {
         if (String(e.message).includes('UNIQUE')) return json(409, { error: 'Dieser Slot wurde gerade belegt.' });
         throw e;
@@ -2570,14 +2590,45 @@ async function handle(req, env, ctx) {
       const b = await byCode(env, locm[1]);
       if (!b || b.status === 'blockiert') return json(404, { error: 'Buchung nicht gefunden.' });
       if (b.status === 'erledigt') return json(400, { error: 'Der Auftrag ist schon abgeschlossen.' });
-      if (b.status === 'anfrage') return json(400, { error: 'Das ist noch eine Anfrage – bitte erst freigeben, dann den Ort umstellen.' });
       let body;
       try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
       if (!['remote', 'vorort'].includes(body.to)) return json(400, { error: 'Bitte remote oder vor Ort wählen.' });
-      const r = await switchLocation(env, ctx, b, body.to, { notify: body.notify === true, onsitePay: body.onsitePay }, url.origin);
+      // Anfrage: nur Ort + Zahlart ändern, Status bleibt (Freigabe entscheidet dann über die Bezahlung); keine Mail vor der Freigabe
+      const r = await switchLocation(env, ctx, b, body.to, { notify: body.notify === true && b.status !== 'anfrage', onsitePay: body.onsitePay }, url.origin);
       if (r.error) return json(400, { error: r.error });
       const nb = r.booking || {};
-      return json(200, { ok: true, mailed: r.mailed, restUrl: r.restUrl, booking: { code: nb.code, location: nb.location, pay_method: nb.pay_method, payment_status: nb.payment_status, admin_note: nb.admin_note, checkout_id: nb.checkout_id } });
+      return json(200, { ok: true, mailed: r.mailed, restUrl: r.restUrl, booking: { code: nb.code, status: nb.status, location: nb.location, pay_method: nb.pay_method, payment_status: nb.payment_status, admin_note: nb.admin_note, checkout_id: nb.checkout_id } });
+    }
+    // Gutschein nachträglich eintragen oder entfernen ({ code: '' }) – nur solange nichts bezahlt ist
+    const cpb = p.match(/^\/api\/admin\/bookings\/([A-F0-9]{8})\/coupon$/);
+    if (cpb && req.method === 'POST') {
+      let b = await byCode(env, cpb[1]);
+      if (!b || b.status === 'blockiert') return json(404, { error: 'Buchung nicht gefunden.' });
+      let body;
+      try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+      if (b.checkout_id && !isSettled(b) && payEnabled(env)) b = (await markPaidIfPaid(env, ctx, b.checkout_id, url.origin, b.code)) || b; // vielleicht gerade bezahlt
+      if (isSettled(b)) return json(400, { error: 'Die Buchung ist schon (an)bezahlt – ein Gutschein geht nur bei unbezahlten Buchungen.' });
+      const code = normCoupon(body.code), before = bookingPrice(b);
+      let upd, text;
+      if (!code) {
+        if (!b.coupon) return json(400, { error: 'Bei dieser Buchung ist kein Gutschein eingetragen.' });
+        upd = { coupon: null, coupon_discount: null, coupon_service: null };
+        text = `🎟 Gutschein ${b.coupon} entfernt`;
+      } else {
+        if (code === b.coupon && bookingDiscount(b)) return json(400, { error: `Gutschein ${code} ist schon eingetragen.` });
+        const r = await adminCoupon(env, code, b.service);
+        if (r.error) return json(400, { error: r.error });
+        upd = { coupon: r.coupon.code, coupon_discount: Math.min(r.coupon.amount, listPrice(b)), coupon_service: b.service };
+        text = `🎟 Gutschein ${r.coupon.code} nachträglich eingetragen${r.note}${b.coupon && b.coupon !== r.coupon.code ? ` (ersetzt ${b.coupon})` : ''}`;
+      }
+      // Offener Checkout über den alten Betrag: schließen, der Buchungslink erzeugt beim nächsten Klick einen neuen
+      if (b.checkout_id) { if (isStripeId(b.checkout_id)) await stripeExpire(env, b.checkout_id).catch(() => {}); upd.checkout_id = null; }
+      const keys = Object.keys(upd);
+      await env.DB.prepare(`UPDATE bookings SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE code = ? AND (payment_status IS NULL OR payment_status NOT IN ('bezahlt', 'angezahlt'))`)
+        .bind(...keys.map((k) => upd[k]), b.code).run();
+      const nb = { ...b, ...upd };
+      const note = await addAdminLog(env, nb, `${text}: ${euro(before)} → ${euro(bookingPrice(nb))}`);
+      return json(200, { ok: true, booking: { code: nb.code, coupon: nb.coupon, coupon_discount: nb.coupon_discount, coupon_service: nb.coupon_service, checkout_id: nb.checkout_id, admin_note: note, price: bookingPrice(nb) } });
     }
     const xa = p.match(/^\/api\/admin\/bookings\/([A-F0-9]{8})\/extra$/);
     if (xa) {

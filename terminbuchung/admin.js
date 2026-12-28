@@ -236,6 +236,7 @@ function renderRow(b, i) {
     // Teil einer Buchung mit mehreren Fahrzeugen (gemeinsam bezahlt): Fahrzeug x von y
     if (b.groupSize > 1) who.append(el('span', { className: 'pay-tag', textContent: `🚗 Fahrzeug ${b.groupIndex}/${b.groupSize}`, title: `Mehrfachbuchung, gemeinsam bezahlt (Gruppe ${b.group_code})` }));
     if (b.reschedules) who.append(el('span', { className: 'pay-tag', textContent: `${b.reschedules}× verschoben` }));
+    if (b.coupon && b.coupon_service === b.service) who.append(el('span', { className: 'pay-tag', textContent: `🎟 ${b.coupon} −${eur(Number(b.coupon_discount) || 0)}` }));
     if (canTapPay(b)) who.append(tapPayBtn(b));
     if (b.status === 'anfrage') who.append(reqBtns(b));
   }
@@ -308,8 +309,8 @@ function renderRow(b, i) {
   });
 
   const delWrap = el('div', { className: 'del-wrap' });
-  if (!blocked && b.status !== 'reserviert' && b.status !== 'anfrage') {
-    if (b.status !== 'erledigt') {
+  if (!blocked) {
+    if (b.status !== 'erledigt' && b.status !== 'reserviert' && b.status !== 'anfrage') {
       const db = el('button', { className: 'del done', type: 'button', textContent: '✓' });
       db.title = 'Auftrag abschließen'; db.setAttribute('aria-label', db.title);
       db.addEventListener('click', () => openDone(b));
@@ -319,11 +320,17 @@ function renderRow(b, i) {
     vb.title = 'Termin verschieben'; vb.setAttribute('aria-label', vb.title);
     vb.addEventListener('click', () => openMove(b));
     delWrap.append(vb);
-    if (b.status !== 'erledigt' && b.status !== 'reserviert') {
+    if (b.status !== 'erledigt') {
       const lb = el('button', { className: 'del move', type: 'button', textContent: b.location === 'vorort' ? '💻' : '📍' });
       lb.title = b.location === 'vorort' ? 'Auf Remote umstellen' : 'Auf vor Ort umstellen'; lb.setAttribute('aria-label', lb.title);
       lb.addEventListener('click', () => openLoc(b));
       delWrap.append(lb);
+    }
+    if (b.payment_status !== 'bezahlt' && b.payment_status !== 'angezahlt') {
+      const cb = el('button', { className: 'del move', type: 'button', textContent: '🎟' });
+      cb.title = b.coupon ? `Gutschein ${b.coupon} ändern/entfernen` : 'Gutschein anwenden'; cb.setAttribute('aria-label', cb.title);
+      cb.addEventListener('click', () => openCoupon(b));
+      delWrap.append(cb);
     }
   }
   if (!blocked && b.status !== 'reserviert' && b.status !== 'anfrage' && state.info?.payEnabled !== false) {
@@ -617,12 +624,14 @@ function openLoc(b) {
   } else if (to === 'remote') txt = payOn ? `Noch nicht bezahlt. Remote wird vorab bezahlt: Der Kunde zahlt ${eur(price)} online über seinen Bezahllink (steht in der Mail).` : `Noch nicht bezahlt (${eur(price)}). Online-Zahlung ist aus – bitte selbst klären.`;
   else if (payOn) { txt = `Noch nicht bezahlt (${eur(price)}). Wie soll vor Ort bezahlt werden?`; choice = true; }
   else txt = `Noch nicht bezahlt – ${eur(price)} werden beim Termin mit Karte bezahlt.`;
+  if (b.status === 'reserviert') txt += ' Die Reservierung wird dabei fest übernommen (Status „offen“), sie verfällt also nicht mehr.';
+  if (b.status === 'anfrage') txt = `Noch eine Anfrage: Es ändern sich nur Ort und Zahlart, bezahlt wird erst nach der Freigabe.${choice ? ' Wie soll vor Ort bezahlt werden?' : ''}`;
   $('#locPay').textContent = txt;
   $('#locPayWrap').hidden = !choice;
   $('#locDepLabel').textContent = `Anzahlung ${eur(Math.min(30, price))} online, Rest ${eur(Math.max(0, price - 30))} beim Termin mit Karte`;
   document.querySelector('#locDlg input[value="anzahlung"]').checked = true;
-  $('#locNotify').checked = Boolean(b.email && state.mailEnabled);
-  $('#locNotify').disabled = !(b.email && state.mailEnabled);
+  const locMail = Boolean(b.email && state.mailEnabled) && b.status !== 'anfrage';
+  $('#locNotify').checked = locMail; $('#locNotify').disabled = !locMail;
   $('#locDlg').showModal();
 }
 async function saveLoc() {
@@ -644,6 +653,34 @@ async function saveLoc() {
   renderLive();
 }
 $('#locSave').addEventListener('click', saveLoc);
+
+// ───────── Gutschein nachträglich (nur unbezahlt) ─────────
+let cpnBooking = null;
+function openCoupon(b) {
+  cpnBooking = b;
+  const has = b.coupon && b.coupon_service === b.service;
+  $('#cpnInfo').textContent = `${b.name} · ${b.serviceLabel || ''} · jetzt ${eur(b.price || 0)}${has ? ` (mit ${b.coupon} −${eur(Number(b.coupon_discount) || 0)})` : ''}`;
+  $('#cpnCode').value = '';
+  $('#cpnRemove').hidden = !b.coupon;
+  $('#cpnDlg').showModal();
+  setTimeout(() => $('#cpnCode').focus(), 50);
+}
+async function saveCoupon(remove) {
+  const btn = remove ? $('#cpnRemove') : $('#cpnSave'), b = cpnBooking; if (!b || btn.disabled) return;
+  const code = remove ? '' : $('#cpnCode').value.trim().toUpperCase();
+  if (!remove && !code) { $('#cpnCode').focus(); return toast('Bitte einen Gutscheincode eingeben.', true); }
+  btn.disabled = true; btn.classList.add('loading');
+  const r = await api(`/api/admin/bookings/${b.code}/coupon`, { method: 'POST', body: JSON.stringify({ code }) });
+  btn.disabled = false; btn.classList.remove('loading');
+  if (!r.ok) return toast(r.data.error || 'Fehler', true);
+  $('#cpnDlg').close();
+  toast(remove ? `Gutschein entfernt – jetzt ${eur(r.data.booking.price)} ✓` : `Gutschein ${code} angewendet – jetzt ${eur(r.data.booking.price)} ✓`);
+  await load();
+  renderLive();
+}
+$('#cpnSave').addEventListener('click', () => saveCoupon(false));
+$('#cpnRemove').addEventListener('click', () => saveCoupon(true));
+$('#cpnCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveCoupon(false); } });
 
 // ───────── Zahlungslink mit eigenem Betrag ─────────
 let payBooking = null, payMeta = { providers: [], stripeFrom: null }, payProvPick = null; // payProvPick: manuell gewählt, sonst günstigster
@@ -768,7 +805,7 @@ function openMove(b) {
   $('#moveInfo').textContent = `${b.name} · bisher ${fmtD(b.date)} ${pad(b.hour)}:00`;
   $('#moveDate').value = b.date;
   $('#moveReason').value = '';
-  $('#moveNotify').checked = Boolean(b.email && state.mailEnabled);
+  $('#moveNotify').checked = Boolean(b.email && state.mailEnabled) && b.status !== 'reserviert' && b.status !== 'anfrage';
   $('#moveNotify').disabled = !(b.email && state.mailEnabled);
   $('#moveDlg').showModal();
   loadMoveDay();
@@ -993,7 +1030,7 @@ function openNew() {
   fillSelect($('#newHour'), Array.from({ length: 24 }, (_, h) => [String(h), `${pad(h)}:00 – ${pad((h + 1) % 24)}:00`]), '10');
   fillSelect($('#newCountry'), [['', '–'], ...(i.countries || []).map((c) => [c.code, c.name]).sort((a, b) => a[1].localeCompare(b[1], 'de'))], '');
   fillSelect($('#newLang'), (i.langs || [{ code: 'de', name: 'Deutsch' }]).map((l) => [l.code, l.name]), 'de');
-  ['#newName', '#newEmail', '#newPhone', '#newVin', '#newStreet', '#newZip', '#newCity', '#newNote', '#newAdminNote'].forEach((s) => { $(s).value = ''; });
+  ['#newName', '#newEmail', '#newPhone', '#newVin', '#newCoupon', '#newStreet', '#newZip', '#newCity', '#newNote', '#newAdminNote'].forEach((s) => { $(s).value = ''; });
   $('#newDate').value = i.today; $('#newDate').removeAttribute('min');
   $('#newStatus').value = 'offen'; $('#newPay').value = ''; $('#newNotify').checked = false;
   document.querySelector('#newDlg .new-more').open = false;
@@ -1012,7 +1049,7 @@ async function saveNew() {
     name: $('#newName').value, email: $('#newEmail').value, phone: $('#newPhone').value, vin: $('#newVin').value,
     street: $('#newStreet').value, zip: $('#newZip').value, city: $('#newCity').value, country: $('#newCountry').value, lang: $('#newLang').value,
     status: $('#newStatus').value, paid: Boolean(pay), payMethod: pay === 'vorort' || pay === 'online' ? pay : null,
-    note: $('#newNote').value, adminNote: $('#newAdminNote').value, notify: $('#newNotify').checked, replaceBlocked: newReplaceBlocked,
+    coupon: $('#newCoupon').value.trim(), note: $('#newNote').value, adminNote: $('#newAdminNote').value, notify: $('#newNotify').checked, replaceBlocked: newReplaceBlocked,
   };
   btn.disabled = true; btn.classList.add('loading');
   const r = await api('/api/admin/bookings', { method: 'POST', body: JSON.stringify(body) });

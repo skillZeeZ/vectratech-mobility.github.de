@@ -16,7 +16,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self' https://vectratech-termine.vectratech.workers.dev http://localhost:8787; base-uri 'none'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
   <link rel="stylesheet" href="styles.css?v=20261225re">
-  <link rel="stylesheet" href="admin.css?v=20261226st">
+  <link rel="stylesheet" href="admin.css?v=20261228cp">
 </head>
 <body>
   <div class="bg" aria-hidden="true">
@@ -156,6 +156,7 @@
         <option value="sonst">bezahlt – sonstiges (siehe Notiz)</option>
       </select><label for="newPay">Zahlung</label></div>
     </div>
+    <div class="field"><input id="newCoupon" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder=" "><label for="newCoupon">Gutscheincode (optional)</label></div>
     <div class="field"><textarea id="newNote" rows="2" maxlength="500" placeholder=" "></textarea><label for="newNote">Anmerkung des Kunden (optional)</label></div>
     <div class="field"><textarea id="newAdminNote" rows="2" maxlength="600" placeholder=" "></textarea><label for="newAdminNote">Interne Notiz (optional)</label></div>
     <label class="consent"><input type="checkbox" id="newNotify"><span class="box" aria-hidden="true"></span><span id="newNotifyText">Kunden per Mail benachrichtigen (Bestätigung + Erinnerung 1 h vorher)</span></label>
@@ -393,6 +394,17 @@
     <button class="primary" type="button" id="locSave"><span class="label">Umstellen</span></button>
   </dialog>
 
+  <!-- Gutschein nachträglich -->
+  <dialog id="cpnDlg">
+    <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
+    <h2>Gutschein</h2>
+    <p class="muted" id="cpnInfo"></p>
+    <div class="field"><input id="cpnCode" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder=" "><label for="cpnCode">Gutscheincode</label></div>
+    <p class="muted small-text">Geht nur, solange nichts bezahlt ist. Ein offener Bezahlvorgang wird geschlossen, der Bezahllink des Kunden zeigt danach den neuen Betrag. Inaktive oder abgelaufene Codes gehen auch (Kulanz, steht im Protokoll).</p>
+    <button class="primary" type="button" id="cpnSave"><span class="label">Gutschein anwenden</span></button>
+    <button class="ghost" type="button" id="cpnRemove" hidden>Gutschein entfernen</button>
+  </dialog>
+
   <!-- Nachricht an Kunden -->
   <dialog id="msgDlg">
     <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
@@ -420,6 +432,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="config.js"></script>
-  <script src="admin.js?v=20261228tr"></script>
+  <script src="admin.js?v=20261228cp"></script>
 </body>
 </html>
