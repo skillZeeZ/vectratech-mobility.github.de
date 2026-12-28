@@ -665,7 +665,7 @@ function openCoupon(b) {
   $('#cpnDlg').showModal();
   setTimeout(() => $('#cpnCode').focus(), 50);
 }
-async function saveCoupon(remove) {
+async function saveBookingCoupon(remove) {
   const btn = remove ? $('#cpnRemove') : $('#cpnSave'), b = cpnBooking; if (!b || btn.disabled) return;
   const code = remove ? '' : $('#cpnCode').value.trim().toUpperCase();
   if (!remove && !code) { $('#cpnCode').focus(); return toast('Bitte einen Gutscheincode eingeben.', true); }
@@ -678,9 +678,9 @@ async function saveCoupon(remove) {
   await load();
   renderLive();
 }
-$('#cpnSave').addEventListener('click', () => saveCoupon(false));
-$('#cpnRemove').addEventListener('click', () => saveCoupon(true));
-$('#cpnCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveCoupon(false); } });
+$('#cpnSave').addEventListener('click', () => saveBookingCoupon(false));
+$('#cpnRemove').addEventListener('click', () => saveBookingCoupon(true));
+$('#cpnCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveBookingCoupon(false); } });
 
 // ───────── Zahlungslink mit eigenem Betrag ─────────
 let payBooking = null, payMeta = { providers: [], stripeFrom: null }, payProvPick = null; // payProvPick: manuell gewählt, sonst günstigster
