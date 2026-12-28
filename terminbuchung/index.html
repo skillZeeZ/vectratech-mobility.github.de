@@ -24,7 +24,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=20261225re">
+  <link rel="stylesheet" href="styles.css?v=20261228sc">
 </head>
 <body>
   <div class="bg" aria-hidden="true">
@@ -70,6 +70,8 @@
       <div><strong data-t="maintTitle">Terminbuchung kurz in Wartung</strong><span data-t="maintText"></span>
         <a class="ghost small" href="https://wa.me/4962197506705" target="_blank" rel="noopener" data-t-aria="waNewTab" aria-label="WhatsApp (öffnet in neuem Tab)">WhatsApp</a></div>
     </div>
+
+    <p class="error boot-error" id="bootError" role="alert" data-t="errOffline" hidden>Terminbuchung gerade nicht erreichbar – bitte später erneut versuchen.</p>
 
     <ol class="steps" aria-label="Fortschritt" data-t-aria="progress">
       <li class="active" data-step="1" aria-current="step"><span>1</span><b data-t="step1">Datum</b></li>
@@ -206,8 +208,9 @@
             <label for="email" data-t="email">E-Mail *</label>
           </div>
           <div class="field-row phone-row">
-            <div class="field select-field">
+            <div class="field select-field cc-field">
               <select id="phoneCc" name="phoneCc" required autocomplete="tel-country-code"></select>
+              <span class="cc-face" id="ccFace" dir="ltr" aria-hidden="true"></span>
               <label for="phoneCc" data-t="phoneCc">Vorwahl *</label>
             </div>
             <div class="field">
@@ -279,6 +282,8 @@
 
       <!-- Zahlung ausstehend -->
       <div class="panel" id="panel-pay">
+        <div class="pay-wait"><h2 data-t="payChecking">Zahlung wird geprüft …</h2><span class="pay-spin" aria-hidden="true"></span></div>
+        <button class="back" type="button" id="payBackBtn" data-t="moveBack">← Anderen Termin wählen</button>
         <div class="success">
           <h2 data-t="payPendingTitle">Zahlung ausstehend</h2>
           <p id="payPendingText" class="muted"></p>
@@ -343,6 +348,7 @@
       <label for="codeInput" data-t="code">Buchungscode</label>
     </div>
     <button class="primary" type="button" id="lookupBtn"><span class="label" data-t="search">Suchen</span></button>
+    <p class="error" id="manageMsg" role="alert"></p>
     <div id="lookupResult" class="lookup"></div>
     <p class="muted small-text dlg-revoke"><a href="../widerruf.html" id="dlgRevoke" data-t="revoke">Vertrag widerrufen</a></p>
   </dialog>
@@ -360,7 +366,7 @@
   <script src="i18n/es.js?v=20261228as"></script>
   <script src="i18n/nl.js?v=20261228as"></script>
   <script src="i18n/ar.js?v=20261228as"></script>
-  <script src="app.js?v=20261228as"></script>
-  <script src="space.js?v=20261217"></script>
+  <script src="app.js?v=20261228sc"></script>
+  <script src="space.js?v=20261228sc"></script>
 </body>
 </html>

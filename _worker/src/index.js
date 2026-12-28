@@ -321,7 +321,7 @@ function localTimeText(b, L) {
   if (same(b.tz) === same(CONFIG.timezone)) return ''; // gleiche Uhrzeit wie in Deutschland
   return `${fmt(start, true)}–${fmt(start + 3_600_000, false)} (${b.tz})`;
 }
-const langParam = (b) => (b.lang && b.lang !== 'de' && LANGS.includes(b.lang) ? `&lang=${b.lang}` : '');
+const langParam = (b) => (LANGS.includes(b.lang) ? `&lang=${b.lang}` : ''); // auch Deutsch: sonst zeigt die Seite die Sprache des Geräts
 const manageUrl = (env, b) => (env.PUBLIC_URL ? `${env.PUBLIC_URL}?code=${b.code}${langParam(b)}` : '');
 // Fassung der AGB (agb.html), wird pro Online-Buchung in bookings.terms_version gespeichert. Bei Änderung der AGB anpassen.
 const TERMS_VERSION = '2026-12-25';
@@ -966,7 +966,7 @@ async function stripeCheckout(env, b, back, origin, rows = [b]) {
       : `${CONFIG.businessName}: ${serviceLabel(b.service)} (${fmtDE(b.date)}, Code ${b.code})`,
     'payment_intent_data[metadata][code]': ref,
     success_url: `${back}&zahlung=zurueck`,
-    cancel_url: `${back}&zahlung=zurueck`,
+    cancel_url: `${back}&zahlung=abbruch`, // abgebrochen: Seite muss nicht auf die Zahlung warten
     locale: STRIPE_LOCALES[normLang(b.lang)] || 'auto',
     // Kleinunternehmer: keine USt (kein automatic_tax/tax_rates), Hinweis auf der Bezahlseite
     'custom_text[submit][message]': KU_NOTE[normLang(b.lang)] || KU_NOTE.de,
@@ -1162,8 +1162,11 @@ async function archiveBooking(env, b, reason) {
 // Abgelaufene Reservierung freigeben – immer die ganze Gruppe (mehrere Fahrzeuge) zusammen:
 // offene Checkouts erst schließen, dann final prüfen, ob doch bezahlt wurde; sonst alle noch reservierten Zeilen löschen.
 // true = freigegeben (nicht bezahlt)
-async function releaseHold(env, ctx, b) {
+// early: Kunde will nach abgebrochener Zahlung einen anderen Termin → vor Ablauf freigeben. Nicht bei SumUp: dessen Checkout
+// lässt sich nicht schließen (sonst könnte jemand noch für einen freigegebenen Termin zahlen), und nicht bei freigegebenen Anfragen.
+async function releaseHold(env, ctx, b, { early = false } = {}) {
   const rows = (await groupRows(env, b)).filter((r) => r.status === 'reserviert');
+  if (early && rows.some((r) => r.approved_at || (r.checkout_id && !isStripeId(r.checkout_id)))) return false;
   if (payEnabled(env)) {
     for (const id of new Set(rows.map((r) => r.checkout_id).filter(Boolean))) {
       if (isStripeId(id) && stripeEnabled(env)) await stripeExpire(env, id); // erst schließen, dann final prüfen
@@ -1173,7 +1176,7 @@ async function releaseHold(env, ctx, b) {
   const gone = [];
   // Frist der Gruppe = früheste Frist (freigegebene Anfragen: höchstens bis zum ersten Termin) → alle noch reservierten Zeilen zusammen freigeben
   const fresh = await groupRows(env, b);
-  if (!fresh.some(holdExpired)) return false;
+  if (!early && !fresh.some(holdExpired)) return false;
   for (const r of fresh.filter((x) => x.status === 'reserviert')) {
     const del = await env.DB.prepare("DELETE FROM bookings WHERE code = ? AND status = 'reserviert'").bind(r.code).run();
     if (del.meta?.changes) { await archiveBooking(env, r, 'abgelaufen'); gone.push(r); }
@@ -1412,6 +1415,21 @@ const insertStmt = (env, b) => env.DB.prepare(
   b.street || null, b.zip || null, b.city || null, b.state || null, b.country || null, b.tz || null, b.terms_version || null, b.coupon || null, b.coupon_discount || null, b.coupon_service || null, b.group_code || null,
   b.service ? servicePrice(b.service) : null, b.service || null);
 const insertBooking = (env, b) => insertStmt(env, b).run();
+// Dieselbe Buchung noch einmal abgeschickt? Nur wenn alle Angaben gleich sind und sie höchstens so alt ist wie die Reservierungszeit
+async function sameBooking(env, items, who) {
+  const rows = [];
+  for (const it of items) {
+    const r = await env.DB.prepare('SELECT * FROM bookings WHERE date = ? AND hour = ?').bind(it.date, it.hour).first();
+    const vin = CONFIG.services[it.service].needsVin ? it.vin : '';
+    if (!r || !['reserviert', 'anfrage', 'offen'].includes(r.status) || holdExpired(r) || Date.now() - Date.parse(r.created_at) > CONFIG.paymentHoldMinutes * 60_000) return null;
+    if (r.service !== it.service || (r.vin || '') !== vin || r.name !== who.name || r.email !== who.email || (r.phone || '') !== who.phone
+      || (r.street || '') !== who.street || r.location !== who.location || r.pay_method !== who.payMethod) return null;
+    rows.push(r);
+  }
+  const g = rows[0].group_code || null;
+  if (rows.some((r) => (r.group_code || null) !== g) || Boolean(g) !== rows.length > 1) return null;
+  return g && (await groupRows(env, rows[0])).length !== rows.length ? null : rows;
+}
 
 // ── Mehrere Fahrzeuge in einer Buchung ──
 // Je Fahrzeug eine Zeile (eigener Termin, Code, Leistung, VIN), verbunden über group_code = Code der ersten Zeile.
@@ -1704,7 +1722,11 @@ async function handle(req, env, ctx) {
       const slot = day.slots.find((s) => s.hour === it.hour);
       if (!slot) return json(400, { error: tr(L, 'Zu dieser Zeit ist geschlossen.', 'We are closed at this time.') });
       if (slot.status === 'past') return json(400, { error: tr(L, 'Dieser Zeitpunkt ist nicht mehr buchbar.', 'This time can no longer be booked.') });
-      if (slot.status === 'booked') return json(409, TAKEN);
+      if (slot.status === 'booked') {
+        // Antwort ging unterwegs verloren und der Kunde sendet noch einmal: seine eigene Buchung zurückgeben statt „vergeben“
+        const own = await sameBooking(env, items, { name, email, phone, street, location, payMethod });
+        return own ? json(200, { ...publicBooking(own[0], env, url.origin, own.length > 1 ? own : null), label: slot.label, mailEnabled: mailEnabled(env) }) : json(409, TAKEN);
+      }
       labels.push(slot.label);
     }
 
@@ -1712,10 +1734,13 @@ async function handle(req, env, ctx) {
     // geprüft und im Admin freigegeben haben (dann Zahlungslink; fest gebucht wird mit der Zahlung, wie sonst auch)
     const request = items.some((it) => CONFIG.services[it.service].request);
     // Bezahlung im Voraus: Slots nur reservieren, bestätigt (und gemailt) wird erst nach der Zahlung
-    const prepay = !request && payEnabled(env) && (payMethod === 'online' || payMethod === 'anzahlung');
+    const wantsPrepay = !request && payEnabled(env) && (payMethod === 'online' || payMethod === 'anzahlung');
     const codes = [];
     while (codes.length < items.length) { const c = randomCode(); if (!codes.includes(c)) codes.push(c); }
     const group = items.length > 1 ? codes[0] : null, createdAt = new Date().toISOString();
+    // Gutschein deckt den ganzen Preis: nichts zu bezahlen → gleich fest gebucht (ein Checkout über 0 € geht nicht)
+    const total = items.reduce((s, it, i) => s + servicePrice(it.service) - (i === couponAt ? Math.min(coupon.amount, servicePrice(it.service)) : 0), 0);
+    const free = wantsPrepay && total <= 0, prepay = wantsPrepay && !free;
     const bookings = items.map((it, i) => ({ code: codes[i], date: it.date, hour: it.hour, name, email, phone, note, service: it.service,
       vin: CONFIG.services[it.service].needsVin ? it.vin : null, lang: L, location, pay_method: payMethod, street, zip: zip.toUpperCase(), city,
       state: STATE_REQUIRED.includes(countryCode) ? state : null, country, tz: tz && validTz(tz) ? tz : null, terms_version: TERMS_VERSION,
@@ -1727,6 +1752,11 @@ async function handle(req, env, ctx) {
     } catch (e) {
       if (String(e.message).includes('UNIQUE')) return json(409, TAKEN);
       throw e;
+    }
+    if (free) {
+      for (const bk of bookings) Object.assign(bk, { payment_status: 'bezahlt', paid_at: createdAt });
+      await env.DB.batch(bookings.map((bk) => env.DB.prepare('UPDATE bookings SET payment_status = ?, paid_at = ? WHERE code = ?').bind('bezahlt', createdAt, bk.code)));
+      for (const bk of bookings) if (lcEligible(bk)) ctx.waitUntil(lcApprove(env, bk, 'Gutschein deckt den Preis').catch(() => {}));
     }
     const visitor = await visitorTag(env, req, ip).catch(() => '');
     if (visitor) ctx.waitUntil(addAdminLog(env, bookings[0], `👤 Gebucht von Besucher „${visitor}“`).catch(() => {}));
@@ -1796,9 +1826,11 @@ async function handle(req, env, ctx) {
     return json(200, { ok: true });
   }
 
-  const m = p.match(/^\/api\/bookings\/([A-Fa-f0-9]{8})(\.ics|\/pay)?$/);
+  const m = p.match(/^\/api\/bookings\/([A-Fa-f0-9]{8})(\.ics|\/pay|\/release)?$/);
   if (m) {
-    if (await limited(env, `code:${ip}`, 20, 600_000)) return json(429, TOO_MANY);
+    // Bezahlknopf mit eigener Grenze und ohne rohe Fehlerseite; Statusabfragen: nach jeder Zahlung bis zu vier
+    if (m[2] === '/pay') { if (await limited(env, `pay:${ip}`, 40, 600_000)) return Response.redirect(`${env.PUBLIC_URL || url.origin}?code=${m[1].toUpperCase()}&zahlung=fehler`, 302); }
+    else if (await limited(env, `code:${ip}`, 60, 600_000)) return json(429, TOO_MANY);
     let b = await byCode(env, m[1].toUpperCase());
     if (!b || b.status === 'blockiert') return json(404, { error: 'Buchung nicht gefunden.' });
     const back = `${env.PUBLIC_URL || url.origin}?code=${b.code}${langParam(b)}`;
@@ -1816,6 +1848,14 @@ async function handle(req, env, ctx) {
       // Mehrere Fahrzeuge: alle bestätigten Termine der Buchung in einer Datei
       const rows = b.group_code ? (await groupRows(env, b)).filter((r) => !unconfirmed(r) && r.status !== 'blockiert') : [b];
       return file(buildIcs(rows.length ? rows : [b], { forOwner: false }), 'text/calendar; charset=utf-8', `termin-${b.code}.ics`);
+    }
+
+    // „Anderen Termin wählen“ nach abgebrochener Zahlung: eigene, unbezahlte Reservierung sofort freigeben
+    if (m[2] === '/release') {
+      if (req.method !== 'POST') return json(405, { error: 'Nicht erlaubt.' });
+      const released = b.status === 'reserviert' && (await releaseHold(env, ctx, b, { early: true }));
+      const now = released ? null : await byCode(env, b.code);
+      return json(200, { released, paid: Boolean(now && isSettled(now)) });
     }
 
     // Zahlungslink: frischen Checkout (Stripe oder SumUp) anlegen und dorthin weiterleiten.

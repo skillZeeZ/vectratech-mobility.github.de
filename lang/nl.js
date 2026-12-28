@@ -248,7 +248,7 @@ window.LANDING_I18N.nl = {
     "q4": "Heb ik technische kennis nodig?",
     "a4": "Nee. Je steekt de kabel in en start een programma voor hulp op afstand. De rest doen wij, en je kunt de hele tijd meekijken.",
     "q5": "Is er een abonnement?",
-    "a5": "Nee. Je betaalt eenmalig € 89 (Standard View), € 119 (Fullscreen View, alleen iDrive 7) of € 45 (Fullscreen-vrijschakeling, alleen iDrive 7, vereist een geïnstalleerde MGU-Store). Je betaalt vooraf bij het boeken; bij een afspraak ter plaatse kan het ook met je kaart tijdens de afspraak. Remote Start (alleen G-serie, benzine) kost eenmalig € 299, en samen met de MGU-Store-installatie in totaal € 329 (Standard View) of € 350 (Fullscreen View) – je betaalt pas als we de compatibiliteit aan de hand van je VIN hebben bevestigd.",
+    "a5": "Nee. Je betaalt eenmalig € 89 (Standard View), € 119 (Fullscreen View, alleen iDrive 7) of € 45 (Fullscreen-vrijschakeling, alleen iDrive 7, vereist een geïnstalleerde MGU-Store). Je betaalt bij het boeken; voor een afspraak ter plaatse is € 30 aanbetaling genoeg. Remote Start (alleen G-serie, benzine) kost eenmalig € 299, en samen met de MGU-Store-installatie in totaal € 329 (Standard View) of € 350 (Fullscreen View) – je betaalt pas als we de compatibiliteit aan de hand van je VIN hebben bevestigd.",
     "q6": "Hebben jullie de MGU Store ontwikkeld?",
     "a6": "Nee. De MGU Store is een gratis opensourceproject. Wij zorgen voor de installatie en de configuratie, zodat jij nergens naar hoeft om te kijken.",
     "q7": "Vervalt de BMW-garantie?",

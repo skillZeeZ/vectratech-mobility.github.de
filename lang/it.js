@@ -248,7 +248,7 @@ window.LANDING_I18N.it = {
     "q4": "Servono competenze tecniche?",
     "a4": "No. Colleghi il cavo e avvii un programma di accesso remoto. Al resto pensiamo noi, e tu puoi seguire tutto in ogni momento.",
     "q5": "C'è un abbonamento?",
-    "a5": "No. Paghi una sola volta: 89 € (Standard View), 119 € (Fullscreen View, solo iDrive 7) o 45 € (sblocco Fullscreen, solo iDrive 7, richiede il MGU-Store installato). Il pagamento è anticipato alla prenotazione; per gli appuntamenti di persona puoi anche pagare con carta sul posto. Remote Start (solo serie G, benzina) costa 299 € una tantum, e insieme all'installazione del MGU-Store in totale 329 € (Standard View) oppure 350 € (Fullscreen View) – paghi solo dopo che abbiamo confermato la compatibilità con il tuo VIN.",
+    "a5": "No. Paghi una sola volta: 89 € (Standard View), 119 € (Fullscreen View, solo iDrive 7) o 45 € (sblocco Fullscreen, solo iDrive 7, richiede il MGU-Store installato). Paghi alla prenotazione; per un appuntamento di persona basta un acconto di 30 €. Remote Start (solo serie G, benzina) costa 299 € una tantum, e insieme all'installazione del MGU-Store in totale 329 € (Standard View) oppure 350 € (Fullscreen View) – paghi solo dopo che abbiamo confermato la compatibilità con il tuo VIN.",
     "q6": "Avete sviluppato voi il MGU Store?",
     "a6": "No. Il MGU Store è un progetto open source gratuito. Noi ci occupiamo dell'installazione e della configurazione, così non devi farlo tu.",
     "q7": "La garanzia BMW decade?",

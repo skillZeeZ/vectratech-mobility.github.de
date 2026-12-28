@@ -15,7 +15,7 @@
     books.forEach(function (a) {
       var de = 'terminbuchung/' + (q ? '?' + q : ''), en = 'terminbuchung/?lang=en' + (q ? '&' + q : ''), l = root.lang || 'de';
       a.setAttribute('data-href-de', de); a.setAttribute('data-href-en', en);
-      a.setAttribute('href', l === 'de' ? de : en.replace('lang=en', 'lang=' + l));
+      a.setAttribute('href', l === 'de' ? (window.vtDe ? window.vtDe(de) : de) : en.replace('lang=en', 'lang=' + l));
     });
   }
   function set(m) {
