@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   list_price REAL, -- bei der Buchung festgeschriebener Listenpreis in € (ohne Gutschein)
   price_service TEXT, -- Leistung, für die list_price gilt
   manual_via TEXT, -- von Hand als bezahlt markiert: ueberweisung | bar | sonstiges (Migration 024)
+  custom_title TEXT, -- sonstige Leistung (service = custom): eigener Titel, Preis in list_price (Migration 025)
   UNIQUE (date, hour)
 );
 CREATE INDEX IF NOT EXISTS idx_bookings_group ON bookings (group_code);

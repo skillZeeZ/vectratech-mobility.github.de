@@ -589,7 +589,7 @@ function openEdit(b) {
   editBooking = b;
   const i = state.info;
   $('#editInfo').textContent = `${b.code} · ${fmtD(b.date)} ${pad(b.hour)}:00`;
-  fillSelect($('#editService'), (i.services || []).map((s) => [s.id, `${s.label} · ${s.price} €`]), b.service);
+  fillSelect($('#editService'), [...(b.service === 'custom' ? [['custom', `${b.serviceLabel} · ${b.price} € (sonstige Leistung)`]] : []), ...(i.services || []).map((s) => [s.id, `${s.label} · ${s.price} €`])], b.service);
   const countries = (i.countries || []).map((c) => [c.code, c.name]).sort(byName);
   const cc = (countries.find(([code, name]) => name === b.country || code === b.country) || [''])[0];
   fillSelect($('#editCountry'), [['', '–'], ...countries], cc);
@@ -1035,6 +1035,8 @@ function fillSelect(sel, items, value) {
   sel.replaceChildren(...items.map(([v, t]) => el('option', { value: v, textContent: t, selected: v === value })));
 }
 function newUpdate() {
+  const isCustom = $('#newService').value === 'custom';
+  if ($('#newCustomWrap').hidden === isCustom) { $('#newCustomWrap').hidden = !isCustom; if (isCustom) setTimeout(() => $('#newCustomTitle').focus(), 30); }
   const svc = (state.info.services || []).find((s) => s.id === $('#newService').value);
   $('#newVin').nextElementSibling.textContent = svc && svc.lc ? 'FIN / VIN (für LiveCockpit, optional)' : svc && svc.needsVin ? 'FIN / VIN (für die Prüfung, optional)' : 'FIN / VIN (optional)';
   const hint = $('#newWhenHint');
@@ -1061,7 +1063,8 @@ function setNewLoc(loc) {
 }
 function openNew() {
   const i = state.info;
-  fillSelect($('#newService'), (i.services || []).map((s) => [s.id, `${s.label} · ${s.price} €`]), (i.services || [])[0]?.id);
+  fillSelect($('#newService'), [...(i.services || []).map((s) => [s.id, `${s.label} · ${s.price} €`]), ['custom', '＋ Sonstige Leistung (eigene Beschreibung und Preis) …']], (i.services || [])[0]?.id);
+  $('#newCustomTitle').value = ''; $('#newCustomPrice').value = '';
   fillSelect($('#newHour'), Array.from({ length: 24 }, (_, h) => [String(h), `${pad(h)}:00 – ${pad((h + 1) % 24)}:00`]), '10');
   fillSelect($('#newCountry'), [['', '–'], ...(i.countries || []).map((c) => [c.code, c.name]).sort((a, b) => a[1].localeCompare(b[1], 'de'))], '');
   fillSelect($('#newLang'), (i.langs || [{ code: 'de', name: 'Deutsch' }]).map((l) => [l.code, l.name]), 'de');
@@ -1078,9 +1081,13 @@ async function saveNew() {
   const btn = $('#newSave'); if (btn.disabled) return;
   if (!$('#newDate').value) return toast('Bitte ein Datum wählen.', true);
   if ($('#newName').value.trim().length < 2) { $('#newName').focus(); return toast('Bitte einen Namen eingeben.', true); }
+  const isCustom = $('#newService').value === 'custom';
+  const customPrice = Number(String($('#newCustomPrice').value).replace(',', '.').trim());
+  if (isCustom && $('#newCustomTitle').value.trim().length < 2) { $('#newCustomTitle').focus(); return toast('Bitte die Leistung beschreiben.', true); }
+  if (isCustom && ($('#newCustomPrice').value.trim() === '' || !Number.isFinite(customPrice) || customPrice < 0)) { $('#newCustomPrice').focus(); return toast('Bitte einen Preis eingeben.', true); }
   const pay = $('#newPay').value;
   const body = {
-    service: $('#newService').value, date: $('#newDate').value, hour: Number($('#newHour').value), location: newLoc,
+    service: $('#newService').value, customTitle: isCustom ? $('#newCustomTitle').value.trim() : undefined, customPrice: isCustom ? customPrice : undefined, date: $('#newDate').value, hour: Number($('#newHour').value), location: newLoc,
     name: $('#newName').value, email: $('#newEmail').value, phone: $('#newPhone').value, vin: $('#newVin').value,
     street: $('#newStreet').value, zip: $('#newZip').value, city: $('#newCity').value, country: $('#newCountry').value, lang: $('#newLang').value,
     status: $('#newStatus').value, paid: Boolean(pay), payMethod: pay === 'vorort' || pay === 'online' ? pay : null,

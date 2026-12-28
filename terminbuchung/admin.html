@@ -116,6 +116,10 @@
     <h2>Termin anlegen</h2>
     <p class="muted">Für Termine per Telefon/WhatsApp oder zum Nachtragen – auch in der Vergangenheit. Ohne Online-Zahlung und ohne automatische LiveCockpit-Freischaltung.</p>
     <div class="field select-field"><select id="newService"></select><label for="newService">Leistung</label></div>
+    <div class="field-row new-two" id="newCustomWrap" hidden>
+      <div class="field"><input id="newCustomTitle" maxlength="120" autocomplete="off" placeholder=" "><label for="newCustomTitle">Beschreibung der Leistung</label></div>
+      <div class="field"><input id="newCustomPrice" inputmode="decimal" maxlength="10" autocomplete="off" placeholder=" "><label for="newCustomPrice">Preis (€)</label></div>
+    </div>
     <div class="field-row new-when">
       <div class="field"><input id="newDate" type="date" placeholder=" " required><label for="newDate">Datum</label></div>
       <div class="field select-field"><select id="newHour"></select><label for="newHour">Uhrzeit</label></div>
@@ -449,6 +453,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="config.js"></script>
-  <script src="admin.js?v=20261228mp"></script>
+  <script src="admin.js?v=20261228cu"></script>
 </body>
 </html>
