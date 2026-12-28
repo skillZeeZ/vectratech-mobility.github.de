@@ -236,6 +236,7 @@ function renderRow(b, i) {
     // Teil einer Buchung mit mehreren Fahrzeugen (gemeinsam bezahlt): Fahrzeug x von y
     if (b.groupSize > 1) who.append(el('span', { className: 'pay-tag', textContent: `🚗 Fahrzeug ${b.groupIndex}/${b.groupSize}`, title: `Mehrfachbuchung, gemeinsam bezahlt (Gruppe ${b.group_code})` }));
     if (b.reschedules) who.append(el('span', { className: 'pay-tag', textContent: `${b.reschedules}× verschoben` }));
+    if (paid && MP_VIA[b.manual_via]) who.append(el('span', { className: 'pay-tag', textContent: `💶 ${MP_VIA[b.manual_via]}` }));
     if (b.coupon && b.coupon_service === b.service) who.append(el('span', { className: 'pay-tag', textContent: `🎟 ${b.coupon} −${eur(Number(b.coupon_discount) || 0)}` }));
     if (canTapPay(b)) who.append(tapPayBtn(b));
     if (b.status === 'anfrage') who.append(reqBtns(b));
@@ -325,6 +326,12 @@ function renderRow(b, i) {
       lb.title = b.location === 'vorort' ? 'Auf Remote umstellen' : 'Auf vor Ort umstellen'; lb.setAttribute('aria-label', lb.title);
       lb.addEventListener('click', () => openLoc(b));
       delWrap.append(lb);
+    }
+    if (b.payment_status !== 'bezahlt' && b.status !== 'anfrage') {
+      const pb2 = el('button', { className: 'del done', type: 'button', textContent: '💶' });
+      pb2.title = 'Als bezahlt markieren (Überweisung, bar …)'; pb2.setAttribute('aria-label', pb2.title);
+      pb2.addEventListener('click', () => openMarkPaid(b));
+      delWrap.append(pb2);
     }
     if (b.payment_status !== 'bezahlt' && b.payment_status !== 'angezahlt') {
       const cb = el('button', { className: 'del move', type: 'button', textContent: '🎟' });
@@ -653,6 +660,34 @@ async function saveLoc() {
   renderLive();
 }
 $('#locSave').addEventListener('click', saveLoc);
+
+// ───────── Von Hand als bezahlt markieren (ohne Abschließen) ─────────
+const MP_VIA = { ueberweisung: 'Überweisung', bar: 'Bar', sonstiges: 'Sonstiges' };
+let mpBooking = null;
+function openMarkPaid(b) {
+  mpBooking = b;
+  const amount = b.payment_status === 'angezahlt' ? (b.openDue ?? Math.max(0, (b.price || 0) - 30)) : (b.price || 0);
+  $('#mpInfo').textContent = `${b.name} · ${fmtD(b.date)} ${pad(b.hour)}:00 · ${b.serviceLabel || ''} · ${b.payment_status === 'angezahlt' ? `Rest ${eur(amount)} (Anzahlung schon da)` : eur(amount)}`;
+  document.querySelector('#mpDlg input[value="ueberweisung"]').checked = true;
+  $('#mpNote').value = '';
+  const canMail = Boolean(b.email && state.mailEnabled);
+  $('#mpNotify').checked = canMail && b.status === 'reserviert'; // Reservierung: Kunde hat noch keine Bestätigung
+  $('#mpNotify').disabled = !canMail;
+  $('#mpDlg').showModal();
+}
+async function saveMarkPaid() {
+  const btn = $('#mpSave'), b = mpBooking; if (!b || btn.disabled) return;
+  const via = document.querySelector('#mpDlg input[name="mpVia"]:checked').value;
+  btn.disabled = true; btn.classList.add('loading');
+  const r = await api(`/api/admin/bookings/${b.code}/mark-paid`, { method: 'POST', body: JSON.stringify({ via, note: $('#mpNote').value.trim(), notify: $('#mpNotify').checked && !$('#mpNotify').disabled }) });
+  btn.disabled = false; btn.classList.remove('loading');
+  if (!r.ok) return toast(r.data.error || 'Fehler', true);
+  $('#mpDlg').close();
+  toast(`Als bezahlt markiert (${MP_VIA[via]}) ✓${r.data.mailed ? ' · Mail gesendet' : ''}${r.data.lc?.ok ? ' · LiveCockpit freigeschaltet' : r.data.lc?.error ? ' · LiveCockpit: ' + r.data.lc.error : ''}`, Boolean(r.data.lc?.error));
+  await load();
+  renderLive();
+}
+$('#mpSave').addEventListener('click', saveMarkPaid);
 
 // ───────── Gutschein nachträglich (nur unbezahlt) ─────────
 let cpnBooking = null;
@@ -1260,7 +1295,7 @@ function renderStats2(d) {
   const money = el('div', { className: 'st-card' }, el('h3', { textContent: 'Umsatz nach Zahlungsweg' }));
   const mt = el('table', { className: 'st-rows' });
   mt.append(el('tr', {}, el('th', { textContent: 'Zahlungsweg' }), el('th', { textContent: 'Betrag' })));
-  [['Stripe (online)', t.online_stripe], ['SumUp (online)', t.online_sumup], ['Vor Ort (SumUp/Karte)', t.onsite], ['Ohne Zuordnung (manuell / vor 16.12.)', t.unassigned]]
+  [['Stripe (online)', t.online_stripe], ['SumUp (online)', t.online_sumup], ['Vor Ort (SumUp/Karte)', t.onsite], ['Überweisung', t.transfer || 0], ['Bar / sonstiges / ohne Zuordnung', t.unassigned]]
     .filter(([, v]) => v).forEach(([k, v]) => mt.append(el('tr', {}, el('td', { textContent: k }), el('td', { textContent: eur(v) }))));
   mt.append(el('tr', {}, el('td', {}, el('b', { textContent: 'Gesamt' })), el('td', {}, el('b', { textContent: eur(t.revenue) }))));
   money.append(mt);

@@ -394,6 +394,23 @@
     <button class="primary" type="button" id="locSave"><span class="label">Umstellen</span></button>
   </dialog>
 
+  <!-- Von Hand als bezahlt markieren -->
+  <dialog id="mpDlg">
+    <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
+    <h2>Als bezahlt markieren</h2>
+    <p class="muted" id="mpInfo"></p>
+    <fieldset class="loc-choice">
+      <legend>Zahlungsweg</legend>
+      <label class="consent"><input type="radio" name="mpVia" value="ueberweisung" checked><span class="box" aria-hidden="true"></span><span>Überweisung</span></label>
+      <label class="consent"><input type="radio" name="mpVia" value="bar"><span class="box" aria-hidden="true"></span><span>Bar</span></label>
+      <label class="consent"><input type="radio" name="mpVia" value="sonstiges"><span class="box" aria-hidden="true"></span><span>Sonstiges</span></label>
+    </fieldset>
+    <div class="field"><input id="mpNote" maxlength="200" autocomplete="off" placeholder=" "><label for="mpNote">Notiz, z. B. Verwendungszweck (optional)</label></div>
+    <label class="consent"><input type="checkbox" id="mpNotify"><span class="box" aria-hidden="true"></span><span>Kunden eine Terminbestätigung schicken (Preis als „bezahlt“)</span></label>
+    <p class="muted small-text">Der Auftrag bleibt offen – abschließen wie gewohnt mit ✓. Ein offener Online-Bezahlvorgang wird geschlossen; bei LiveCockpit wird automatisch freigeschaltet.</p>
+    <button class="primary" type="button" id="mpSave"><span class="label">Als bezahlt markieren</span></button>
+  </dialog>
+
   <!-- Gutschein nachträglich -->
   <dialog id="cpnDlg">
     <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
@@ -432,6 +449,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="config.js"></script>
-  <script src="admin.js?v=20261228c2"></script>
+  <script src="admin.js?v=20261228mp"></script>
 </body>
 </html>
