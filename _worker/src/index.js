@@ -2210,11 +2210,19 @@ async function handle(req, env, ctx) {
     }
 
     if (p === '/api/admin/bookings' && req.method === 'GET') {
-      const today = todayYMD();
-      const stmt = url.searchParams.get('scope') === 'past'
-        ? env.DB.prepare('SELECT * FROM bookings WHERE date < ? ORDER BY date DESC, hour DESC LIMIT 500')
-        : env.DB.prepare('SELECT * FROM bookings WHERE date >= ? ORDER BY date, hour');
-      const { results } = await stmt.bind(today).all();
+      const today = todayYMD(), scope = url.searchParams.get('scope');
+      let results;
+      if (scope === 'range') {
+        // Kalenderansicht: alle Termine eines Zeitraums (höchstens 62 Tage), vergangene und kommende
+        const from = url.searchParams.get('from') || '', to = url.searchParams.get('to') || '';
+        if (!parseYMD(from) || !parseYMD(to) || to < from || to > addDays(from, 62)) return json(400, { error: 'Ungültiger Zeitraum.' });
+        ({ results } = await env.DB.prepare('SELECT * FROM bookings WHERE date >= ? AND date <= ? ORDER BY date, hour').bind(from, to).all());
+      } else {
+        const stmt = scope === 'past'
+          ? env.DB.prepare('SELECT * FROM bookings WHERE date < ? ORDER BY date DESC, hour DESC LIMIT 500')
+          : env.DB.prepare('SELECT * FROM bookings WHERE date >= ? ORDER BY date, hour');
+        ({ results } = await stmt.bind(today).all());
+      }
       const unread = {};
       try {
         const u = await env.DB.prepare("SELECT booking_code, COUNT(*) AS n FROM messages WHERE direction = 'in' AND read_at IS NULL AND booking_code IS NOT NULL GROUP BY booking_code").all();

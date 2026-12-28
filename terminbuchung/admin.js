@@ -145,7 +145,7 @@ async function start() {
 }
 
 async function load() {
-  const { ok, data } = await api(`/api/admin/bookings?scope=${state.scope}`);
+  const { ok, data } = await api(state.scope === 'calendar' ? `/api/admin/bookings?scope=range&${calRange()}` : `/api/admin/bookings?scope=${state.scope}`);
   if (!ok) return;
   state.bookings = data.bookings;
   if (state.scope === 'upcoming') renderStats();
@@ -179,6 +179,7 @@ function countUp(node, target) {
 }
 
 function render() {
+  if (state.scope === 'calendar') return renderCal();
   const list = $('#list');
   list.replaceChildren();
   const term = $('#search').value.trim().toLowerCase();
@@ -1197,6 +1198,90 @@ async function togglePush() {
 }
 $('#pushBtn').addEventListener('click', togglePush);
 
+// ───────── Kalender (Monatsansicht wie beim Kunden, rechts die Stunden des gewählten Tags) ─────────
+const cal = { month: null, day: null }; // month: 1. des angezeigten Monats (Date), day: YMD
+const CAL_DOT = { offen: 'c-open', erledigt: 'c-done', reserviert: 'c-hold', anfrage: 'c-req', nicht_erschienen: 'c-miss', blockiert: 'c-block' };
+const CAL_STATUS = { offen: 'offen', erledigt: 'erledigt', reserviert: 'reserviert', anfrage: 'Anfrage', nicht_erschienen: 'nicht erschienen', blockiert: 'blockiert' };
+function calInit() {
+  if (cal.month) return;
+  const t = fromYMD(state.info.today);
+  cal.month = new Date(t.getFullYear(), t.getMonth(), 1); cal.day = state.info.today;
+}
+function calRange() {
+  calInit();
+  const m = cal.month, last = new Date(m.getFullYear(), m.getMonth() + 1, 0);
+  return `from=${toYMD(m)}&to=${toYMD(last)}`;
+}
+function calMove(delta) {
+  cal.month = new Date(cal.month.getFullYear(), cal.month.getMonth() + delta, 1);
+  const t = state.info.today, inMonth = t.slice(0, 7) === toYMD(cal.month).slice(0, 7);
+  cal.day = inMonth ? t : toYMD(cal.month);
+  load();
+}
+function renderCal() {
+  calInit();
+  const list = $('#list');
+  const term = $('#search').value.trim().toLowerCase();
+  const match = (b) => !term || [b.name, b.email, b.code, b.phone, b.note, b.admin_note, b.serviceLabel, b.vin, b.city, b.country].some((v) => v && String(v).toLowerCase().includes(term));
+  const byDay = {};
+  for (const b of state.bookings) if (b.status === 'blockiert' || match(b)) (byDay[b.date] ||= []).push(b);
+
+  const m = cal.month, today = state.info.today;
+  const head = el('div', { className: 'ac-head' },
+    el('button', { className: 'icon', type: 'button', textContent: '‹', title: 'Vorheriger Monat', onclick: () => calMove(-1) }),
+    el('h2', { textContent: m.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }) }),
+    el('button', { className: 'icon', type: 'button', textContent: '›', title: 'Nächster Monat', onclick: () => calMove(1) }));
+  const todayBtn = el('button', { className: 'ghost small ac-today', type: 'button', textContent: 'Heute', onclick: () => {
+    const t = fromYMD(today); cal.month = new Date(t.getFullYear(), t.getMonth(), 1); cal.day = today; load(); } });
+  const wd = el('div', { className: 'ac-weekdays' }, ...['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((d) => el('span', { textContent: d })));
+  const grid = el('div', { className: 'ac-days' });
+  for (let k = 0; k < (m.getDay() + 6) % 7; k++) grid.append(el('span', { className: 'ac-day blank' }));
+  const count = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
+  for (let d = 1; d <= count; d++) {
+    const ymd = toYMD(new Date(m.getFullYear(), m.getMonth(), d));
+    const items = byDay[ymd] || [], real = items.filter((b) => b.status !== 'blockiert');
+    const btn = el('button', { type: 'button', className: 'ac-day' + (ymd === today ? ' today' : '') + (ymd === cal.day ? ' selected' : '') + (ymd < today ? ' past' : '') });
+    btn.append(el('span', { className: 'ac-num', textContent: String(d) }));
+    if (items.length) {
+      const dots = el('span', { className: 'ac-dots' });
+      real.slice(0, 6).forEach((b) => dots.append(el('i', { className: CAL_DOT[b.status] || 'c-open' })));
+      if (real.length > 6) dots.append(el('b', { textContent: `+${real.length - 6}` }));
+      if (items.length > real.length) dots.append(el('i', { className: 'c-block' }));
+      btn.append(dots);
+    }
+    btn.title = real.length ? `${real.length} Termin(e)` : items.length ? 'nur Sperren' : 'keine Termine';
+    btn.addEventListener('click', () => { cal.day = ymd; renderCal(); });
+    grid.append(btn);
+  }
+  const legend = el('div', { className: 'ac-legend' }, ...[['c-open', 'offen'], ['c-hold', 'reserviert'], ['c-req', 'Anfrage'], ['c-done', 'erledigt'], ['c-miss', 'nicht erschienen'], ['c-block', 'gesperrt']]
+    .map(([c, t]) => el('span', {}, el('i', { className: c }), document.createTextNode(t))));
+  const left = el('div', { className: 'ac-cal' }, el('div', { className: 'ac-top' }, head, todayBtn), wd, grid, legend);
+
+  // Rechts: der gewählte Tag, Stunde für Stunde (6–23)
+  const sel = cal.day, items = (byDay[sel] || []).slice().sort((a, b) => a.hour - b.hour);
+  const real = items.filter((b) => b.status !== 'blockiert');
+  const dayHead = el('div', { className: 'ac-dayhead' },
+    el('h3', { textContent: fromYMD(sel).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) }),
+    el('span', { className: 'muted', textContent: real.length ? `${real.length} Termin${real.length > 1 ? 'e' : ''}` : 'keine Termine' }));
+  const hours = el('div', { className: 'ac-hours' });
+  const byHour = new Map(items.map((b) => [b.hour, b]));
+  const now = new Date();
+  const first = Math.min(6, ...items.map((b) => b.hour)), lastH = Math.max(23, ...items.map((b) => b.hour));
+  let i = 0;
+  for (let h = first; h <= lastH; h++) {
+    const b = byHour.get(h);
+    if (b) { hours.append(renderRow(b, i++)); continue; }
+    const at = fromYMD(sel); at.setHours(h);
+    const gone = at < now;
+    const free = el('button', { type: 'button', className: 'ac-free' + (gone ? ' past' : ''), disabled: gone },
+      el('span', { className: 'ac-free-time', textContent: `${pad(h)}:00` }), el('span', { textContent: gone ? 'frei · vorbei' : 'frei – ＋ Termin anlegen' }));
+    if (!gone) free.addEventListener('click', () => { openNew(); $('#newDate').value = sel; $('#newHour').value = String(h); newUpdate(); });
+    hours.append(free);
+  }
+  const right = el('div', { className: 'ac-day-panel' }, dayHead, hours);
+  list.replaceChildren(el('div', { className: 'ac-wrap' }, left, right));
+}
+
 // ───────── Init ─────────
 $('#loginForm').addEventListener('submit', login);
 $('#logoutBtn').addEventListener('click', logout);
@@ -1205,8 +1290,8 @@ document.querySelectorAll('#csvType .seg-btn').forEach((b) => b.addEventListener
 ['#csvRange', '#csvFrom', '#csvTo'].forEach((s) => $(s).addEventListener('change', renderCsvDlg));
 $('#csvGo').addEventListener('click', downloadCsv);
 $('#search').addEventListener('input', render);
-document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
-  document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x === t));
+document.querySelectorAll('.toolbar .tab[data-scope]').forEach((t) => t.addEventListener('click', () => {
+  document.querySelectorAll('.toolbar .tab[data-scope]').forEach((x) => x.classList.toggle('active', x === t));
   state.scope = t.dataset.scope;
   load();
 }));
