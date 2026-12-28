@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   approved_at TEXT, -- Remote-Start-Anfrage freigegeben (Bezahlfrist läuft ab hier), sonst NULL
   list_price REAL, -- bei der Buchung festgeschriebener Listenpreis in € (ohne Gutschein)
   price_service TEXT, -- Leistung, für die list_price gilt
+  manual_via TEXT, -- von Hand als bezahlt markiert: ueberweisung | bar | sonstiges (Migration 024)
   UNIQUE (date, hour)
 );
 CREATE INDEX IF NOT EXISTS idx_bookings_group ON bookings (group_code);

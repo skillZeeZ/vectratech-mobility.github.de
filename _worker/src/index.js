@@ -925,6 +925,8 @@ const restDue = (b) => Math.max(0, bookingPrice(b) - amountDue(b));
 const openOnSite = (b, restLinked = 0) => (b.payment_status === 'bezahlt' ? 0 : b.payment_status === 'angezahlt' ? Math.max(0, restDue(b) - restLinked) : bookingPrice(b));
 // Zahlungslink für den Rest, wenn ein angezahlter Vor-Ort-Termin auf remote umgestellt wird
 const REST_TITLE = 'Restbetrag (Umstellung auf Remote)';
+// Von Hand als bezahlt markiert (Admin): Zahlungsweg für Protokoll, Statistik und CSV
+const MANUAL_VIA = { ueberweisung: 'Überweisung', bar: 'Bar', sonstiges: 'Sonstiges' };
 async function restLinkedOf(env, code) {
   const r = await env.DB.prepare("SELECT SUM(amount) AS s FROM extra_payments WHERE booking_code = ? AND title = ? AND status IN ('bezahlt', 'offen')").bind(code, REST_TITLE).first().catch(() => null);
   return Math.round((r?.s || 0) * 100) / 100;
@@ -1360,7 +1362,8 @@ async function paymentLedger(env) {
     }
     const base = { at: b.paid_at, fallback: b.date, name: b.name, address: csvAddress(b), country: b.country };
     if (onsite > 0) attach(line({ ...base, src: 'onsite', via: b.onsite_tx ? 'SumUp (Tap to Pay)' : 'vor Ort (bar/Karte)', kind: online > 0 ? 'Restzahlung vor Ort' : 'Zahlung vor Ort', ref: b.onsite_tx || '' }), b, onsite, note);
-    if (rest > 0) attach(line({ ...base, src: 'manual', via: 'nicht erfasst', kind: 'als bezahlt markiert', ref: '' }), b, rest, note);
+    if (rest > 0) attach(line({ ...base, src: b.manual_via === 'ueberweisung' ? 'transfer' : 'manual', via: MANUAL_VIA[b.manual_via] || 'nicht erfasst',
+      kind: MANUAL_VIA[b.manual_via] ? (online > 0 ? 'Restzahlung' : 'Zahlung') + ' (von Hand als bezahlt markiert)' : 'als bezahlt markiert', ref: '' }), b, rest, note);
   };
   for (const b of bs) {
     if (!isSettled(b)) continue;
@@ -1493,7 +1496,7 @@ function buildStats({ bookings, restLinks, payments }, cancels, from, to, group,
   }
   const blank = () => ({ erledigt: 0, offen: 0, nicht_erschienen: 0, reserviert: 0, storniert: 0, abgelaufen: 0, revenue: 0 });
   const series = Object.fromEntries(keys.map((k) => [k, blank()]));
-  const t = { ...blank(), total: 0, order_value: 0, open_amount: 0, missed_amount: 0, online_stripe: 0, online_sumup: 0, onsite: 0, unassigned: 0,
+  const t = { ...blank(), total: 0, order_value: 0, open_amount: 0, missed_amount: 0, online_stripe: 0, online_sumup: 0, onsite: 0, transfer: 0, unassigned: 0,
     cancelled_paid: 0, vorort: 0, remote: 0 };
   const bySvc = {};
   const svcOf = (id) => (bySvc[id] ||= { label: id === '__extra' ? 'Zahlungslinks (eigener Betrag)' : serviceLabel(id) || 'ohne Leistung', count: 0, done: 0, revenue: 0 });
@@ -1515,7 +1518,7 @@ function buildStats({ bookings, restLinks, payments }, cancels, from, to, group,
     for (const p of l.parts) {
       if (p.gone) continue;
       t.revenue += p.amount; series[bucketOf(ymd, group)].revenue += p.amount;
-      t[l.src === 'onsite' ? 'onsite' : l.src === 'manual' ? 'unassigned' : l.via === 'Stripe' ? 'online_stripe' : 'online_sumup'] += p.amount;
+      t[l.src === 'onsite' ? 'onsite' : l.src === 'transfer' ? 'transfer' : l.src === 'manual' ? 'unassigned' : l.via === 'Stripe' ? 'online_stripe' : 'online_sumup'] += p.amount;
       const sv = svcOf(p.service);
       sv.revenue += p.amount; if (p.service === '__extra') { sv.count++; sv.done++; }
     }
@@ -1528,7 +1531,7 @@ function buildStats({ bookings, restLinks, payments }, cancels, from, to, group,
     if (k === 'storniert') t.cancelled_paid += Number(c.paid_amount) || 0;
   }
   const r2 = (n) => Math.round(n * 100) / 100;
-  for (const k of ['revenue', 'order_value', 'open_amount', 'missed_amount', 'online_stripe', 'online_sumup', 'onsite', 'unassigned', 'cancelled_paid']) t[k] = r2(t[k]);
+  for (const k of ['revenue', 'order_value', 'open_amount', 'missed_amount', 'online_stripe', 'online_sumup', 'onsite', 'transfer', 'unassigned', 'cancelled_paid']) t[k] = r2(t[k]);
   return { from, to, group, today, totals: t,
     byService: Object.values(bySvc).sort((a, c) => c.revenue - a.revenue).map((x) => ({ ...x, revenue: r2(x.revenue) })),
     series: keys.map((k) => ({ key: k, ...series[k], revenue: r2(series[k].revenue) })) };
@@ -2598,6 +2601,44 @@ async function handle(req, env, ctx) {
       if (r.error) return json(400, { error: r.error });
       const nb = r.booking || {};
       return json(200, { ok: true, mailed: r.mailed, restUrl: r.restUrl, booking: { code: nb.code, status: nb.status, location: nb.location, pay_method: nb.pay_method, payment_status: nb.payment_status, admin_note: nb.admin_note, checkout_id: nb.checkout_id } });
+    }
+    // Von Hand als bezahlt markieren (Überweisung, bar, sonstiges) – ohne den Auftrag abzuschließen
+    const mpd = p.match(/^\/api\/admin\/bookings\/([A-F0-9]{8})\/mark-paid$/);
+    if (mpd && req.method === 'POST') {
+      let b = await byCode(env, mpd[1]);
+      if (!b || b.status === 'blockiert') return json(404, { error: 'Buchung nicht gefunden.' });
+      if (b.status === 'anfrage') return json(400, { error: 'Das ist noch eine Anfrage – bitte erst freigeben.' });
+      let body;
+      try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+      const via = Object.hasOwn(MANUAL_VIA, body.via) ? body.via : null;
+      if (!via) return json(400, { error: 'Bitte den Zahlungsweg wählen.' });
+      if (b.checkout_id && !isSettled(b) && payEnabled(env)) b = (await markPaidIfPaid(env, ctx, b.checkout_id, url.origin, b.code)) || b; // vielleicht gerade online bezahlt
+      if (b.payment_status === 'bezahlt') return json(409, { error: 'Die Buchung ist schon bezahlt – bitte neu laden.' });
+      // Angezahlt: offene Rest-Links zurückziehen, sonst könnte der Kunde doppelt zahlen
+      if (b.payment_status === 'angezahlt') await env.DB.prepare("UPDATE extra_payments SET status = 'storniert' WHERE booking_code = ? AND title = ? AND status = 'offen'").bind(b.code, REST_TITLE).run();
+      const amount = openOnSite(b, b.payment_status === 'angezahlt' ? await restLinkedOf(env, b.code) : 0);
+      const now = new Date().toISOString();
+      const upd = { payment_status: 'bezahlt', paid_at: now, manual_via: via, ...(b.status === 'reserviert' ? { status: 'offen' } : {}) };
+      // Unbezahlt mit offenem Checkout: schließen (sonst doppelte Zahlung möglich); bei Anzahlung bleibt der Checkout als Beleg
+      if (!isSettled(b) && b.checkout_id) { if (isStripeId(b.checkout_id)) await stripeExpire(env, b.checkout_id).catch(() => {}); upd.checkout_id = null; }
+      const keys = Object.keys(upd);
+      const res = await env.DB.prepare(`UPDATE bookings SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE code = ? AND (payment_status IS NULL OR payment_status != 'bezahlt')`)
+        .bind(...keys.map((k) => upd[k]), b.code).run();
+      if (!res.meta?.changes) return json(409, { error: 'Die Buchung wurde gerade geändert – bitte neu laden.' });
+      const nb = { ...b, ...upd };
+      const remark = str(body.note, 200);
+      let mailed = false;
+      if (body.notify && nb.email && mailEnabled(env)) {
+        mailed = (await sendOne(env, customerMail(env, nb, bilingual(nb, (L) => mailText(L, 'subjBooked'),
+          (L) => `${greet(nb, L)}\n\n${mailText(L, 'introBooked')}\n\n${customerDetails(env, nb, url.origin, L)}\n\n${bye(L)}`)))).ok;
+      }
+      const note = await addAdminLog(env, nb, `💶 Als bezahlt markiert: ${euro(amount)} per ${MANUAL_VIA[via]}${b.payment_status === 'angezahlt' ? ' (Rest nach Anzahlung)' : ''}`
+        + (b.status === 'reserviert' ? ', Reservierung fest übernommen' : '') + (remark ? ` – ${remark}` : '') + (mailed ? ', Bestätigung per Mail gesendet' : body.notify ? ', Mail FEHLGESCHLAGEN' : ''));
+      let lc = null;
+      if (lcEligible(nb) && !nb.lc_approved_at) lc = await lcApprove(env, { ...nb, admin_note: note }, MANUAL_VIA[via]);
+      const after = await byCode(env, b.code);
+      return json(200, { ok: true, mailed, lc, amount, booking: { code: nb.code, status: nb.status, payment_status: 'bezahlt', manual_via: via, checkout_id: after?.checkout_id ?? null,
+        admin_note: after?.admin_note ?? note, lc_approved_at: after?.lc_approved_at || null } });
     }
     // Gutschein nachträglich eintragen oder entfernen ({ code: '' }) – nur solange nichts bezahlt ist
     const cpb = p.match(/^\/api\/admin\/bookings\/([A-F0-9]{8})\/coupon$/);
