@@ -1337,7 +1337,7 @@ function revItem(r) {
     el('p', { className: 'rv-text', textContent: r.text }),
     ...(r.images.length ? [imgs] : []), acts);
 }
-const TR_NAMES = { de: 'Deutsch', en: 'Englisch', pl: 'Polnisch', ru: 'Russisch', hr: 'Kroatisch/BKS', sq: 'Albanisch', it: 'Italienisch', es: 'Spanisch', nl: 'Niederländisch', ar: 'Arabisch' };
+const TR_NAMES = { de: 'Deutsch', en: 'Englisch', fr: 'Französisch', pl: 'Polnisch', ru: 'Russisch', hr: 'Kroatisch/BKS', sq: 'Albanisch', it: 'Italienisch', es: 'Spanisch', nl: 'Niederländisch', tr: 'Türkisch', ar: 'Arabisch' };
 function trBtn(r) {
   const b = el('button', { className: 'ghost small', type: 'button', textContent: '🌐 Übersetzungen' });
   b.addEventListener('click', () => openTr(r));

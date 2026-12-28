@@ -937,6 +937,7 @@ const KU_NOTE = {
   it: 'IVA non applicata ai sensi del § 19 UStG (regime tedesco per piccole imprese).',
   es: 'No se aplica IVA conforme al § 19 UStG (régimen alemán de pequeñas empresas).',
   nl: 'Er wordt geen btw in rekening gebracht op grond van § 19 UStG (Duitse kleineondernemersregeling).',
+  tr: 'Alman KDV Kanunu (UStG) madde 19 uyarınca KDV hesaplanmaz (küçük işletme düzenlemesi).',
   ar: 'لا تُحتسب ضريبة القيمة المضافة وفقاً لـ § 19 من قانون ضريبة المبيعات الألماني (UStG) (نظام المشروعات الصغيرة في ألمانيا).',
 };
 // Stripe-Checkout-Sessions beginnen mit cs_, alles andere ist ein SumUp-Checkout
@@ -951,7 +952,7 @@ const stripe = (env, path, params) => fetch(`https://api.stripe.com/v1${path}`, 
   headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, ...(params ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) },
   ...(params ? { body: new URLSearchParams(params).toString() } : {}),
 });
-const STRIPE_LOCALES = { de: 'de', en: 'en', fr: 'fr', pl: 'pl', ru: 'ru', hr: 'hr', it: 'it', es: 'es', nl: 'nl' };
+const STRIPE_LOCALES = { de: 'de', en: 'en', fr: 'fr', pl: 'pl', ru: 'ru', hr: 'hr', it: 'it', es: 'es', nl: 'nl', tr: 'tr' };
 // rows: alle Fahrzeuge, die mit dieser Zahlung bezahlt werden (je Fahrzeug eine Position, eine Gebühr für alle).
 // Referenz ist der Gruppencode (= Code der ersten Buchung), Einzelbuchungen behalten ihren eigenen Code.
 async function stripeCheckout(env, b, back, origin, rows = [b]) {
@@ -2841,8 +2842,8 @@ async function handle(req, env, ctx) {
 // im Admin lassen sich Übersetzungen ansehen und von Hand korrigieren.
 // Sprachen der Website (Sprachwahl oben). Übersetzt wird auch in jede andere gültige Sprache (z. B. später neu
 // hinzugefügte), der Name kommt dann aus Intl.DisplayNames – so muss bei einer neuen Seitensprache hier nichts geändert werden.
-const REVIEW_LANGS = ['de', 'en', 'fr', 'pl', 'ru', 'hr', 'sq', 'it', 'es', 'nl', 'ar'];
-const LANG_NAMES = { de: 'German', en: 'English', fr: 'French', pl: 'Polish', ru: 'Russian', hr: 'Croatian', sq: 'Albanian', it: 'Italian', es: 'Spanish', nl: 'Dutch', ar: 'Arabic (Modern Standard)' };
+const REVIEW_LANGS = ['de', 'en', 'fr', 'pl', 'ru', 'hr', 'sq', 'it', 'es', 'nl', 'tr', 'ar'];
+const LANG_NAMES = { de: 'German', en: 'English', fr: 'French', pl: 'Polish', ru: 'Russian', hr: 'Croatian', sq: 'Albanian', it: 'Italian', es: 'Spanish', nl: 'Dutch', tr: 'Turkish', ar: 'Arabic (Modern Standard)' };
 function langName(code) {
   if (typeof code !== 'string') return null;
   if (LANG_NAMES[code]) return LANG_NAMES[code];

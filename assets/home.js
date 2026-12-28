@@ -2,7 +2,7 @@
   // Weitere Sprachen kommen aus lang/<code>.js (window.LANDING_I18N[code] = { dict, meta, wa }) und werden erst geladen,
   // wenn sie gebraucht werden (vorher lud jeder Besucher alle neun Dateien)
   var EXTRA = window.LANDING_I18N = window.LANDING_I18N || {};
-  var FILES = ["fr", "pl", "ru", "hr", "sq", "it", "es", "nl", "ar"];
+  var FILES = ["fr", "pl", "ru", "hr", "sq", "it", "es", "nl", "tr", "ar"];
   var VER = (document.currentScript && document.currentScript.src.split("?")[1]) || "";
   var wanted = "";
   function loadLang(lang) {
@@ -12,7 +12,7 @@
     el.onerror = function(){ if (wanted === lang) setLang("en"); };
     document.head.appendChild(el);
   }
-  var LANG_NAMES = { de: "Sprache: Deutsch", en: "Language: English", pl: "Język: polski", ru: "Язык: русский", hr: "Jezik: BKS", sq: "Gjuha: shqip", it: "Lingua: italiano", es: "Idioma: español", nl: "Taal: Nederlands", ar: "اللغة: العربية" };
+  var LANG_NAMES = { de: "Sprache: Deutsch", en: "Language: English", fr: "Langue : français", pl: "Język: polski", ru: "Язык: русский", hr: "Jezik: BKS", sq: "Gjuha: shqip", it: "Lingua: italiano", es: "Idioma: español", nl: "Taal: Nederlands", tr: "Dil: Türkçe", ar: "اللغة: العربية" };
   var WA = "4962197506705";
   var WA_TEXT = {
     de: "Hallo, ich möchte prüfen lassen, ob es bei meinem BMW geht.",
