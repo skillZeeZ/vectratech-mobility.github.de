@@ -11,7 +11,7 @@ import { LEGAL_PDFS } from './legal-pdf.js';
 const CONFIG = {
   businessName: 'VectraTech',
   // Öffnungszeiten pro Wochentag (0 = Sonntag … 6 = Samstag): [ersteStunde, Ende)
-  openingHours: { 0: [10, 22], 1: [9, 22], 2: [9, 22], 3: [9, 22], 4: [9, 22], 5: [9, 22], 6: [10, 22] },
+  openingHours: { 0: [10, 19], 1: [10, 19], 2: [10, 19], 3: [10, 19], 4: [10, 19], 5: [10, 19], 6: [10, 19] },
   bookingHorizonDays: 60,
   minLeadMinutes: 3 * 60, // Standard-Vorlaufzeit (frühester buchbarer Termin ab jetzt); im Admin änderbar (Tabelle settings)
   timezone: 'Europe/Berlin',
