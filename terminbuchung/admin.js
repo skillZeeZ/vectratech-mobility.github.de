@@ -7,7 +7,7 @@ const toYMD = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDat
 const fmtDay = (ymd) => fromYMD(ymd).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
-const state = { scope: 'upcoming', bookings: [], info: null, mailEnabled: false };
+const state = { scope: 'upcoming', bookings: [], cancellations: [], cancelReason: 'storniert', info: null, mailEnabled: false };
 
 // Login-Token liegt nur in diesem Browser-Tab (sessionStorage) und läuft nach 12 h ab.
 const API = window.TERMIN_API;
@@ -146,6 +146,13 @@ async function start() {
 
 async function load() {
   if (state.scope === 'calendar' && cal.mode === 'kunde') { calInit(); return calLoadKunde(); }
+  if (state.scope === 'cancelled') {
+    const { ok, data } = await api(`/api/admin/cancellations?reason=${state.cancelReason || 'storniert'}`);
+    if (!ok) return;
+    state.cancellations = data.cancellations || [];
+    render();
+    return;
+  }
   const { ok, data } = await api(state.scope === 'calendar' ? `/api/admin/bookings?scope=range&${calRange()}` : `/api/admin/bookings?scope=${state.scope}`);
   if (!ok) return;
   state.bookings = data.bookings;
@@ -182,8 +189,129 @@ function countUp(node, target) {
   })(t0);
 }
 
+// ───────────────────────── Stornierte Termine ─────────────────────────
+const CANCEL_REASON = { storniert: 'Storniert', abgelehnt: 'Anfrage abgesagt', abgelaufen: 'Reservierung verfallen' };
+
+function renderCancellations() {
+  const list = $('#list');
+  list.replaceChildren();
+  const toggle = el('div', { className: 'seg cx-toggle' },
+    el('button', { className: 'seg-btn' + (state.cancelReason === 'storniert' ? ' active' : ''), type: 'button', textContent: 'Nur Stornos', onclick: () => setCancelReason('storniert') }),
+    el('button', { className: 'seg-btn' + (state.cancelReason === 'all' ? ' active' : ''), type: 'button', textContent: 'Alle (inkl. abgesagt/verfallen)', onclick: () => setCancelReason('all') }));
+  list.append(toggle);
+  const term = $('#search').value.trim().toLowerCase();
+  const rows = (state.cancellations || []).filter((c) =>
+    !term || [c.name, c.email, c.code, c.phone, c.service, c.vin].some((v) => v && String(v).toLowerCase().includes(term)));
+  if (!rows.length) {
+    list.append(el('div', { className: 'empty' }, el('div', { className: 'pulse-ring' }),
+      el('p', { textContent: term ? 'Keine Treffer.' : state.cancelReason === 'storniert' ? 'Keine stornierten Termine.' : 'Keine stornierten oder abgesagten Termine.' })));
+    return;
+  }
+  for (const c of rows) list.append(cancelCard(c));
+}
+
+function setCancelReason(r) { if (state.cancelReason === r) return; state.cancelReason = r; load(); }
+
+function cancelCard(c) {
+  const card = el('div', { className: 'card cx-card' });
+  const tags = el('div', { className: 'cx-tags' }, el('span', { className: 'pay-tag', textContent: CANCEL_REASON[c.reason] || 'Storniert' }));
+  if (c.refunded > 0) tags.append(el('span', { className: 'pay-tag refund-tag', textContent: `erstattet ${eur(c.refunded)}` }));
+  if (c.refundPending > 0) tags.append(el('span', { className: 'pay-tag refund-pending', textContent: `⏳ ${eur(c.refundPending)} in Klärung` }));
+  const bits = [el('span', { className: 'mono', textContent: c.code }), el('span', { textContent: `${fmtD(c.date)} ${pad(c.hour)}:00` })];
+  if (c.service) bits.push(el('span', { textContent: c.service }));
+  if (c.price) bits.push(el('span', { textContent: eur(c.price) }));
+  if (c.paid) bits.push(el('span', { textContent: `bezahlt ${eur(c.paid)}${c.online ? ` (online ${eur(c.online)})` : ''}` }));
+  if (c.cancelledAt) bits.push(el('span', { textContent: `storniert ${new Date(c.cancelledAt).toLocaleDateString('de-DE')}` }));
+  const contactParts = [c.email, c.phone].filter(Boolean);
+  const actions = el('div', { className: 'cx-actions' });
+  if ((c.paid || 0) > 0 || (c.online || 0) > 0) {
+    const rb = el('button', { className: 'del refund', type: 'button', textContent: '💸' });
+    rb.title = 'Rückerstattung'; rb.setAttribute('aria-label', rb.title);
+    rb.addEventListener('click', () => openRefund(c.code, `${c.name} · ${fmtD(c.date)} ${pad(c.hour)}:00`));
+    actions.append(rb);
+  }
+  card.append(
+    el('div', { className: 'who' }, el('strong', { textContent: c.name || '—' }), tags),
+    el('div', { className: 'cx-meta' }, ...bits),
+    ...(contactParts.length ? [el('div', { className: 'cx-contact', textContent: contactParts.join(' · ') })] : []),
+    ...(c.adminNote ? [el('div', { className: 'cx-note', textContent: c.adminNote })] : []),
+    actions);
+  return card;
+}
+
+// ───────────────────────── Rückerstattung ─────────────────────────
+let refTarget = null, refData = null;
+async function openRefund(code, label) {
+  refTarget = code; refData = null;
+  $('#refInfo').textContent = label || code;
+  $('#refSources').querySelectorAll('label, .src-empty').forEach((n) => n.remove());
+  $('#refAmount').value = ''; $('#refReason').value = '';
+  $('#refHint').textContent = 'Zahlungen werden geladen …';
+  $('#refSave').disabled = true;
+  $('#refundDlg').showModal();
+  const { ok, data } = await api(`/api/admin/bookings/${code}/refund-info`);
+  if (code !== refTarget) return; // Dialog wurde inzwischen für etwas anderes geöffnet
+  if (!ok) { toast(data.error || 'Zahlungen konnten nicht geladen werden.', true); $('#refundDlg').close(); return; }
+  refData = data;
+  renderRefundSources();
+}
+function renderRefundSources() {
+  const wrap = $('#refSources');
+  wrap.querySelectorAll('label, .src-empty').forEach((n) => n.remove());
+  const srcs = refData.sources || [];
+  const ready = (s) => s.refundable > 0 && (s.hasRef || s.manual);
+  if (!srcs.length) {
+    wrap.append(el('p', { className: 'muted src-empty small-text', textContent: 'Für diese Buchung ist keine Zahlung hinterlegt.' }));
+    $('#refHint').textContent = ''; $('#refSave').disabled = true; return;
+  }
+  srcs.forEach((s) => {
+    const disabled = !ready(s);
+    const method = s.source === 'sumup-tap' ? 'SumUp · vor Ort (Karte)' : s.source === 'manuell' ? 'Bar / Überweisung' : s.source === 'extra' ? `${s.provider} · Zahlungslink` : `${s.provider} · online`;
+    const detail = disabled
+      ? (s.error ? s.error : s.refunded > 0 ? `bereits erstattet (${eur(s.refunded)} von ${eur(s.captured)})` : 'beim Anbieter bereits erstattet')
+      : `erstattbar ${eur(s.refundable)}${s.refunded > 0 ? ` · schon ${eur(s.refunded)} von ${eur(s.captured)}` : ''}${s.manual ? ' · wird nur vermerkt' : ''}`;
+    const radio = el('input', { type: 'radio', name: 'refSrc', value: s.key, disabled });
+    radio.addEventListener('change', () => selectRefundSource(s));
+    wrap.append(el('label', { className: 'consent' + (disabled ? ' disabled' : '') }, radio,
+      el('span', { className: 'box', 'aria-hidden': 'true' }),
+      el('span', {}, el('strong', { textContent: method }), el('br'), el('span', { className: 'muted small-text', textContent: detail }))));
+  });
+  const first = srcs.find(ready);
+  if (first) { const r = wrap.querySelector(`input[value="${first.key}"]`); if (r) { r.checked = true; selectRefundSource(first); } }
+  else { $('#refHint').textContent = 'Für diese Buchung ist nichts (mehr) erstattbar.'; $('#refSave').disabled = true; }
+}
+function selectRefundSource(s) {
+  $('#refAmount').value = String(s.refundable).replace('.', ',');
+  $('#refHint').textContent = s.manual
+    ? 'Bar/Überweisung: Die Rückzahlung erfolgt außerhalb des Systems und wird hier nur vermerkt.'
+    : `Wird direkt bei ${s.provider} erstattet. Höchstens ${eur(s.refundable)}.`;
+  $('#refSave').disabled = false;
+}
+async function saveRefund() {
+  const btn = $('#refSave'), code = refTarget; if (!code || btn.disabled) return;
+  const sel = document.querySelector('#refSources input[name="refSrc"]:checked');
+  if (!sel) return toast('Bitte eine Zahlungsquelle wählen.', true);
+  const amount = $('#refAmount').value.trim();
+  if (!amount) { $('#refAmount').focus(); return toast('Bitte einen Betrag eingeben.', true); }
+  btn.disabled = true; btn.classList.add('loading');
+  const r = await api(`/api/admin/bookings/${code}/refund`, { method: 'POST', body: JSON.stringify({ source: sel.value, amount, reason: $('#refReason').value.trim() }) });
+  const d = r.data || {};
+  // Unbestimmt (Netzwerk weg ODER Anbieter-Antwort unklar): NICHT zum sofortigen Neuversuch einladen – der vorgemerkte
+  // Betrag hält den Deckel. Dialog schließen, zur Prüfung auffordern. Eine klare Server-Ablehnung (Betrag zu hoch, schon
+  // ausgeschöpft) hat nichts bewegt → Dialog offen lassen, Betrag korrigierbar.
+  const indeterminate = r.status === 0 || d.pending;
+  if (!indeterminate && !r.ok) { btn.disabled = false; btn.classList.remove('loading'); return toast(d.error || 'Erstattung fehlgeschlagen.', true); }
+  if (refTarget === code) $('#refundDlg').close();
+  toast(indeterminate
+    ? (d.pending ? (d.error || 'Erstattung ausgelöst, aber unklar – bitte im Anbieter-Dashboard prüfen, bevor du es erneut versuchst.') : 'Unklar, ob die Erstattung angekommen ist – bitte neu laden und im Anbieter-Dashboard prüfen, bevor du es erneut versuchst.')
+    : (d.status === 'vermerkt' ? 'Rückerstattung vermerkt ✓' : 'Rückerstattung ausgelöst ✓'), indeterminate);
+  await load();
+  renderLive();
+}
+
 function render() {
   if (state.scope === 'calendar') return renderCal();
+  if (state.scope === 'cancelled') return renderCancellations();
   const list = $('#list');
   list.replaceChildren();
   const term = $('#search').value.trim().toLowerCase();
@@ -242,6 +370,8 @@ function renderRow(b, i) {
     if (b.groupSize > 1) who.append(el('span', { className: 'pay-tag', textContent: `🚗 Fahrzeug ${b.groupIndex}/${b.groupSize}`, title: `Mehrfachbuchung, gemeinsam bezahlt (Gruppe ${b.group_code})` }));
     if (b.reschedules) who.append(el('span', { className: 'pay-tag', textContent: `${b.reschedules}× verschoben` }));
     if (b.parked) who.append(el('span', { className: 'pay-tag park-tag', textContent: `⏸ zu verschieben · ${b.parkedFree ? 'Slot freigegeben' : 'Slot reserviert'}` }));
+    if (b.refunded > 0) who.append(el('span', { className: 'pay-tag refund-tag', textContent: `erstattet ${eur(b.refunded)}` }));
+    if (b.refundPending > 0) who.append(el('span', { className: 'pay-tag refund-pending', textContent: `⏳ Erstattung ${eur(b.refundPending)} in Klärung` }));
     if (paid && MP_VIA[b.manual_via]) who.append(el('span', { className: 'pay-tag', textContent: `💶 ${MP_VIA[b.manual_via]}` }));
     if (b.coupon && b.coupon_service === b.service) who.append(el('span', { className: 'pay-tag', textContent: `🎟 ${b.coupon} −${eur(Number(b.coupon_discount) || 0)}` }));
     if (canTapPay(b)) who.append(tapPayBtn(b));
@@ -349,6 +479,12 @@ function renderRow(b, i) {
       pb2.title = 'Als bezahlt markieren (Überweisung, bar …)'; pb2.setAttribute('aria-label', pb2.title);
       pb2.addEventListener('click', () => openMarkPaid(b));
       delWrap.append(pb2);
+    }
+    if (b.canRefund) {
+      const rb = el('button', { className: 'del move', type: 'button', textContent: '💸' });
+      rb.title = 'Rückerstattung'; rb.setAttribute('aria-label', rb.title);
+      rb.addEventListener('click', () => openRefund(b.code, `${b.name} · ${fmtD(b.date)} ${pad(b.hour)}:00`));
+      delWrap.append(rb);
     }
     if (b.payment_status !== 'bezahlt' && b.payment_status !== 'angezahlt') {
       const cb = el('button', { className: 'del move', type: 'button', textContent: '🎟' });
@@ -728,6 +864,7 @@ async function saveMarkPaid() {
   renderLive();
 }
 $('#mpSave').addEventListener('click', saveMarkPaid);
+$('#refSave').addEventListener('click', saveRefund);
 
 // ───────── Gutschein nachträglich (nur unbezahlt) ─────────
 let cpnBooking = null;

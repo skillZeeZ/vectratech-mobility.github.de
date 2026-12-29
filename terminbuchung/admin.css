@@ -413,4 +413,24 @@ a.tel-link { text-decoration: none; font-size: 13px; padding: 2px 4px; }
 
 /* Zu verschieben (parken) */
 .who .pay-tag.park-tag { color: var(--accent-2); border-color: rgba(233,161,91,.55); background: rgba(233,161,91,.1); font-weight: 600; }
+.pay-tag.refund-tag { color: var(--ok); border-color: rgba(52,211,153,.45); background: rgba(52,211,153,.1); font-weight: 600; }
+.pay-tag.refund-pending { color: var(--accent-2); border-color: rgba(233,161,91,.5); background: rgba(233,161,91,.08); font-weight: 600; }
+.del.refund { font-size: 15px; }
+
+/* ── Storno-Tab ── */
+.cx-toggle { max-width: 360px; }
+.cx-card { display: block; }
+.cx-card .who { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.cx-tags { display: inline-flex; flex-wrap: wrap; gap: 0; }
+.cx-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.cx-meta .mono { font-family: ui-monospace, Consolas, monospace; letter-spacing: .08em; }
+.cx-contact { margin-top: 6px; font-size: 13px; color: var(--text); opacity: .85; word-break: break-word; }
+.cx-note { margin-top: 6px; font-size: 13px; color: var(--text); opacity: .8; white-space: pre-wrap; }
+.cx-actions { margin-top: 10px; display: flex; gap: 8px; }
+
+/* ── Rückerstattung-Dialog ── */
+#refSources { display: block; }
+#refSources .consent { align-items: flex-start; margin: 4px 0; }
+#refSources .consent.disabled { opacity: .5; }
+#refSources .consent strong { font-weight: 600; }
 .park-choices { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }

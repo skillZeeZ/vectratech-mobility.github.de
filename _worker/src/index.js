@@ -7,6 +7,7 @@ const mailText = m; // in handle() gibt es eine lokale Variable m
 import { WorkerMailer } from 'worker-mailer';
 // AGB und Widerrufsbelehrung als PDF (Base64) für die Bestätigungsmail; erzeugt mit tools/recht/build.mjs
 import { LEGAL_PDFS } from './legal-pdf.js';
+import { parseAmountCents, stripeRefundTarget, stripePerformRefund, sumupRefundTarget, sumupPerformRefund } from './refund.js';
 
 const CONFIG = {
   businessName: 'VectraTech',
@@ -976,9 +977,9 @@ const providerName = (id) => (isStripeId(id) ? 'Stripe' : 'SumUp');
 // ───────────────────────── Zahlung (Stripe Checkout) ─────────────────────────
 // Benötigt: Secret STRIPE_SECRET_KEY. Webhook (checkout.session.completed) → /api/stripe/webhook;
 // wir vertrauen dem Inhalt nicht, sondern fragen die Session bei Stripe nach.
-const stripe = (env, path, params) => fetch(`https://api.stripe.com/v1${path}`, {
+const stripe = (env, path, params, extra = {}) => fetch(`https://api.stripe.com/v1${path}`, {
   method: params ? 'POST' : 'GET',
-  headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, ...(params ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) },
+  headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, ...(params ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}), ...extra },
   ...(params ? { body: new URLSearchParams(params).toString() } : {}),
 });
 const STRIPE_LOCALES = { de: 'de', en: 'en', fr: 'fr', pl: 'pl', ru: 'ru', hr: 'hr', it: 'it', es: 'es', nl: 'nl', tr: 'tr' };
@@ -1179,6 +1180,92 @@ const holdUntilMs = (b) => (b.approved_at
 const holdExpired = (b) => b.status === 'reserviert' && Date.now() > holdUntilMs(b);
 // Abgelaufene, unbezahlte Reservierungen freigeben (vorher sicherheitshalber bei SumUp nachfragen)
 // Gelöschte Aufträge für die Statistik festhalten (vor dem DELETE aufrufen; ein Fehler blockiert das Löschen nicht)
+// Erstattbare Zahlungsquellen einer Buchung (aktiv ODER storniert) ermitteln. Bei Stripe ist der Anbieter die
+// Quelle der Wahrheit (eingezogen/erstattet); SumUp/Tap/bar nutzen gespeicherte Beträge + unsere refunds-Tabelle als Deckel.
+// Quellen: 'main' (Online-Checkout, Stripe/SumUp), 'tap' (SumUp Tap vor Ort), 'manual' (bar/Überweisung → nur vermerken).
+async function refundSources(env, code) {
+  let where = null, o = null;
+  const b = await byCode(env, code);
+  if (b && b.status !== 'blockiert') {
+    where = 'booking';
+    const tapCents = b.onsite_tx ? Math.round((Number(b.onsite_amount) || 0) * 100) : 0;
+    o = { checkout_id: b.checkout_id, onsite_tx: b.onsite_tx, tap_cents: tapCents,
+      online_cents: Math.round(onlinePaid(b) * 100), paid_cents: Math.round(paidTotal(b) * 100) };
+  } else {
+    const c = await env.DB.prepare('SELECT * FROM cancellations WHERE code = ? ORDER BY cancelled_at DESC LIMIT 1').bind(code).first();
+    if (!c) return { found: false };
+    let s = {}; try { s = c.snapshot ? JSON.parse(c.snapshot) : {}; } catch { /* leer */ }
+    where = 'cancellation';
+    const tapCents = s.onsite_tx ? Math.round((Number(s.onsite_amount) || 0) * 100) : 0;
+    o = { checkout_id: c.checkout_id, onsite_tx: s.onsite_tx || null, tap_cents: tapCents,
+      online_cents: Math.round((Number(c.online_amount) || 0) * 100), paid_cents: Math.round((Number(c.paid_amount) || 0) * 100) };
+  }
+  // Bereits (an)erstattet, je Zahlungsquelle: NUR für diesen Code (Anteil dieser Buchung an der Quelle).
+  const already = {};
+  try {
+    const rf = await env.DB.prepare("SELECT source_ref, SUM(amount_cents) AS c FROM refunds WHERE code = ? AND status IN ('pending', 'erstattet') GROUP BY source_ref").bind(code).all();
+    for (const r of rf.results) already[r.source_ref || ''] = r.c || 0;
+  } catch { /* Tabelle evtl. noch nicht angelegt */ }
+  const sum = (ref) => already[ref || ''] || 0;
+  // Summe ALLER Codes zu einer source_ref (Gruppen-Checkouts teilen sich eine Zahlung → gemeinsamer Deckel beim Anbieter).
+  const sumAll = async (ref) => {
+    if (!ref) return 0;
+    try { const r = await env.DB.prepare("SELECT COALESCE(SUM(amount_cents), 0) AS c FROM refunds WHERE source_ref = ? AND status IN ('pending', 'erstattet')").bind(ref).first(); return r?.c || 0; }
+    catch { return 0; }
+  };
+  const sources = [];
+  // 1) Haupt-Online-Zahlung. Achtung: Gruppen-Buchungen teilen sich EINE checkout_id, der Anbieter meldet also den
+  //    GRUPPEN-Gesamtbetrag. Pro Buchung wird daher auf den Anteil dieser Zeile (online_cents) begrenzt; der Anbieter-Rest
+  //    (captured − refunded über die ganze Gruppe) ist die harte Obergrenze. Der SQL-Deckel (source_ref) hält die Gruppe gesamt.
+  if (o.checkout_id && o.online_cents > 0) {
+    const share = o.online_cents, mine = sum(o.checkout_id); // Anbieter-ref ist noch unbekannt bei Fehler → checkout_id als Anzeige-Schlüssel
+    if (isStripeId(o.checkout_id)) {
+      const t = stripeEnabled(env) ? await stripeRefundTarget((pa, pr, hd) => stripe(env, pa, pr, hd), o.checkout_id) : { ok: false, error: 'Stripe ist nicht konfiguriert.' };
+      if (t.ok) {
+        const providerRemaining = Math.max(0, t.capturedCents - (t.refundedCents || 0)); // Gruppen- + Dashboard-weit (Stripe ist maßgeblich)
+        const mineOnRef = sum(t.paymentIntent);
+        const refundable = Math.min(Math.max(0, share - mineOnRef), providerRemaining);
+        sources.push({ key: 'main', source: 'stripe', provider: 'Stripe', ref: t.paymentIntent, captured_cents: t.capturedCents, share_cents: share, refunded_cents: mineOnRef, refundable_cents: refundable });
+      } else sources.push({ key: 'main', source: 'stripe', provider: 'Stripe', ref: null, captured_cents: share, share_cents: share, refunded_cents: mine, refundable_cents: 0, error: t.error });
+    } else {
+      const t = sumupEnabled(env) ? await sumupRefundTarget((pa, init) => sumup(env, pa, init), { checkoutId: o.checkout_id }) : { ok: false, error: 'SumUp ist nicht konfiguriert.' };
+      if (t.ok) {
+        const captured = t.capturedCents != null ? t.capturedCents : share;
+        const groupRefunded = Math.max(await sumAll(t.txnId), t.alreadyRefunded ? captured : 0); // SumUp nennt keinen erstatteten Betrag → eigene Tabelle (alle Codes)
+        const providerRemaining = Math.max(0, captured - groupRefunded);
+        const refundable = Math.min(Math.max(0, share - sum(t.txnId)), providerRemaining);
+        sources.push({ key: 'main', source: 'sumup', provider: 'SumUp', ref: t.txnId, captured_cents: captured, share_cents: share, refunded_cents: sum(t.txnId), refundable_cents: refundable });
+      } else sources.push({ key: 'main', source: 'sumup', provider: 'SumUp', ref: null, captured_cents: share, share_cents: share, refunded_cents: mine, refundable_cents: 0, error: t.error });
+    }
+  }
+  // 2) Vor-Ort-Kartenzahlung (SumUp Tap): transaction_code direkt erstattbar, pro Buchung (kein Gruppen-Sharing).
+  if (o.onsite_tx && o.tap_cents > 0) {
+    const captured = o.tap_cents;
+    sources.push({ key: 'tap', source: 'sumup-tap', provider: 'SumUp', ref: o.onsite_tx, captured_cents: captured, share_cents: captured, refunded_cents: sum(o.onsite_tx), refundable_cents: Math.max(0, captured - sum(o.onsite_tx)) });
+  }
+  // 3) Zahlungslinks (Rest nach Anzahlung, /extra): eigene Online-Kartenzahlungen mit eigener checkout_id. Hier NICHT
+  //    automatisch erstattbar – nur als Hinweis zeigen, damit sie weder unsichtbar sind noch fälschlich im Bar-Topf landen.
+  let extraRestOnline = 0; // NUR Restbetrags-Links (REST_TITLE) sind Teil des Buchungspreises → aus dem Bar-Topf raus.
+  try {                    // Zusatz-Links (andere Titel) liegen OBEN DRAUF (nicht in paidTotal) – nicht abziehen, aber anzeigen.
+    const ex = await env.DB.prepare("SELECT id, amount, provider, title FROM extra_payments WHERE booking_code = ? AND status = 'bezahlt' AND checkout_id IS NOT NULL").bind(code).all();
+    for (const x of ex.results) {
+      const cents = Math.round((Number(x.amount) || 0) * 100);
+      if (cents <= 0) continue;
+      if (x.title === REST_TITLE) extraRestOnline += cents;
+      sources.push({ key: `extra:${x.id}`, source: 'extra', provider: x.provider === 'sumup' ? 'SumUp' : x.provider === 'stripe' ? 'Stripe' : (x.provider || 'Online'),
+        ref: null, captured_cents: cents, share_cents: cents, refunded_cents: 0, refundable_cents: 0, info: true,
+        error: 'Über einen Zahlungslink bezahlt – bitte direkt im Anbieter-Dashboard erstatten.' });
+    }
+  } catch { /* Tabelle evtl. nicht vorhanden */ }
+  // 4) Bar / Überweisung: alles Eingegangene, das nicht online, nicht per Tap und nicht über einen Restbetrags-Link kam. Nur vermerken.
+  const manualCaptured = Math.max(0, o.paid_cents - o.online_cents - o.tap_cents - extraRestOnline);
+  if (manualCaptured > 0) {
+    const ref = `manual:${code}`;
+    sources.push({ key: 'manual', source: 'manuell', provider: 'manuell', ref, captured_cents: manualCaptured, share_cents: manualCaptured, refunded_cents: sum(ref), refundable_cents: Math.max(0, manualCaptured - sum(ref)), manual: true });
+  }
+  return { found: true, where, sources };
+}
+
 async function archiveBooking(env, b, reason) {
   if (!b || b.status === 'blockiert') return;
   try {
@@ -2261,7 +2348,12 @@ async function handle(req, env, ctx) {
         for (const r of g.results) (groups[r.group_code] ||= []).push(r.code);
       } catch { /* Spalte noch nicht angelegt */ }
       const groupOf = (b) => (b.group_code && groups[b.group_code]?.length > 1 ? { groupSize: groups[b.group_code].length, groupIndex: groups[b.group_code].indexOf(b.code) + 1 } : {});
-      const rows = await Promise.all(results.map(async (b) => ({ ...b, ...(extra[b.code] || {}), ...groupOf(b), serviceLabel: svcName(b), price: bookingPrice(b), listPrice: listPrice(b), parked: Boolean(b.parked_at), parkedFree: Boolean(b.parked_slot), holdUntil: b.status === 'reserviert' ? holdUntilMs(b) : null, openDue: b.status === 'blockiert' ? 0 : openOnSite(b, restLinked[b.code] || 0), onlinePaid: onlinePaid(b), onlineProvider: b.checkout_id ? providerName(b.checkout_id) : null, unread: unread[b.code] || 0, ...slotOf(b), ...(await lcInfo(env, b)) })));
+      const refundedMap = {}, refundPendMap = {}; // erstattete bzw. offene (pending) Beträge je Buchung – für Badge
+      try {
+        const rf = await env.DB.prepare("SELECT code, SUM(CASE WHEN status = 'erstattet' THEN amount_cents ELSE 0 END) AS done, SUM(CASE WHEN status = 'pending' THEN amount_cents ELSE 0 END) AS pend FROM refunds WHERE status IN ('pending', 'erstattet') GROUP BY code").all();
+        for (const r of rf.results) { refundedMap[r.code] = (r.done || 0) / 100; refundPendMap[r.code] = (r.pend || 0) / 100; }
+      } catch { /* Tabelle evtl. noch nicht angelegt */ }
+      const rows = await Promise.all(results.map(async (b) => ({ ...b, ...(extra[b.code] || {}), ...groupOf(b), serviceLabel: svcName(b), price: bookingPrice(b), listPrice: listPrice(b), parked: Boolean(b.parked_at), parkedFree: Boolean(b.parked_slot), holdUntil: b.status === 'reserviert' ? holdUntilMs(b) : null, openDue: b.status === 'blockiert' ? 0 : openOnSite(b, restLinked[b.code] || 0), onlinePaid: onlinePaid(b), onlineProvider: b.checkout_id ? providerName(b.checkout_id) : null, refunded: refundedMap[b.code] || 0, refundPending: refundPendMap[b.code] || 0, canRefund: b.status !== 'blockiert' && paidTotal(b) > 0, unread: unread[b.code] || 0, ...slotOf(b), ...(await lcInfo(env, b)) })));
       return json(200, { bookings: rows });
     }
 
@@ -2322,12 +2414,22 @@ async function handle(req, env, ctx) {
     // Storno-Historie: archivierte Aufträge im Zeitraum (nach Kauftag wie die Statistik), mit Kontaktdaten bei Admin-Stornos
     if (p === '/api/admin/cancellations' && req.method === 'GET') {
       const from = url.searchParams.get('from') || '0000-01-01', to = url.searchParams.get('to') || '9999-12-31';
-      const { results } = await env.DB.prepare('SELECT * FROM cancellations ORDER BY date DESC, hour DESC').all();
-      return json(200, { cancellations: results.filter((c) => { const d = cancelBoughtDay(c); return d >= from && d <= to; }).slice(0, 500).map((c) => {
+      // reason: 'storniert' (nur echte Stornos, Standard des Tabs), 'all' bzw. nichts = alle (Statistik-Dialog)
+      const reason = url.searchParams.get('reason');
+      const [cx, refs] = await Promise.all([
+        env.DB.prepare('SELECT * FROM cancellations ORDER BY cancelled_at DESC').all(),
+        env.DB.prepare("SELECT code, SUM(CASE WHEN status = 'erstattet' THEN amount_cents ELSE 0 END) AS done, SUM(CASE WHEN status = 'pending' THEN amount_cents ELSE 0 END) AS pend FROM refunds WHERE status IN ('pending', 'erstattet') GROUP BY code").all().catch(() => ({ results: [] })),
+      ]);
+      const refundedMap = {}, refundPendMap = {};
+      for (const r of refs.results) { refundedMap[r.code] = (r.done || 0) / 100; refundPendMap[r.code] = (r.pend || 0) / 100; }
+      return json(200, { cancellations: cx.results.filter((c) => {
+        if (reason === 'storniert' && c.reason !== 'storniert') return false;
+        const d = cancelBoughtDay(c); return d >= from && d <= to;
+      }).slice(0, 500).map((c) => {
         let s = {};
         try { s = c.snapshot ? JSON.parse(c.snapshot) : {}; } catch { /* leer */ }
         return { code: c.code, date: c.date, hour: c.hour, name: c.name, service: svcName({ service: c.service, custom_title: s.custom_title }) || c.service, price: c.price, reason: c.reason,
-          paid: c.paid_amount, online: c.online_amount, payStatus: c.payment_status, location: c.location, statusBefore: c.status_before,
+          paid: c.paid_amount, online: c.online_amount, payStatus: c.payment_status, location: c.location, statusBefore: c.status_before, refunded: refundedMap[c.code] || 0, refundPending: refundPendMap[c.code] || 0,
           createdAt: c.created_at, cancelledAt: c.cancelled_at, email: s.email || null, phone: s.phone || null, note: s.note || null, adminNote: s.admin_note || null,
           vin: s.vin || null, address: s.street ? [s.street, [s.zip, s.city].filter(Boolean).join(' '), s.country].filter(Boolean).join(', ') : null };
       }) });
@@ -2554,6 +2656,65 @@ async function handle(req, env, ctx) {
       const nb = { ...b, date: od, hour: oh, parked_at: null, parked_slot: null };
       const note = await addAdminLog(env, nb, '↩ Reaktiviert auf Original-Slot');
       return json(200, { ok: true, booking: { ...nb, admin_note: note, serviceLabel: svcName(nb), price: bookingPrice(nb) } });
+    }
+
+    // ── Rückerstattung: erstattbare Zahlungsquellen anzeigen ──
+    const rim = p.match(/^\/api\/admin\/bookings\/([A-F0-9]{8})\/refund-info$/);
+    if (rim && req.method === 'GET') {
+      const info = await refundSources(env, rim[1]);
+      if (!info.found) return json(404, { error: 'Buchung oder Storno nicht gefunden.' });
+      return json(200, { where: info.where, sources: info.sources.map((s) => ({
+        key: s.key, source: s.source, provider: s.provider, hasRef: Boolean(s.ref), manual: Boolean(s.manual),
+        captured: Math.round(s.share_cents) / 100, refunded: Math.round(s.refunded_cents) / 100, refundable: Math.round(s.refundable_cents) / 100, error: s.error || null })) });
+    }
+    // ── Rückerstattung auslösen (write-ahead: pending + Deckel, dann Anbieter, dann finalisieren) ──
+    const rpm = p.match(/^\/api\/admin\/bookings\/([A-F0-9]{8})\/refund$/);
+    if (rpm && req.method === 'POST') {
+      const code = rpm[1];
+      let body; try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
+      const info = await refundSources(env, code);
+      if (!info.found) return json(404, { error: 'Buchung oder Storno nicht gefunden.' });
+      const src = info.sources.find((s) => s.key === body.source);
+      if (!src) return json(400, { error: 'Diese Zahlungsquelle gibt es nicht.' });
+      if (src.source !== 'manuell' && !src.ref) return json(409, { error: src.error || 'Die Zahlung ist beim Anbieter nicht prüfbar – bitte im Dashboard erstatten.' });
+      const amountCents = parseAmountCents(body.amount);
+      if (!amountCents) return json(400, { error: 'Bitte einen gültigen Betrag eingeben.' });
+      if (amountCents > src.refundable_cents) return json(400, { error: `Höchstens ${euro(src.refundable_cents / 100)} erstattbar.` });
+      if (src.info) return json(409, { error: src.error || 'Diese Zahlung ist hier nicht erstattbar.' });
+      const now = new Date().toISOString();
+      // Write-ahead mit ZWEI atomaren Deckeln je source_ref: (1) über alle Codes gegen den eingezogenen Betrag der Zahlung
+      // (Gruppen-Checkouts teilen sich eine Zahlung), (2) nur für diesen Code gegen den Anteil dieser Buchung – schließt die
+      // nebenläufige Doppel-Erstattung einer einzelnen Buchung (zwei Geräte), weil der zweite INSERT den Code-Deckel reißt.
+      let rowId;
+      try {
+        const ins = await env.DB.prepare(
+          'INSERT INTO refunds (code, source, source_ref, provider, amount_cents, currency, status, reason, created_at) ' +
+          "SELECT ?, ?, ?, ?, ?, 'EUR', 'pending', ?, ? " +
+          "WHERE ? + (SELECT COALESCE(SUM(amount_cents), 0) FROM refunds WHERE source_ref = ? AND status IN ('pending', 'erstattet')) <= ? " +
+          "AND ? + (SELECT COALESCE(SUM(amount_cents), 0) FROM refunds WHERE source_ref = ? AND code = ? AND status IN ('pending', 'erstattet')) <= ?")
+          .bind(code, src.source, src.ref, src.provider, amountCents, str(body.reason, 500) || null, now,
+            amountCents, src.ref, src.captured_cents,
+            amountCents, src.ref, code, src.share_cents).run();
+        if (!ins.meta?.changes) return json(409, { error: 'Der erstattbare Betrag ist schon ausgeschöpft – bitte neu laden.' });
+        rowId = ins.meta.last_row_id;
+      } catch { return json(500, { error: 'Rückerstattung konnte nicht vorgemerkt werden – bitte neu laden und erneut versuchen.' }); }
+      let result;
+      if (src.source === 'manuell') result = { ok: true, providerRefundId: null, manual: true };
+      else if (src.source === 'stripe') result = await stripePerformRefund((pa, pr, hd) => stripe(env, pa, pr, hd), { paymentIntent: src.ref, amountCents, idemKey: `refund-${rowId}` });
+      else result = await sumupPerformRefund((pa, init) => sumup(env, pa, init), { txnId: src.ref, amountCents });
+      const fin = new Date().toISOString();
+      try {
+        if (result.ok) await env.DB.prepare("UPDATE refunds SET status = 'erstattet', provider_refund_id = ?, updated_at = ? WHERE id = ?").bind(result.providerRefundId || null, fin, rowId).run();
+        else if (result.retry) await env.DB.prepare('UPDATE refunds SET updated_at = ? WHERE id = ?').bind(fin, rowId).run();
+        else await env.DB.prepare("UPDATE refunds SET status = 'fehlgeschlagen', updated_at = ? WHERE id = ?").bind(fin, rowId).run();
+      } catch { /* Finalisierung fehlgeschlagen: Zeile bleibt 'pending' und hält den Deckel – im Dashboard prüfen */ }
+      if (info.where === 'booking') { const bk = await byCode(env, code);
+        if (bk) await addAdminLog(env, bk, `💶 Erstattung ${euro(amountCents / 100)} (${src.provider}) ${result.ok ? (src.source === 'manuell' ? 'vermerkt' : 'ausgelöst') : result.retry ? 'unklar – im Dashboard prüfen' : 'FEHLGESCHLAGEN'}${result.error ? ': ' + String(result.error).slice(0, 200) : ''}`); }
+      const tot = await env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN status = 'erstattet' THEN amount_cents ELSE 0 END), 0) AS done, COALESCE(SUM(CASE WHEN status = 'pending' THEN amount_cents ELSE 0 END), 0) AS pend FROM refunds WHERE code = ?").bind(code).first();
+      const refunded = (tot?.done || 0) / 100, refundPending = (tot?.pend || 0) / 100;
+      if (result.ok) return json(200, { ok: true, status: src.source === 'manuell' ? 'vermerkt' : 'erstattet', manual: Boolean(result.manual), providerRefundId: result.providerRefundId || null, refunded, refundPending });
+      if (result.retry) return json(200, { ok: false, pending: true, error: 'Erstattung ausgelöst, aber die Antwort war unklar – bitte im Anbieter-Dashboard prüfen, ob sie durchlief, bevor du es erneut versuchst.', refunded, refundPending });
+      return json(400, { ok: false, error: result.error || 'Erstattung fehlgeschlagen.', refunded, refundPending });
     }
 
     // Web-Push: Gerät an-/abmelden, Testnachricht

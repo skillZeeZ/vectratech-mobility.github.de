@@ -120,6 +120,25 @@ CREATE TABLE IF NOT EXISTS extra_payments (
 CREATE INDEX IF NOT EXISTS idx_extra_booking ON extra_payments (booking_code);
 CREATE INDEX IF NOT EXISTS idx_extra_checkout ON extra_payments (checkout_id);
 
+-- Rückerstattungen (Migration 027): write-ahead – erst 'pending' mit Betrags-Deckel, dann Anbieter-Aufruf,
+-- dann 'erstattet'/'fehlgeschlagen'. Beträge in ganzen Cent. source_ref = Deckel-Schlüssel je Zahlungsquelle.
+CREATE TABLE IF NOT EXISTS refunds (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code TEXT NOT NULL,
+  source TEXT NOT NULL,              -- 'stripe' | 'sumup' | 'sumup-tap' | 'manuell'
+  source_ref TEXT,
+  provider TEXT,                     -- 'Stripe' | 'SumUp' | 'manuell'
+  amount_cents INTEGER NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'EUR',
+  status TEXT NOT NULL,              -- 'pending' | 'erstattet' | 'fehlgeschlagen'
+  provider_refund_id TEXT,
+  reason TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_refunds_code ON refunds (code);
+CREATE INDEX IF NOT EXISTS idx_refunds_ref ON refunds (source_ref);
+
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL,
