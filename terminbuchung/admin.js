@@ -2169,7 +2169,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !$
 // ───────── Conversion-Trichter: Termin ausgewählt → Daten eingegeben → gebucht ─────────
 // Der Worker liefert nur anonyme Tageszähler (keine Namen, keine Cookies). Die Karte oben zeigt die letzten 30 Tage,
 // Tippen öffnet den Trichter mit Zeitraum-Umschalter. Rein lesend – an den Buchungen ändert sich dadurch nichts.
-const fnState = { data: null, days: 30, at: 0, seq: 0 };
+const fnState = { data: null, days: 30, at: 0, seq: 0, done: 0, busy: false, last: 0, touch: Date.now() };
 const fnShiftYMD = (ymd, n) => { const d = fromYMD(ymd); d.setDate(d.getDate() + n); return toYMD(d); };
 // Summe eines Zeitraums (days = 0 → gesamt). Gezählt wird pro Seitenaufruf; damit der Trichter stimmig bleibt, gilt:
 // wer gebucht hat, hat auch einen Termin gewählt und Daten eingegeben (verlorene Signale werden so aufgefüllt),
@@ -2214,10 +2214,11 @@ function fnRender() {
     { name: 'Gebucht', n: s.booked, share: fnPct(s.booked, s.slot), goal: true, drop: s.form ? [fnPctText(fnPct(s.booked, s.form)), ' davon buchen', s.form - s.booked, (k) => `${k} ohne Buchung`] : null },
   ];
   const list = el('ol', { className: 'fn-steps' });
-  const fills = [];
+  const fills = [], prev = [...body.querySelectorAll('.fn-fill')].map((f) => f.style.width); // Balken laufen vom bisherigen Stand zum neuen
   steps.forEach((st, i) => {
     if (st.drop) list.append(el('li', { className: 'fn-drop' }, '↓ ', el('b', { textContent: st.drop[0] }), st.drop[1], st.drop[2] > 0 ? ` · ${st.drop[3](st.drop[2])}` : ''));
     const fill = el('span', { className: 'fn-fill' });
+    if (prev[i]) fill.style.width = prev[i];
     fills.push([fill, st.n > 0 ? Math.max(3, Math.min(100, st.share)) : 0]);
     list.append(el('li', { className: `fn-step${st.goal ? ' is-goal' : ''}` },
       el('div', { className: 'fn-head' }, el('span', { className: 'fn-idx', textContent: String(i + 1) }), el('span', { className: 'fn-name', textContent: st.name }), el('span', { className: 'fn-num', textContent: String(st.n) })),
@@ -2229,27 +2230,41 @@ function fnRender() {
     list, note);
   requestAnimationFrame(() => requestAnimationFrame(() => fills.forEach(([f, w]) => { f.style.width = `${w}%`; })));
 }
-// Lädt die Zähler (höchstens einmal pro Minute, außer force). Fehler bleiben still: Karte zeigt dann „–“.
-async function fnLoad(force) {
-  if (!force && fnState.at && Date.now() - fnState.at < 60000) return;
+// Lädt die Zähler sofort. Fehler bleiben still: die letzten Zahlen bleiben stehen (ohne Zahlen zeigt die Karte „–“).
+async function fnLoad() {
   const seq = ++fnState.seq;
-  fnState.at = Date.now();
+  fnState.at = fnState.last = Date.now(); fnState.busy = true;
   const r = await api('/api/admin/funnel');
-  if (seq !== fnState.seq) return;
+  const cur = seq === fnState.seq, ok = Boolean(r.ok && r.data && r.data.total && Array.isArray(r.data.days) && r.data.today);
+  if (cur) fnState.busy = false;
+  if (ok ? seq < fnState.done : !cur) return; // späte Antworten zählen noch (sehr langsames Netz), ältere überschreiben aber nie neuere
   const before = JSON.stringify(fnState.data);
-  if (r.ok && r.data && r.data.total && Array.isArray(r.data.days) && r.data.today) fnState.data = r.data;
-  else fnState.at = 0;
+  if (ok) { fnState.data = r.data; fnState.done = seq; } else fnState.at = 0;
   fnRenderCard();
-  if ($('#funnelDlg') && $('#funnelDlg').open && (!fnState.data || JSON.stringify(fnState.data) !== before)) fnRender();
+  if ($('#funnelDlg') && $('#funnelDlg').open && (fnState.data ? JSON.stringify(fnState.data) !== before : !$('#fnBody .fn-empty'))) fnRender();
+}
+// Nachladen nur, wenn der Admin sichtbar ist und nicht schon eine Abfrage läuft (eine hängende gilt nach 15 s als verloren)
+function fnPoll() {
+  if (document.hidden || $('#dashView').hidden || (fnState.busy && Math.abs(Date.now() - fnState.last) < 15000)) return;
+  fnLoad().catch(() => {});
 }
 if ($('#fnCard') && $('#funnelDlg') && $('#fnBody')) {
   $('#fnCard').addEventListener('click', () => {
-    if (fnState.data) fnRender(); else $('#fnBody').replaceChildren(el('p', { className: 'muted', textContent: 'Lade …' }));
+    $('#fnBody').replaceChildren(el('p', { className: 'muted', textContent: 'Lade …' }));
+    if (fnState.data) fnRender();
     $('#funnelDlg').showModal();
-    fnLoad(true).catch(() => {});
+    fnLoad().catch(() => {});
   });
   document.querySelectorAll('#funnelDlg [data-fn]').forEach((b) => b.addEventListener('click', () => { fnState.days = Number(b.dataset.fn); fnRender(); }));
   // nach jedem Laden der Liste die Karte mitziehen (nicht abwarten – die Liste soll dadurch nie langsamer werden)
   const _loadFn = load;
-  load = async function () { await _loadFn(); fnLoad(false).catch(() => {}); };
+  load = async function () { await _loadFn(); fnPoll(); };
+  // Live: alle 5 s neue Zahlen holen, solange der Admin sichtbar ist. Ohne Bedienung (offen vergessener Rechner) nach 10 Min. nur noch
+  // alle 20 s, nach 1 Std. alle 2 Min. – das schont das Tageskontingent der Datenbank, an der auch die Buchungsseite hängt.
+  // Die erste Berührung holt sofort neue Zahlen. Math.abs: eine zurückgestellte Uhr hält das Nachladen nicht an.
+  const fnIdle = () => Math.abs(Date.now() - fnState.touch) > 600000;
+  const fnGap = () => (!fnIdle() ? 4500 : Math.abs(Date.now() - fnState.touch) > 3600000 ? 119500 : 19500);
+  setInterval(() => { if (Math.abs(Date.now() - fnState.last) >= fnGap()) fnPoll(); }, 1000);
+  ['pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, () => { const idle = fnIdle(); fnState.touch = Date.now(); if (idle) fnPoll(); }, { passive: true }));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; fnState.touch = Date.now(); fnState.busy = false; fnPoll(); });
 }
