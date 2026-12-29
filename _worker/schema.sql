@@ -148,6 +148,9 @@ CREATE TABLE IF NOT EXISTS funnel_days (
   first_at TEXT,                     -- JJJJ-MM-TTTHH:00:00.000Z
   PRIMARY KEY (day, stage)
 );
+-- Teil-Indizes für die Abfrage „gebucht" in src/funnel.js (Migration 029)
+CREATE INDEX IF NOT EXISTS idx_bookings_funnel ON bookings (created_at) WHERE terms_version IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_cancellations_funnel ON cancellations (created_at) WHERE reason = 'storniert';
 
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
