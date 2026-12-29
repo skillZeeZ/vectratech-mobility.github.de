@@ -160,7 +160,9 @@ function renderStats() {
   const weekYmd = toYMD(week);
   const now = new Date();
   const next = real.find((b) => { const d = fromYMD(b.date); d.setHours(b.hour + 1); return d > now && b.status !== 'erledigt' && b.status !== 'nicht_erschienen'; });
-  countUp($('#stToday'), real.filter((b) => b.date === today).length);
+  const todays = real.filter((b) => b.date === today);
+  countUp($('#stTodayAll'), todays.length);
+  countUp($('#stTodayOpen'), todays.filter((b) => b.status !== 'erledigt' && b.status !== 'nicht_erschienen').length);
   // Bereits bearbeitete Termine (abgeschlossen / nicht erschienen) zählen bei den nächsten 7 Tagen nicht mehr mit
   const done = (b) => b.status === 'erledigt' || b.status === 'nicht_erschienen';
   countUp($('#stWeek'), real.filter((b) => b.date < weekYmd && !done(b)).length);
@@ -189,7 +191,7 @@ function render() {
 
   if (!rows.length) {
     list.append(el('div', { className: 'empty' }, el('div', { className: 'pulse-ring' }),
-      el('p', { textContent: term ? 'Keine Treffer.' : state.scope === 'upcoming' ? 'Keine anstehenden Termine.' : 'Keine vergangenen Termine.' })));
+      el('p', { textContent: term ? 'Keine Treffer.' : state.scope === 'upcoming' ? 'Keine anstehenden Termine.' : state.scope === 'parked' ? 'Keine Termine zum Verschieben.' : 'Keine vergangenen Termine.' })));
     return;
   }
 
@@ -238,6 +240,7 @@ function renderRow(b, i) {
     // Teil einer Buchung mit mehreren Fahrzeugen (gemeinsam bezahlt): Fahrzeug x von y
     if (b.groupSize > 1) who.append(el('span', { className: 'pay-tag', textContent: `🚗 Fahrzeug ${b.groupIndex}/${b.groupSize}`, title: `Mehrfachbuchung, gemeinsam bezahlt (Gruppe ${b.group_code})` }));
     if (b.reschedules) who.append(el('span', { className: 'pay-tag', textContent: `${b.reschedules}× verschoben` }));
+    if (b.parked) who.append(el('span', { className: 'pay-tag park-tag', textContent: `⏸ zu verschieben · ${b.parkedFree ? 'Slot freigegeben' : 'Slot reserviert'}` }));
     if (paid && MP_VIA[b.manual_via]) who.append(el('span', { className: 'pay-tag', textContent: `💶 ${MP_VIA[b.manual_via]}` }));
     if (b.coupon && b.coupon_service === b.service) who.append(el('span', { className: 'pay-tag', textContent: `🎟 ${b.coupon} −${eur(Number(b.coupon_discount) || 0)}` }));
     if (canTapPay(b)) who.append(tapPayBtn(b));
@@ -313,16 +316,27 @@ function renderRow(b, i) {
 
   const delWrap = el('div', { className: 'del-wrap' });
   if (!blocked) {
-    if (b.status !== 'erledigt' && b.status !== 'reserviert' && b.status !== 'anfrage') {
+    if (!b.parked && b.status !== 'erledigt' && b.status !== 'reserviert' && b.status !== 'anfrage') {
       const db = el('button', { className: 'del done', type: 'button', textContent: '✓' });
       db.title = 'Auftrag abschließen'; db.setAttribute('aria-label', db.title);
       db.addEventListener('click', () => openDone(b));
       delWrap.append(db);
     }
     const vb = el('button', { className: 'del move', type: 'button', textContent: '⇄' });
-    vb.title = 'Termin verschieben'; vb.setAttribute('aria-label', vb.title);
+    vb.title = b.parked ? 'Neues Datum geben' : 'Termin verschieben'; vb.setAttribute('aria-label', vb.title);
     vb.addEventListener('click', () => openMove(b));
     delWrap.append(vb);
+    if (b.parked) {
+      const ub = el('button', { className: 'del move', type: 'button', textContent: '↩' });
+      ub.title = 'Reaktivieren (zurück auf den Original-Slot)'; ub.setAttribute('aria-label', ub.title);
+      ub.addEventListener('click', () => unpark(b));
+      delWrap.append(ub);
+    } else if (b.status === 'offen') {
+      const kb = el('button', { className: 'del move', type: 'button', textContent: '⏸' });
+      kb.title = 'Zu verschieben (aus der Übersicht nehmen, neues Datum später)'; kb.setAttribute('aria-label', kb.title);
+      kb.addEventListener('click', () => openPark(b));
+      delWrap.append(kb);
+    }
     if (b.status !== 'erledigt') {
       const lb = el('button', { className: 'del move', type: 'button', textContent: b.location === 'vorort' ? '💻' : '📍' });
       lb.title = b.location === 'vorort' ? 'Auf Remote umstellen' : 'Auf vor Ort umstellen'; lb.setAttribute('aria-label', lb.title);
@@ -902,6 +916,34 @@ async function saveMove() {
 }
 $('#moveDate').addEventListener('change', loadMoveDay);
 $('#moveSave').addEventListener('click', saveMove);
+
+// ───── Zu verschieben (parken) ─────
+let parkBooking = null;
+function openPark(b) {
+  parkBooking = b;
+  $('#parkInfo').textContent = `${b.name} · ${fmtD(b.date)} ${pad(b.hour)}:00`;
+  $('#parkDlg').showModal();
+}
+async function doPark(free) {
+  if (!parkBooking) return;
+  const code = parkBooking.code;
+  const r = await api(`/api/admin/bookings/${code}/park`, { method: 'POST', body: JSON.stringify({ free }) });
+  if (!r.ok) return toast(r.data.error || 'Fehler', true);
+  $('#parkDlg').close();
+  toast(free ? 'Zu verschieben – Slot freigegeben ✓' : 'Zu verschieben – Slot bleibt reserviert ✓');
+  state.bookings = state.bookings.filter((x) => x.code !== code);
+  liveUpcoming = liveUpcoming.filter((x) => x.code !== code); liveKey = '';
+  if (state.scope === 'upcoming') renderStats();
+  render(); renderLive();
+}
+async function unpark(b) {
+  const r = await api(`/api/admin/bookings/${b.code}/unpark`, { method: 'POST' });
+  if (!r.ok) return toast(r.data.error || 'Fehler', true);
+  toast('Reaktiviert ✓');
+  load();
+}
+$('#parkHold').addEventListener('click', () => doPark(false));
+$('#parkFree').addEventListener('click', () => doPark(true));
 
 // ───────── Nachricht an Kunden ─────────
 let msgBooking = null, msgRow = null;

@@ -39,6 +39,8 @@ CREATE TABLE IF NOT EXISTS bookings (
   price_service TEXT, -- Leistung, für die list_price gilt
   manual_via TEXT, -- von Hand als bezahlt markiert: ueberweisung | bar | sonstiges (Migration 024)
   custom_title TEXT, -- sonstige Leistung (service = custom): eigener Titel, Preis in list_price (Migration 025)
+  parked_at TEXT, -- „zu verschieben“ geparkt (ISO-Zeit), sonst NULL (Migration 026)
+  parked_slot TEXT, -- bei „Slot freigeben“ der Original-Slot "YYYY-MM-DD H"; hour steht dann als -id Platzhalter (Migration 026)
   UNIQUE (date, hour)
 );
 CREATE INDEX IF NOT EXISTS idx_bookings_group ON bookings (group_code);

@@ -2,12 +2,12 @@
 .login h1 { font-size: 1.8rem; margin: 0 0 4px; }
 .login p { margin: 0 0 22px; }
 
-.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 10px 0 22px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin: 10px 0 22px; }
 .stat {
   padding: 18px 20px; border-radius: 18px; background: var(--card-solid); border: 1px solid var(--card-border);
   animation: rise .7s var(--ease) both; animation-delay: calc(var(--i, 0) * 70ms);
 }
-.stat:nth-child(2) { --i: 1; } .stat:nth-child(3) { --i: 2; } .stat:nth-child(4) { --i: 3; }
+.stat:nth-child(2) { --i: 1; } .stat:nth-child(3) { --i: 2; } .stat:nth-child(4) { --i: 3; } .stat:nth-child(5) { --i: 4; }
 .stat span { font-size: 13px; display: block; }
 .stat strong { font-size: 2rem; font-weight: 800; letter-spacing: -.02em; display: block; margin-top: 4px; }
 .stat strong.small { font-size: 1rem; line-height: 1.4; margin-top: 10px; }
@@ -410,3 +410,7 @@ a.tel-link { text-decoration: none; font-size: 13px; padding: 2px 4px; }
 .ac-free.taken:hover { background: none; color: var(--muted); }
 .ac-hint { padding: 14px 24px; }
 .ac-dim-leg { opacity: .7; }
+
+/* Zu verschieben (parken) */
+.who .pay-tag.park-tag { color: var(--accent-2); border-color: rgba(233,161,91,.55); background: rgba(233,161,91,.1); font-weight: 600; }
+.park-choices { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }

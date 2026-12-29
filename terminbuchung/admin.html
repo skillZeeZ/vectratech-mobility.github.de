@@ -53,7 +53,8 @@
     <section id="dashView" hidden>
       <div id="live" class="live" hidden aria-live="polite"></div>
       <div class="stats">
-        <div class="stat"><span class="muted">Heute</span><strong id="stToday">–</strong></div>
+        <div class="stat"><span class="muted">Heute noch offen</span><strong id="stTodayOpen">–</strong></div>
+        <div class="stat"><span class="muted">Heute insgesamt</span><strong id="stTodayAll">–</strong></div>
         <div class="stat"><span class="muted">Nächste 7 Tage</span><strong id="stWeek">–</strong></div>
         <div class="stat"><span class="muted">Offen gesamt</span><strong id="stOpen">–</strong></div>
         <div class="stat"><span class="muted">Nächster Termin</span><strong id="stNext" class="small">–</strong></div>
@@ -64,6 +65,7 @@
           <button role="tab" class="tab active" data-scope="upcoming" type="button">Anstehend</button>
           <button role="tab" class="tab" data-scope="past" type="button">Vergangen</button>
           <button role="tab" class="tab" data-scope="calendar" type="button">📅 Kalender</button>
+          <button role="tab" class="tab" data-scope="parked" type="button">⏸ Zu verschieben</button>
         </div>
         <input class="search" id="search" type="search" placeholder="Suchen: Name, E-Mail, Code …">
         <div class="actions">
@@ -206,6 +208,17 @@
     </div>
     <p class="muted small-text" id="csvSpanTxt"></p>
     <button class="primary" type="button" id="csvGo"><span class="label">⬇ Herunterladen</span></button>
+  </dialog>
+
+  <dialog id="parkDlg">
+    <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
+    <h2>Zu verschieben</h2>
+    <p class="muted" id="parkInfo"></p>
+    <p class="muted">Der Termin verschwindet aus der Übersicht und landet im Tab „⏸ Zu verschieben“, bis du ein neues Datum setzt. Was soll mit dem ursprünglichen Zeitslot passieren?</p>
+    <div class="park-choices">
+      <button class="primary" type="button" id="parkHold">Slot reserviert halten</button>
+      <button class="ghost" type="button" id="parkFree">Slot freigeben (wird sofort wieder buchbar)</button>
+    </div>
   </dialog>
 
   <dialog id="statsDlg" aria-labelledby="statsTitle">

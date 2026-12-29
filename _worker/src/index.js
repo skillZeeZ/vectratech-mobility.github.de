@@ -329,12 +329,15 @@ async function sendMails(env, mails) {
   }
 }
 
-const whenText = (b, lang) => `${fmtDE(b.date)}, ${pad(b.hour)}:00–${pad(b.hour + 1)}:00 ${m(normLang(lang), 'timeSuffix')}`;
+// „Zu verschieben“: geparkte Termine mit freigegebenem Slot stehen als Platzhalter mit hour = -id in der DB; der
+// echte Termin liegt in parked_slot ("YYYY-MM-DD H"). slotOf liefert stets den anzuzeigenden Slot (sonst date/hour selbst).
+const slotOf = (b) => { if (b && b.parked_slot) { const [d, h] = String(b.parked_slot).split(' '); return { date: d, hour: Number(h) }; } return { date: b.date, hour: b.hour }; };
+const whenText = (b, lang) => { const s = slotOf(b); return `${fmtDE(s.date)}, ${pad(s.hour)}:00–${pad(s.hour + 1)}:00 ${m(normLang(lang), 'timeSuffix')}`; };
 // Ortszeit des Kunden (falls andere Zeitzone als Deutschland), z. B. "Mo., 21.12., 04:00–05:00 (America/New_York)"
 const validTz = (tz) => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } };
 function localTimeText(b, L) {
   if (!b.tz || b.tz === CONFIG.timezone || !validTz(b.tz)) return '';
-  const start = berlinEpoch(b.date, b.hour);
+  const s = slotOf(b); const start = berlinEpoch(s.date, s.hour);
   const fmt = (ms, withDate) => new Intl.DateTimeFormat(LOCALES[L] || 'de-DE', { timeZone: b.tz,
     ...(withDate ? { weekday: 'short', day: '2-digit', month: '2-digit' } : {}), hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms));
   const same = (z) => new Intl.DateTimeFormat('en', { timeZone: z, day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(start));
@@ -870,7 +873,7 @@ async function runScheduled(env, ctx) {
   if (!mailEnabled(env)) return;
   const today = todayYMD();
   const { results } = await env.DB.prepare(
-    "SELECT * FROM bookings WHERE status = 'offen' AND reminder_sent IS NULL AND email <> '' AND date IN (?, ?)"
+    "SELECT * FROM bookings WHERE status = 'offen' AND reminder_sent IS NULL AND email <> '' AND parked_at IS NULL AND date IN (?, ?)"
   ).bind(today, addDays(today, 1)).all();
   const now = Date.now();
   for (const b of results) {
@@ -1180,7 +1183,7 @@ async function archiveBooking(env, b, reason) {
   if (!b || b.status === 'blockiert') return;
   try {
     await env.DB.prepare('INSERT INTO cancellations (code, date, hour, name, service, price, status_before, payment_status, pay_method, location, checkout_id, paid_amount, online_amount, reason, created_at, cancelled_at, snapshot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(b.code, b.date, b.hour, b.name || null, b.service || null, bookingPrice(b), b.status || null, b.payment_status || null, b.pay_method || null,
+      .bind(b.code, slotOf(b).date, slotOf(b).hour, b.name || null, b.service || null, bookingPrice(b), b.status || null, b.payment_status || null, b.pay_method || null,
         b.location || null, b.checkout_id || null, paidTotal(b), onlinePaid(b), reason, b.created_at || null, new Date().toISOString(),
         reason === 'storniert' || reason === 'abgelehnt' ? JSON.stringify(b) : null).run(); // Storno/Absage: kompletter Auftrag als Historie
   } catch (e) { console.error('Archiv fehlgeschlagen:', e?.message || e); }
@@ -1216,7 +1219,7 @@ async function releaseHold(env, ctx, b, { early = false } = {}) {
 async function purgeExpiredHolds(env, ctx) {
   const limit = new Date(Date.now() - CONFIG.paymentHoldMinutes * 60_000).toISOString();
   // freigegebene Anfragen (approved_at) haben eine eigene, längere Frist – deshalb mitladen und per holdExpired prüfen
-  const { results } = await env.DB.prepare("SELECT * FROM bookings WHERE status = 'reserviert' AND (created_at < ? OR approved_at IS NOT NULL)").bind(limit).all();
+  const { results } = await env.DB.prepare("SELECT * FROM bookings WHERE status = 'reserviert' AND parked_at IS NULL AND (created_at < ? OR approved_at IS NOT NULL)").bind(limit).all();
   const done = new Set();
   for (const row of results.filter(holdExpired)) {
     if (done.has(groupKey(row))) continue;
@@ -1317,7 +1320,7 @@ async function bookingsCsv(env, from, to) {
     const ex = extra.get(b.code), disc = bookingDiscount(b), price = bookingPrice(b), linked = Number(ex?.rest) || 0;
     const { direct: paid, online, onsite } = splitPaid(paidTotal(b), onlinePaid(b), b.onsite_amount, linked);
     const order = b.status !== 'anfrage' && b.status !== 'reserviert'; // Anfrage/Reservierung: noch kein Auftrag, nichts offen
-    return [b.code, b.group_code || '', fmtDE(b.date), `${pad(b.hour)}:00`, `${pad(b.hour + 1)}:00`, CSV_STATUS[b.status] || b.status,
+    return [b.code, b.group_code || '', fmtDE(slotOf(b).date), `${pad(slotOf(b).hour)}:00`, `${pad(slotOf(b).hour + 1)}:00`, CSV_STATUS[b.status] || b.status,
       svcName(b) || b.service || '', b.location === 'vorort' ? 'vor Ort' : b.location === 'remote' ? 'remote' : '',
       csvEur(price), b.coupon || '', disc ? csvEur(disc) : '', csvEur(paid), order ? csvEur(Math.max(0, price - paid - linked)) : '',
       CSV_PAY[b.pay_method] || b.pay_method || '', online ? csvEur(online) : '', online ? providerName(b.checkout_id) : '', online ? b.checkout_id : '',
@@ -1410,13 +1413,13 @@ async function incomeCsv(env, from, to) {
     [guess ? 'Datum = Termin (Zahlungszeitpunkt nicht gespeichert)' : l.approx ? 'Zeitpunkt ≈ Buchung/Freigabe (Anzahlung, genauer Zeitpunkt nicht gespeichert)' : '', ...l.notes].filter(Boolean).join(' · ')]);
   return { csv: csvFile([header, ...rows]), count: rows.length, sum: r2(out.reduce((s, x) => s + x.l.amount, 0)) };
 }
-const canReschedule = (b) => berlinEpoch(b.date, b.hour) - Date.now() > CONFIG.rescheduleCutoffHours * 3_600_000;
+const canReschedule = (b) => { const s = slotOf(b); return berlinEpoch(s.date, s.hour) - Date.now() > CONFIG.rescheduleCutoffHours * 3_600_000; };
 // rows: alle Zeilen der Gruppe (mehrere Fahrzeuge) – dann mit Übersicht, Gesamtpreis und gemeinsamem Zahlbetrag
 const publicBooking = (b, env, origin, rows = null) => {
   const multi = Array.isArray(rows) && rows.length > 1;
   const due = multi ? sumDue(payBundle(rows, b)) : amountDue(b);
   return {
-    code: b.code, date: b.date, hour: b.hour, name: b.name, service: b.service, serviceLabel: svcName(b, b.lang),
+    code: b.code, date: slotOf(b).date, hour: slotOf(b).hour, parked: Boolean(b.parked_at), parkedFree: Boolean(b.parked_slot), name: b.name, service: b.service, serviceLabel: svcName(b, b.lang),
     price: bookingPrice(b), paid: b.payment_status === 'bezahlt', vin: b.vin || null,
     deposit: isDeposit(b) ? { amount: amountDue(b), rest: restDue(b), paid: isSettled(b) } : null,
     location: b.location || null, payMethod: b.pay_method || null,
@@ -1427,7 +1430,7 @@ const publicBooking = (b, env, origin, rows = null) => {
     payUrl: payEnabled(env) && !isSettled(b) && b.status !== 'anfrage' ? `${origin}/api/bookings/${b.code}/pay` : null,
     payProvider: payEnabled(env) && !isSettled(b) && b.status !== 'anfrage' ? payProvider(env, b, due) : null,
     ...(multi ? {
-      group: rows.map((r) => ({ code: r.code, date: r.date, hour: r.hour, service: r.service, serviceLabel: svcName(r, r.lang),
+      group: rows.map((r) => ({ code: r.code, date: slotOf(r).date, hour: slotOf(r).hour, parked: Boolean(r.parked_at), service: r.service, serviceLabel: svcName(r, r.lang),
         price: bookingPrice(r), vin: r.vin || null, paid: r.payment_status === 'bezahlt', pending: r.status === 'reserviert', request: r.status === 'anfrage' })),
       total: Math.round(rows.reduce((s, r) => s + bookingPrice(r), 0) * 100) / 100,
       due,
@@ -1961,14 +1964,14 @@ async function handle(req, env, ctx) {
       let res;
       try {
         // Eine einzige Anweisung: UNIQUE(date, hour) verhindert Doppelbelegung, die WHERE-Bedingung parallele Verschiebungen
-        res = await env.DB.prepare('UPDATE bookings SET date = ?, hour = ?, reschedules = reschedules + 1, reminder_sent = NULL WHERE code = ? AND date = ? AND hour = ?')
+        res = await env.DB.prepare('UPDATE bookings SET date = ?, hour = ?, reschedules = reschedules + 1, reminder_sent = NULL, parked_at = NULL, parked_slot = NULL WHERE code = ? AND date = ? AND hour = ?')
           .bind(date, hour, b.code, b.date, b.hour).run();
       } catch (e) {
         if (String(e.message).includes('UNIQUE')) return json(409, { error: 'Dieser Termin ist leider schon vergeben.' });
         throw e;
       }
       if (!res.meta?.changes) return json(409, { error: 'Der Termin wurde gerade geändert – bitte neu laden.' });
-      const nb = { ...b, date, hour };
+      const nb = { ...b, date, hour, parked_at: null, parked_slot: null };
       ctx.waitUntil(notifyRescheduled(env, b, nb, url.origin));
       return json(200, { ...publicBooking(nb, env, url.origin), label: slot.label });
     }
@@ -2062,7 +2065,7 @@ async function handle(req, env, ctx) {
       return json(409, { error: tr(L, 'Für diesen Auftrag gibt es schon eine Bewertung – danke!', 'There is already a review for this booking – thank you!') });
     // Ohne Link: passt die E-Mail zu einem Auftrag ohne verifizierte Bewertung, geht ein Bestätigungslink an genau diese Adresse.
     // Die Antwort verrät nicht, ob die E-Mail bekannt ist.
-    const match = linked ? null : await env.DB.prepare("SELECT b.* FROM bookings b WHERE lower(b.email) = ? AND b.status NOT IN ('blockiert', 'reserviert', 'anfrage') AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.booking_code = b.code) ORDER BY (b.status = 'erledigt') DESC, b.date DESC LIMIT 1").bind(email).first();
+    const match = linked ? null : await env.DB.prepare("SELECT b.* FROM bookings b WHERE lower(b.email) = ? AND b.status NOT IN ('blockiert', 'reserviert', 'anfrage') AND b.parked_at IS NULL AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.booking_code = b.code) ORDER BY (b.status = 'erledigt') DESC, b.date DESC LIMIT 1").bind(email).first();
     const now = new Date().toISOString();
     const ins = await env.DB.prepare('INSERT INTO reviews (created_at, name, email, rating, text, lang, status, verified, verified_source, verified_at, booking_code, match_code, consent_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .bind(now, name, email, rating, text, L, 'neu', linked ? 1 : 0, linked ? 'link' : null, linked ? now : null, linked ? linked.code : null, match ? match.code : null, now).run();
@@ -2115,7 +2118,7 @@ async function handle(req, env, ctx) {
     // Kalender-Feed: geheimer Token in der URL (für Outlook/Google/Apple-Kalender)
     if (p === '/api/admin/calendar.ics' && req.method === 'GET') {
       if (!(await safeEqual(url.searchParams.get('token') || '', await feedToken(env)))) return json(401, { error: 'Ungültiger Token.' });
-      const { results } = await env.DB.prepare('SELECT * FROM bookings WHERE date >= ? ORDER BY date, hour').bind(addDays(todayYMD(), -30)).all();
+      const { results } = await env.DB.prepare('SELECT * FROM bookings WHERE date >= ? AND hour >= 0 ORDER BY date, hour').bind(addDays(todayYMD(), -30)).all();
       return file(buildIcs(results, { forOwner: true }), 'text/calendar; charset=utf-8');
     }
 
@@ -2225,11 +2228,14 @@ async function handle(req, env, ctx) {
         // Kalenderansicht: alle Termine eines Zeitraums (höchstens 62 Tage), vergangene und kommende
         const from = url.searchParams.get('from') || '', to = url.searchParams.get('to') || '';
         if (!parseYMD(from) || !parseYMD(to) || to < from || to > addDays(from, 62)) return json(400, { error: 'Ungültiger Zeitraum.' });
-        ({ results } = await env.DB.prepare('SELECT * FROM bookings WHERE date >= ? AND date <= ? ORDER BY date, hour').bind(from, to).all());
+        ({ results } = await env.DB.prepare('SELECT * FROM bookings WHERE date >= ? AND date <= ? AND hour >= 0 ORDER BY date, hour').bind(from, to).all());
+      } else if (scope === 'parked') {
+        // „Zu verschieben“: alle geparkten Termine (Slot reserviert ODER freigegeben)
+        ({ results } = await env.DB.prepare('SELECT * FROM bookings WHERE parked_at IS NOT NULL ORDER BY date, hour').all());
       } else {
         const stmt = scope === 'past'
-          ? env.DB.prepare('SELECT * FROM bookings WHERE date < ? ORDER BY date DESC, hour DESC LIMIT 500')
-          : env.DB.prepare('SELECT * FROM bookings WHERE date >= ? ORDER BY date, hour');
+          ? env.DB.prepare('SELECT * FROM bookings WHERE date < ? AND parked_at IS NULL ORDER BY date DESC, hour DESC LIMIT 500')
+          : env.DB.prepare('SELECT * FROM bookings WHERE date >= ? AND parked_at IS NULL ORDER BY date, hour');
         ({ results } = await stmt.bind(today).all());
       }
       const unread = {};
@@ -2253,7 +2259,7 @@ async function handle(req, env, ctx) {
         for (const r of g.results) (groups[r.group_code] ||= []).push(r.code);
       } catch { /* Spalte noch nicht angelegt */ }
       const groupOf = (b) => (b.group_code && groups[b.group_code]?.length > 1 ? { groupSize: groups[b.group_code].length, groupIndex: groups[b.group_code].indexOf(b.code) + 1 } : {});
-      const rows = await Promise.all(results.map(async (b) => ({ ...b, ...(extra[b.code] || {}), ...groupOf(b), serviceLabel: svcName(b), price: bookingPrice(b), listPrice: listPrice(b), holdUntil: b.status === 'reserviert' ? holdUntilMs(b) : null, openDue: b.status === 'blockiert' ? 0 : openOnSite(b, restLinked[b.code] || 0), onlinePaid: onlinePaid(b), onlineProvider: b.checkout_id ? providerName(b.checkout_id) : null, unread: unread[b.code] || 0, ...(await lcInfo(env, b)) })));
+      const rows = await Promise.all(results.map(async (b) => ({ ...b, ...(extra[b.code] || {}), ...groupOf(b), serviceLabel: svcName(b), price: bookingPrice(b), listPrice: listPrice(b), parked: Boolean(b.parked_at), parkedFree: Boolean(b.parked_slot), holdUntil: b.status === 'reserviert' ? holdUntilMs(b) : null, openDue: b.status === 'blockiert' ? 0 : openOnSite(b, restLinked[b.code] || 0), onlinePaid: onlinePaid(b), onlineProvider: b.checkout_id ? providerName(b.checkout_id) : null, unread: unread[b.code] || 0, ...slotOf(b), ...(await lcInfo(env, b)) })));
       return json(200, { bookings: rows });
     }
 
@@ -2482,18 +2488,69 @@ async function handle(req, env, ctx) {
       if (there) { await env.DB.prepare("DELETE FROM bookings WHERE code = ? AND status = 'blockiert'").bind(there.code).run(); lifted = true; }
       let res;
       try {
-        res = await env.DB.prepare('UPDATE bookings SET date = ?, hour = ?, reschedules = reschedules + 1, reminder_sent = NULL WHERE code = ? AND date = ? AND hour = ?')
+        res = await env.DB.prepare('UPDATE bookings SET date = ?, hour = ?, reschedules = reschedules + 1, reminder_sent = NULL, parked_at = NULL, parked_slot = NULL WHERE code = ? AND date = ? AND hour = ?')
           .bind(date, hour, b.code, b.date, b.hour).run();
       } catch (e) {
         if (String(e.message).includes('UNIQUE')) return json(409, { error: 'Dieser Slot ist schon belegt.' });
         throw e;
       }
       if (!res.meta?.changes) return json(409, { error: 'Der Termin wurde gerade geändert – bitte neu laden.' });
-      const nb = { ...b, date, hour, reschedules: (b.reschedules || 0) + 1, reminder_sent: null };
+      const nb = { ...b, date, hour, reschedules: (b.reschedules || 0) + 1, reminder_sent: null, parked_at: null, parked_slot: null };
       let mailed = false;
       if (body.notify && b.email && mailEnabled(env)) mailed = (await notifyMovedByAdmin(env, b, nb, url.origin, String(body.reason || '').replace(/\r\n/g, '\n').trim().slice(0, 1000))).ok;
       const note = await addAdminLog(env, nb, `⇄ Verschoben von ${fmtDE(b.date)} ${pad(b.hour)}:00 auf ${fmtDE(date)} ${pad(hour)}:00` + (lifted ? ' (Sperre dort aufgehoben)' : '') + (mailed ? ', Kunde per Mail informiert' : body.notify ? ', Mail an Kunden FEHLGESCHLAGEN' : ''));
       return json(200, { ok: true, mailed, booking: { ...nb, admin_note: note, serviceLabel: svcName(nb), price: bookingPrice(nb) } });
+    }
+
+    // ── Termin „zu verschieben“ parken (kein neues Datum): aus der Übersicht nehmen, optional den Slot sofort freigeben ──
+    const pkm = p.match(/^\/api\/admin\/bookings\/([A-F0-9]{8})\/park$/);
+    if (pkm && req.method === 'POST') {
+      const b = await byCode(env, pkm[1]);
+      if (!b) return json(404, { error: 'Buchung nicht gefunden.' });
+      if (b.parked_at) return json(400, { error: 'Dieser Termin ist bereits geparkt.' });
+      if (b.status !== 'offen') return json(400, { error: 'Nur bestätigte Termine (Status „offen“) lassen sich parken.' });
+      let body; try { body = await readJson(req); } catch { body = {}; }
+      const free = body.free === true, now = new Date().toISOString(), slot = `${b.date} ${b.hour}`;
+      // Slot freigeben: Platzhalter-Stunde = -id (global eindeutig → nie eine neue UNIQUE(date,hour)-Kollision, negativ →
+      // trifft keinen echten 0–23-Slot); der echte Termin steht in parked_slot. Slot halten: date/hour bleiben, Slot belegt.
+      const res = free
+        ? await env.DB.prepare("UPDATE bookings SET parked_at = ?, parked_slot = ?, hour = ? WHERE code = ? AND parked_at IS NULL AND status = 'offen'").bind(now, slot, -b.id, b.code).run()
+        : await env.DB.prepare("UPDATE bookings SET parked_at = ? WHERE code = ? AND parked_at IS NULL AND status = 'offen'").bind(now, b.code).run();
+      if (!res.meta?.changes) return json(409, { error: 'Der Termin wurde gerade geändert – bitte neu laden.' });
+      const nb = { ...b, parked_at: now, ...(free ? { parked_slot: slot, hour: -b.id } : {}) };
+      const note = await addAdminLog(env, nb, `⏸ Zu verschieben geparkt (${free ? 'Slot freigegeben' : 'Slot bleibt reserviert'})`);
+      return json(200, { ok: true, booking: { ...nb, admin_note: note, serviceLabel: svcName(nb), price: bookingPrice(nb), parked: true, parkedFree: free, ...slotOf(nb) } });
+    }
+    // ── Geparkten Termin reaktivieren: auf den Original-Slot zurück (falls noch frei und nicht vergangen) ──
+    const upm = p.match(/^\/api\/admin\/bookings\/([A-F0-9]{8})\/unpark$/);
+    if (upm && req.method === 'POST') {
+      const b = await byCode(env, upm[1]);
+      if (!b) return json(404, { error: 'Buchung nicht gefunden.' });
+      if (!b.parked_at) return json(400, { error: 'Dieser Termin ist nicht geparkt.' });
+      if (!b.parked_slot) { // Slot war reserviert geblieben: einfach entparken
+        const r = await env.DB.prepare('UPDATE bookings SET parked_at = NULL WHERE code = ? AND parked_at IS NOT NULL').bind(b.code).run();
+        if (!r.meta?.changes) return json(409, { error: 'Der Termin wurde gerade geändert – bitte neu laden.' });
+        const nb = { ...b, parked_at: null };
+        const note = await addAdminLog(env, nb, '↩ Reaktiviert (Slot war reserviert)');
+        return json(200, { ok: true, booking: { ...nb, admin_note: note, serviceLabel: svcName(nb), price: bookingPrice(nb) } });
+      }
+      const [od, ohRaw] = String(b.parked_slot).split(' '), oh = Number(ohRaw);
+      if (!parseYMD(od) || !Number.isInteger(oh)) return json(400, { error: 'Der ursprüngliche Termin ist unklar – bitte stattdessen ein neues Datum setzen (⇄).' });
+      if (berlinEpoch(od, oh) <= Date.now()) return json(409, { error: 'Der ursprüngliche Termin liegt in der Vergangenheit – bitte ein neues Datum setzen (⇄).' });
+      const there = await env.DB.prepare('SELECT code, status FROM bookings WHERE date = ? AND hour = ?').bind(od, oh).first();
+      if (there && there.status !== 'blockiert') return json(409, { error: 'Der ursprüngliche Slot ist inzwischen belegt – bitte ein neues Datum setzen (⇄).' });
+      if (there) await env.DB.prepare("DELETE FROM bookings WHERE code = ? AND status = 'blockiert'").bind(there.code).run();
+      let r;
+      try {
+        r = await env.DB.prepare('UPDATE bookings SET date = ?, hour = ?, parked_at = NULL, parked_slot = NULL WHERE code = ? AND parked_at IS NOT NULL').bind(od, oh, b.code).run();
+      } catch (e) {
+        if (String(e.message).includes('UNIQUE')) return json(409, { error: 'Der ursprüngliche Slot ist inzwischen belegt – bitte ein neues Datum setzen (⇄).' });
+        throw e;
+      }
+      if (!r.meta?.changes) return json(409, { error: 'Der Termin wurde gerade geändert – bitte neu laden.' });
+      const nb = { ...b, date: od, hour: oh, parked_at: null, parked_slot: null };
+      const note = await addAdminLog(env, nb, '↩ Reaktiviert auf Original-Slot');
+      return json(200, { ok: true, booking: { ...nb, admin_note: note, serviceLabel: svcName(nb), price: bookingPrice(nb) } });
     }
 
     // Web-Push: Gerät an-/abmelden, Testnachricht
