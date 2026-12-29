@@ -616,6 +616,7 @@ async function switchLocation(env, ctx, b, to, opts, origin) {
     // noch nichts bezahlt: alte Checkout-Session schließen, damit nicht der alte Betrag gezahlt wird
     if (isStripeId(b.checkout_id)) await stripeExpire(env, b.checkout_id).catch(() => {});
     upd.checkout_id = null;
+    await clearGroupCheckout(env, b);
     if (to === 'remote') { upd.pay_method = 'online'; log.push(`${euro(bookingPrice(b))} online über den Buchungslink`); }
     else if (opts.onsitePay === 'vorort' || !payEnabled(env)) { upd.pay_method = 'vorort'; log.push(`${euro(bookingPrice(b))} vor Ort mit Karte`); }
     else { upd.pay_method = 'anzahlung'; log.push(`Anzahlung ${euro(Math.min(DEPOSIT_EUR, bookingPrice(b)))} online, Rest vor Ort`); }
@@ -1473,6 +1474,14 @@ const payBundle = (rows, b) => (isSettled(b) ? [] : b.pay_method === 'vorort' ? 
   : (rows.some((r) => r.code === b.code) ? rows : [b]).filter((r) => !isSettled(r) && r.pay_method !== 'vorort' && r.status !== 'blockiert' && r.status !== 'anfrage'));
 const sumDue = (rows) => Math.round(rows.reduce((s, r) => s + amountDue(r), 0) * 100) / 100;
 const setCheckout = (env, rows, id) => env.DB.batch(rows.map((r) => env.DB.prepare('UPDATE bookings SET checkout_id = ? WHERE code = ?').bind(id, r.code)));
+// Teilen sich die online zu zahlenden Zeilen einer Gruppe EINE checkout_id und wird b's offene Session entwertet
+// (Betrag/Status geändert), muss sie auch bei den anderen noch unbezahlten Zeilen DERSELBEN Session weg – sonst könnte
+// der Kunde die alte, geteilte Session noch abschließen und nur ein Teil der Gruppe würde gebucht (SumUp lässt sich
+// nicht expiren). Streng auf b.checkout_id eingegrenzt: Geschwister mit anderer/keiner Session (z. B. vor-Ort-Zeilen
+// oder eine fremde Bundle-Session) bleiben unberührt; ohne eigene Session ist der Aufruf ein No-op.
+const clearGroupCheckout = (env, b) => (b.group_code && b.checkout_id
+  ? env.DB.prepare("UPDATE bookings SET checkout_id = NULL WHERE group_code = ? AND code != ? AND checkout_id = ? AND (payment_status IS NULL OR payment_status NOT IN ('bezahlt', 'angezahlt'))").bind(b.group_code, b.code, b.checkout_id).run()
+  : Promise.resolve());
 // ───────────────────────── Statistik ─────────────────────────
 const ymdUTC = (s) => { const [y, mo, d] = s.split('-').map(Number); return new Date(Date.UTC(y, mo - 1, d)); };
 const fmtYMD = (d) => d.toISOString().slice(0, 10);
@@ -2640,7 +2649,7 @@ async function handle(req, env, ctx) {
       const now = new Date().toISOString();
       const upd = { payment_status: 'bezahlt', paid_at: now, manual_via: via, ...(b.status === 'reserviert' ? { status: 'offen' } : {}) };
       // Unbezahlt mit offenem Checkout: schließen (sonst doppelte Zahlung möglich); bei Anzahlung bleibt der Checkout als Beleg
-      if (!isSettled(b) && b.checkout_id) { if (isStripeId(b.checkout_id)) await stripeExpire(env, b.checkout_id).catch(() => {}); upd.checkout_id = null; }
+      if (!isSettled(b) && b.checkout_id) { if (isStripeId(b.checkout_id)) await stripeExpire(env, b.checkout_id).catch(() => {}); upd.checkout_id = null; await clearGroupCheckout(env, b); }
       const keys = Object.keys(upd);
       const res = await env.DB.prepare(`UPDATE bookings SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE code = ? AND (payment_status IS NULL OR payment_status != 'bezahlt')`)
         .bind(...keys.map((k) => upd[k]), b.code).run();
@@ -2683,7 +2692,7 @@ async function handle(req, env, ctx) {
         text = `🎟 Gutschein ${r.coupon.code} nachträglich eingetragen${r.note}${b.coupon && b.coupon !== r.coupon.code ? ` (ersetzt ${b.coupon})` : ''}`;
       }
       // Offener Checkout über den alten Betrag: schließen, der Buchungslink erzeugt beim nächsten Klick einen neuen
-      if (b.checkout_id) { if (isStripeId(b.checkout_id)) await stripeExpire(env, b.checkout_id).catch(() => {}); upd.checkout_id = null; }
+      if (b.checkout_id) { if (isStripeId(b.checkout_id)) await stripeExpire(env, b.checkout_id).catch(() => {}); upd.checkout_id = null; await clearGroupCheckout(env, b); }
       const keys = Object.keys(upd);
       await env.DB.prepare(`UPDATE bookings SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE code = ? AND (payment_status IS NULL OR payment_status NOT IN ('bezahlt', 'angezahlt'))`)
         .bind(...keys.map((k) => upd[k]), b.code).run();
@@ -2952,9 +2961,7 @@ async function handle(req, env, ctx) {
             if (priceChanged && !isSettled(b) && b.checkout_id) {
               if (isStripeId(b.checkout_id)) await stripeExpire(env, b.checkout_id).catch(() => {});
               next.checkout_id = null; cols.push('checkout_id');
-              // Gruppenbuchung teilt sich eine checkout_id: auch die (unbezahlten) Geschwister leeren, sonst könnte der
-              // Kunde die alte Session noch abschließen und nur ein Teil der Gruppe würde gebucht (SumUp lässt sich nicht expiren).
-              if (b.group_code) await env.DB.prepare("UPDATE bookings SET checkout_id = NULL WHERE group_code = ? AND code != ? AND (payment_status IS NULL OR payment_status NOT IN ('bezahlt', 'angezahlt'))").bind(b.group_code, b.code).run();
+              await clearGroupCheckout(env, b); // Gruppenbuchung: geteilte Session auch bei unbezahlten Geschwistern entwerten
             }
             // Beim Betragswechsel die Schreiboperation gegen eine zwischenzeitliche Zahlung absichern (Race Lesen↔Schreiben)
             const guard = priceChanged && !isSettled(b) ? " AND (payment_status IS NULL OR payment_status NOT IN ('bezahlt', 'angezahlt'))" : '';
