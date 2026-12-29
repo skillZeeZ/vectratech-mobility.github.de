@@ -145,6 +145,7 @@ async function start() {
 }
 
 async function load() {
+  if (state.scope === 'calendar' && cal.mode === 'kunde') { calInit(); return calLoadKunde(); }
   const { ok, data } = await api(state.scope === 'calendar' ? `/api/admin/bookings?scope=range&${calRange()}` : `/api/admin/bookings?scope=${state.scope}`);
   if (!ok) return;
   state.bookings = data.bookings;
@@ -1199,7 +1200,8 @@ async function togglePush() {
 $('#pushBtn').addEventListener('click', togglePush);
 
 // ───────── Kalender (Monatsansicht wie beim Kunden, rechts die Stunden des gewählten Tags) ─────────
-const cal = { month: null, day: null }; // month: 1. des angezeigten Monats (Date), day: YMD
+const cal = { month: null, day: null, mode: 'ops' }; // month: 1. des angezeigten Monats (Date), day: YMD; mode: 'ops' (Betrieb) | 'kunde' (Kundensicht)
+const calData = { config: null, avail: {}, slots: {} }; // Cache der Kundensicht (öffentliche Endpunkte /api/config, /api/availability, /api/slots)
 const CAL_DOT = { offen: 'c-open', erledigt: 'c-done', reserviert: 'c-hold', anfrage: 'c-req', nicht_erschienen: 'c-miss', blockiert: 'c-block' };
 const CAL_STATUS = { offen: 'offen', erledigt: 'erledigt', reserviert: 'reserviert', anfrage: 'Anfrage', nicht_erschienen: 'nicht erschienen', blockiert: 'blockiert' };
 function calInit() {
@@ -1220,7 +1222,11 @@ function calMove(delta) {
 }
 function renderCal() {
   calInit();
-  const list = $('#list');
+  $('#list').replaceChildren(calModeToggle(), cal.mode === 'kunde' ? renderCalKunde() : renderCalOps());
+}
+
+// Betriebssicht: Monat mit Buchungs-Punkten, rechts der gewählte Tag Stunde für Stunde (gibt .ac-wrap zurück)
+function renderCalOps() {
   const term = $('#search').value.trim().toLowerCase();
   const match = (b) => !term || [b.name, b.email, b.code, b.phone, b.note, b.admin_note, b.serviceLabel, b.vin, b.city, b.country].some((v) => v && String(v).toLowerCase().includes(term));
   const byDay = {};
@@ -1279,7 +1285,90 @@ function renderCal() {
     hours.append(free);
   }
   const right = el('div', { className: 'ac-day-panel' }, dayHead, hours);
-  list.replaceChildren(el('div', { className: 'ac-wrap' }, left, right));
+  return el('div', { className: 'ac-wrap' }, left, right);
+}
+
+// Umschalter Betrieb/Kundensicht oben im Kalender
+function calModeToggle() {
+  const btn = (mode, label) => el('button', { type: 'button', className: 'seg-btn' + (cal.mode === mode ? ' active' : ''), textContent: label,
+    onclick: () => { if (cal.mode === mode) return; cal.mode = mode; if (mode === 'ops') state.bookings = []; renderCal(); load(); } });
+  return el('div', { className: 'seg cal-modes' }, btn('ops', 'Betrieb'), btn('kunde', 'Kundensicht'));
+}
+
+// Kundensicht: lädt Verfügbarkeit (Monat) und Slots (gewählter Tag) über die öffentlichen Endpunkte – genau wie die Buchungsseite
+async function calLoadKunde() {
+  if (!calData.config) {
+    const c = await api('/api/config');
+    calData.config = c.ok ? c.data : { openingHours: {}, bookingHorizonDays: 60, today: state.info.today };
+  }
+  const key = toYMD(cal.month);
+  const count = new Date(cal.month.getFullYear(), cal.month.getMonth() + 1, 0).getDate();
+  const [av, sl] = await Promise.all([
+    api(`/api/availability?from=${key}&days=${count}`),
+    cal.day ? api(`/api/slots?date=${cal.day}`) : Promise.resolve({ ok: false }),
+  ]);
+  calData.avail[key] = av.ok ? (av.data.days || {}) : {};
+  if (cal.day) calData.slots[cal.day] = sl.ok ? sl.data : { date: cal.day, closed: true, slots: [] };
+  if (cal.mode === 'kunde' && state.scope === 'calendar') renderCal();
+}
+
+// Kundensicht rendern (gibt .ac-wrap zurück): Monat nach Verfügbarkeit gefärbt, rechts die Slots wie der Kunde sie sieht
+function renderCalKunde() {
+  const cfg = calData.config;
+  if (!cfg) return el('div', { className: 'ac-wrap' }, el('div', { className: 'ac-cal' }, el('p', { className: 'muted ac-hint', textContent: 'lädt …' })));
+  const oh = cfg.openingHours || {}, today = state.info.today;
+  const maxD = fromYMD(today); maxD.setDate(maxD.getDate() + (cfg.bookingHorizonDays || 60));
+  const maxYmd = toYMD(maxD);
+  const m = cal.month, key = toYMD(m), avail = calData.avail[key] || {};
+  const firstThis = new Date(fromYMD(today).getFullYear(), fromYMD(today).getMonth(), 1);
+  const firstMax = new Date(maxD.getFullYear(), maxD.getMonth(), 1);
+  const head = el('div', { className: 'ac-head' },
+    el('button', { className: 'icon', type: 'button', textContent: '‹', title: 'Vorheriger Monat', disabled: m <= firstThis, onclick: () => calMove(-1) }),
+    el('h2', { textContent: m.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }) }),
+    el('button', { className: 'icon', type: 'button', textContent: '›', title: 'Nächster Monat', disabled: m >= firstMax, onclick: () => calMove(1) }));
+  const todayBtn = el('button', { className: 'ghost small ac-today', type: 'button', textContent: 'Heute', onclick: () => {
+    const t = fromYMD(today); cal.month = new Date(t.getFullYear(), t.getMonth(), 1); cal.day = today; load(); } });
+  const wd = el('div', { className: 'ac-weekdays' }, ...['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((d) => el('span', { textContent: d })));
+  const grid = el('div', { className: 'ac-days' });
+  for (let k = 0; k < (m.getDay() + 6) % 7; k++) grid.append(el('span', { className: 'ac-day blank' }));
+  const count = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
+  for (let d = 1; d <= count; d++) {
+    const dObj = new Date(m.getFullYear(), m.getMonth(), d), ymd = toYMD(dObj);
+    const past = ymd < today, beyond = ymd > maxYmd, closed = !oh[dObj.getDay()], a = avail[ymd], full = Boolean(a && a.free === 0);
+    const disabled = past || beyond || closed || full;
+    const btn = el('button', { type: 'button', disabled, className: 'ac-day' + (ymd === today ? ' today' : '') + (ymd === cal.day ? ' selected' : '') });
+    btn.append(el('span', { className: 'ac-num', textContent: String(d) }));
+    if (!closed && !beyond && a) {
+      btn.append(el('span', { className: 'ac-dots' }, el('i', { className: a.free === 0 ? 'none' : a.booked > 2 ? 'few' : 'many' })));
+      btn.title = a.free === 0 ? 'ausgebucht' : `${a.free} frei`;
+    } else btn.title = closed ? 'geschlossen' : beyond ? 'außerhalb des Buchungszeitraums' : past ? 'vorbei' : '';
+    if (!disabled) btn.addEventListener('click', () => { cal.day = ymd; renderCal(); load(); });
+    grid.append(btn);
+  }
+  const legend = el('div', { className: 'ac-legend' },
+    el('span', {}, el('i', { className: 'many' }), document.createTextNode('viele frei')),
+    el('span', {}, el('i', { className: 'few' }), document.createTextNode('wird knapp')),
+    el('span', {}, el('i', { className: 'none' }), document.createTextNode('ausgebucht')),
+    el('span', { className: 'ac-dim-leg' }, document.createTextNode('ausgegraut: geschlossen / vorbei')));
+  const left = el('div', { className: 'ac-cal' }, el('div', { className: 'ac-top' }, head, todayBtn), wd, grid, legend);
+
+  const sel = cal.day, sd = calData.slots[sel];
+  const freeN = sd && !sd.closed ? sd.slots.filter((s) => s.status === 'free').length : 0;
+  const dayHead = el('div', { className: 'ac-dayhead' },
+    el('h3', { textContent: fromYMD(sel).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) }),
+    el('span', { className: 'muted', textContent: !sd ? 'lädt …' : sd.closed ? 'geschlossen' : `${freeN} von ${sd.slots.length} frei` }));
+  const hours = el('div', { className: 'ac-hours' });
+  if (!sd) hours.append(el('p', { className: 'muted ac-hint', textContent: 'lädt …' }));
+  else if (sd.closed || !sd.slots.length) hours.append(el('p', { className: 'muted ac-hint', textContent: 'An diesem Tag ist keine Buchung möglich.' }));
+  else for (const s of sd.slots) {
+    const row = el('button', { type: 'button', disabled: s.status !== 'free', className: 'ac-free' + (s.status === 'booked' ? ' taken' : '') + (s.status === 'past' ? ' past' : '') },
+      el('span', { className: 'ac-free-time', textContent: `${pad(s.hour)}:00` }),
+      el('span', { textContent: s.status === 'free' ? 'frei – ＋ Termin anlegen' : s.status === 'booked' ? 'belegt' : 'vorbei' }));
+    if (s.status === 'free') row.addEventListener('click', () => { openNew(); $('#newDate').value = sel; $('#newHour').value = String(s.hour); newUpdate(); });
+    hours.append(row);
+  }
+  const right = el('div', { className: 'ac-day-panel' }, dayHead, hours);
+  return el('div', { className: 'ac-wrap' }, left, right);
 }
 
 // ───────── Init ─────────

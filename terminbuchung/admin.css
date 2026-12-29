@@ -397,3 +397,16 @@ a.tel-link { text-decoration: none; font-size: 13px; padding: 2px 4px; }
   .ac-cal { position: static; border-right: 0; border-bottom: 1px solid rgba(255,255,255,.06); max-width: 460px; margin: 0 auto; width: 100%; box-sizing: border-box; }
 }
 @media (prefers-reduced-motion: reduce) { .ac-day { transition: none; } }
+
+/* Kalender: Umschalter Betrieb/Kundensicht + Kundensicht-Farben */
+.cal-modes { max-width: 320px; margin: 14px 16px 0; }
+.ac-day:disabled { opacity: .4; cursor: default; }
+.ac-day:disabled:hover { transform: none; background: rgba(255,255,255,.04); border-color: transparent; }
+.ac-day.selected:disabled { opacity: 1; }
+.ac-dots i.many, .ac-legend i.many { background: var(--ok); }
+.ac-dots i.few, .ac-legend i.few { background: #facc15; }
+.ac-dots i.none, .ac-legend i.none { background: var(--bad); }
+.ac-free.taken { opacity: .7; cursor: default; }
+.ac-free.taken:hover { background: none; color: var(--muted); }
+.ac-hint { padding: 14px 24px; }
+.ac-dim-leg { opacity: .7; }
