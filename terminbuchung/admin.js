@@ -173,6 +173,7 @@ function renderStats() {
 }
 
 function countUp(node, target) {
+  if (!node) return;
   const dur = 700, t0 = performance.now();
   (function step(t) {
     const k = Math.min(1, (t - t0) / dur);
@@ -277,8 +278,8 @@ function renderRow(b, i) {
   else {
     const sel = el('select', { className: 'status' });
     sel.setAttribute('aria-label', 'Status');
-    if (b.status === 'anfrage') sel.disabled = true; // Anfrage: nur über Freigeben/Absagen
-    [...(b.status === 'anfrage' ? [['anfrage', '🔎 Anfrage']] : []), ...(b.status === 'reserviert' ? [['reserviert', '⏳ Reserviert']] : []), ['offen', '● Offen'], ['erledigt', '✓ Erledigt'], ['nicht_erschienen', '✕ Nicht erschienen']].forEach(([v, t]) =>
+    if (b.status === 'anfrage' || b.parked) sel.disabled = true; // Anfrage bzw. geparkt: Status nur über die passenden Aktionen
+    [...(b.status === 'anfrage' ? [['anfrage', '🔎 Anfrage']] : []), ...(b.status === 'reserviert' ? [['reserviert', '⏳ Reserviert']] : []), ['offen', '● Offen'], ...(b.parked ? [] : [['erledigt', '✓ Erledigt'], ['nicht_erschienen', '✕ Nicht erschienen']])].forEach(([v, t]) =>
       sel.append(el('option', { value: v, textContent: t, selected: b.status === v })));
     sel.dataset.s = b.status;
     sel.addEventListener('change', async () => {
@@ -390,7 +391,7 @@ const payDetail = (b) => [
   b.onsite_amount ? `${b.onsite_amount} € vor Ort${b.onsite_tx ? ` · TX ${b.onsite_tx}` : ''}` : '',
   b.extraPaid ? `${String(b.extraPaid).replace('.', ',')} € Zahlungslink ✓` : '',
 ].filter(Boolean).join(' + ') + (b.extraOpen ? `${b.onlinePaid || b.onsite_amount || b.extraPaid ? ' · ' : ''}${String(b.extraOpen).replace('.', ',')} € Link offen` : '');
-const canTapPay = (b) => b.openDue > 0 && !['anfrage', 'reserviert', 'nicht_erschienen', 'blockiert'].includes(b.status) && (b.location === 'vorort' || b.pay_method === 'vorort' || b.payment_status === 'angezahlt');
+const canTapPay = (b) => b.openDue > 0 && !b.parked && !['anfrage', 'reserviert', 'nicht_erschienen', 'blockiert'].includes(b.status) && (b.location === 'vorort' || b.pay_method === 'vorort' || b.payment_status === 'angezahlt');
 // Telefonnummer → WhatsApp-Chat (wa.me braucht die Nummer mit Ländervorwahl, nur Ziffern)
 function waNumber(p) {
   const raw = String(p || '').trim();
@@ -918,29 +919,33 @@ $('#moveDate').addEventListener('change', loadMoveDay);
 $('#moveSave').addEventListener('click', saveMove);
 
 // ───── Zu verschieben (parken) ─────
-let parkBooking = null;
+let parkBooking = null, parkBusy = false;
 function openPark(b) {
   parkBooking = b;
   $('#parkInfo').textContent = `${b.name} · ${fmtD(b.date)} ${pad(b.hour)}:00`;
   $('#parkDlg').showModal();
 }
 async function doPark(free) {
-  if (!parkBooking) return;
+  if (!parkBooking || parkBusy) return;
+  parkBusy = true; $('#parkHold').disabled = true; $('#parkFree').disabled = true;
   const code = parkBooking.code;
   const r = await api(`/api/admin/bookings/${code}/park`, { method: 'POST', body: JSON.stringify({ free }) });
+  parkBusy = false; $('#parkHold').disabled = false; $('#parkFree').disabled = false;
   if (!r.ok) return toast(r.data.error || 'Fehler', true);
   $('#parkDlg').close();
   toast(free ? 'Zu verschieben – Slot freigegeben ✓' : 'Zu verschieben – Slot bleibt reserviert ✓');
-  state.bookings = state.bookings.filter((x) => x.code !== code);
   liveUpcoming = liveUpcoming.filter((x) => x.code !== code); liveKey = '';
-  if (state.scope === 'upcoming') renderStats();
-  render(); renderLive();
+  // Neu laden statt lokal entfernen: hält den Kalender korrekt (reservierter Slot bleibt belegt) + Stats auf „Anstehend“
+  await load(); renderLive();
 }
 async function unpark(b) {
+  if (parkBusy) return;
+  parkBusy = true;
   const r = await api(`/api/admin/bookings/${b.code}/unpark`, { method: 'POST' });
+  parkBusy = false;
   if (!r.ok) return toast(r.data.error || 'Fehler', true);
   toast('Reaktiviert ✓');
-  load();
+  liveKey = ''; await load(); renderLive();
 }
 $('#parkHold').addEventListener('click', () => doPark(false));
 $('#parkFree').addEventListener('click', () => doPark(true));

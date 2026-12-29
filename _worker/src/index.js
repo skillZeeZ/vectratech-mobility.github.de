@@ -1008,7 +1008,7 @@ async function stripeCheckout(env, b, back, origin, rows = [b]) {
     params[`${li}[quantity]`] = '1';
     params[`${li}[price_data][currency]`] = 'eur';
     params[`${li}[price_data][unit_amount]`] = String(Math.round(amountDue(r) * 100));
-    params[`${li}[price_data][product_data][name]`] = `${isDeposit(r) ? depositWord(r.lang) + ': ' : ''}${svcName(r, normLang(r.lang))} – ${fmtDE(r.date)}${rows.length > 1 ? `, ${pad(r.hour)}:00` : ''}`;
+    params[`${li}[price_data][product_data][name]`] = `${isDeposit(r) ? depositWord(r.lang) + ': ' : ''}${svcName(r, normLang(r.lang))} – ${fmtDE(slotOf(r).date)}${rows.length > 1 ? `, ${pad(slotOf(r).hour)}:00` : ''}`;
     params[`${li}[price_data][product_data][description]`] = `${CONFIG.businessName}, Code ${r.code}`;
   });
   if (b.email) params.customer_email = b.email;
@@ -1884,8 +1884,10 @@ async function handle(req, env, ctx) {
     }
     if (m[2] === '.ics' && req.method === 'GET') {
       if (unconfirmed(b)) return json(409, { error: b.status === 'anfrage' ? 'Die Anfrage ist noch nicht bestätigt.' : 'Termin ist noch nicht bezahlt.' });
-      // Mehrere Fahrzeuge: alle bestätigten Termine der Buchung in einer Datei
-      const rows = b.group_code ? (await groupRows(env, b)).filter((r) => !unconfirmed(r) && r.status !== 'blockiert') : [b];
+      // Freigegebener „zu verschieben“-Termin (hour < 0): kein fester Zeitpunkt, Slot evtl. neu vergeben → kein Kalendereintrag
+      if (b.hour < 0) return json(409, { error: 'Dieser Termin wird gerade verschoben und hat noch keinen festen Zeitpunkt.' });
+      // Mehrere Fahrzeuge: alle bestätigten Termine mit echtem Slot (hour >= 0) in einer Datei
+      const rows = b.group_code ? (await groupRows(env, b)).filter((r) => !unconfirmed(r) && r.status !== 'blockiert' && r.hour >= 0) : [b];
       return file(buildIcs(rows.length ? rows : [b], { forOwner: false }), 'text/calendar; charset=utf-8', `termin-${b.code}.ics`);
     }
 
@@ -2418,6 +2420,7 @@ async function handle(req, env, ctx) {
       if (!b || b.status === 'blockiert') return json(404, { error: 'Buchung nicht gefunden.' });
       if (b.status === 'anfrage') return json(400, { error: 'Das ist noch eine Anfrage – bitte erst freigeben.' });
       if (b.status === 'reserviert') return json(400, { error: 'Die Zahlung dieser Reservierung ist noch offen.' });
+      if (b.parked_at) return json(400, { error: 'Dieser Termin ist zum Verschieben geparkt – bitte erst ein neues Datum setzen (⇄) oder reaktivieren (↩).' });
       let body;
       try { body = await readJson(req); } catch { return json(400, { error: 'Ungültige Anfrage.' }); }
       const nb = { ...b, status: 'erledigt' };
@@ -2498,7 +2501,7 @@ async function handle(req, env, ctx) {
       const nb = { ...b, date, hour, reschedules: (b.reschedules || 0) + 1, reminder_sent: null, parked_at: null, parked_slot: null };
       let mailed = false;
       if (body.notify && b.email && mailEnabled(env)) mailed = (await notifyMovedByAdmin(env, b, nb, url.origin, String(body.reason || '').replace(/\r\n/g, '\n').trim().slice(0, 1000))).ok;
-      const note = await addAdminLog(env, nb, `⇄ Verschoben von ${fmtDE(b.date)} ${pad(b.hour)}:00 auf ${fmtDE(date)} ${pad(hour)}:00` + (lifted ? ' (Sperre dort aufgehoben)' : '') + (mailed ? ', Kunde per Mail informiert' : body.notify ? ', Mail an Kunden FEHLGESCHLAGEN' : ''));
+      const note = await addAdminLog(env, nb, `⇄ Verschoben von ${fmtDE(slotOf(b).date)} ${pad(slotOf(b).hour)}:00 auf ${fmtDE(date)} ${pad(hour)}:00` + (lifted ? ' (Sperre dort aufgehoben)' : '') + (mailed ? ', Kunde per Mail informiert' : body.notify ? ', Mail an Kunden FEHLGESCHLAGEN' : ''));
       return json(200, { ok: true, mailed, booking: { ...nb, admin_note: note, serviceLabel: svcName(nb), price: bookingPrice(nb) } });
     }
 
@@ -2514,8 +2517,8 @@ async function handle(req, env, ctx) {
       // Slot freigeben: Platzhalter-Stunde = -id (global eindeutig → nie eine neue UNIQUE(date,hour)-Kollision, negativ →
       // trifft keinen echten 0–23-Slot); der echte Termin steht in parked_slot. Slot halten: date/hour bleiben, Slot belegt.
       const res = free
-        ? await env.DB.prepare("UPDATE bookings SET parked_at = ?, parked_slot = ?, hour = ? WHERE code = ? AND parked_at IS NULL AND status = 'offen'").bind(now, slot, -b.id, b.code).run()
-        : await env.DB.prepare("UPDATE bookings SET parked_at = ? WHERE code = ? AND parked_at IS NULL AND status = 'offen'").bind(now, b.code).run();
+        ? await env.DB.prepare("UPDATE bookings SET parked_at = ?, parked_slot = ?, hour = ? WHERE code = ? AND parked_at IS NULL AND status = 'offen' AND date = ? AND hour = ?").bind(now, slot, -b.id, b.code, b.date, b.hour).run()
+        : await env.DB.prepare("UPDATE bookings SET parked_at = ? WHERE code = ? AND parked_at IS NULL AND status = 'offen' AND date = ? AND hour = ?").bind(now, b.code, b.date, b.hour).run();
       if (!res.meta?.changes) return json(409, { error: 'Der Termin wurde gerade geändert – bitte neu laden.' });
       const nb = { ...b, parked_at: now, ...(free ? { parked_slot: slot, hour: -b.id } : {}) };
       const note = await addAdminLog(env, nb, `⏸ Zu verschieben geparkt (${free ? 'Slot freigegeben' : 'Slot bleibt reserviert'})`);
@@ -2967,6 +2970,8 @@ async function handle(req, env, ctx) {
             return json(400, { error: 'Ungültiger Status.' });
           if ((body.status === 'anfrage' || b.status === 'anfrage') && body.status !== b.status)
             return json(400, { error: 'Anfragen bitte über „Freigeben“ oder „Absagen“ bearbeiten.' });
+          if (b.parked_at && body.status !== b.status)
+            return json(400, { error: 'Dieser Termin ist zum Verschieben geparkt – bitte erst ein neues Datum setzen (⇄) oder reaktivieren (↩).' });
           await env.DB.prepare('UPDATE bookings SET status = ? WHERE code = ?').bind(body.status, b.code).run();
         }
         if (body.adminNote !== undefined)
