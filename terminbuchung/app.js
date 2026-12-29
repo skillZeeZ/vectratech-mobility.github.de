@@ -179,6 +179,16 @@ function priceInfo() {
 }
 
 // ───────── API ─────────
+// Buchbar sind täglich 10–21 Uhr: Zeiten außerhalb gar nicht erst anzeigen, auch wenn der Worker sie noch liefert
+const BOOK_FROM = 10, BOOK_TO = 21;
+async function limitHours(path, data) {
+  if (path.startsWith('/api/slots') && Array.isArray(data.slots)) data.slots = data.slots.filter((s) => s.hour >= BOOK_FROM && s.hour < BOOK_TO);
+  // Tage mit höchstens 2 freien Zeiten: nachsehen, ob davon welche im Fenster liegen (sonst wäre ein voller Tag als frei markiert)
+  if (path.startsWith('/api/availability') && data.days) await Promise.all(Object.keys(data.days).filter((d) => data.days[d].free > 0 && data.days[d].free <= 2).map(async (d) => {
+    const r = await api(`/api/slots?date=${d}`);
+    if (r.ok && r.data.slots) data.days[d] = { free: r.data.slots.filter((s) => s.status === 'free').length, booked: r.data.slots.filter((s) => s.status === 'booked').length };
+  }));
+}
 async function api(path, opts = {}) {
   let res;
   try {
@@ -188,6 +198,7 @@ async function api(path, opts = {}) {
   }
   let data = {};
   try { data = await res.json(); } catch { /* leer */ }
+  if (res.ok) await limitHours(path, data);
   return { ok: res.ok, status: res.status, data };
 }
 
