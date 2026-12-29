@@ -434,3 +434,37 @@ a.tel-link { text-decoration: none; font-size: 13px; padding: 2px 4px; }
 #refSources .consent.disabled { opacity: .5; }
 #refSources .consent strong { font-weight: 600; }
 .park-choices { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+
+/* ── Conversion-Trichter (Karte oben + Dialog): Termin ausgewählt → Daten eingegeben → gebucht ── */
+.stat:nth-child(6) { --i: 5; }
+.stat.stat-fn { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; width: 100%; margin: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; -webkit-appearance: none; appearance: none; -webkit-tap-highlight-color: transparent; transition: border-color .25s, background .25s; }
+.stat.stat-fn::after { content: '›'; position: absolute; top: 12px; right: 16px; font-size: 22px; line-height: 1; color: var(--accent-2); opacity: .85; }
+.stat.stat-fn:hover, .stat.stat-fn:focus-visible { border-color: rgba(233,161,91,.5); background: rgba(233,161,91,.07); }
+.stat.stat-fn strong { color: var(--accent-2); font-variant-numeric: tabular-nums; }
+.stat.stat-fn small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
+#funnelDlg { max-height: 92vh; overflow: auto; }
+#funnelDlg [hidden] { display: none !important; }
+.fn-range { margin: 0 0 16px; }
+.fn-range .tab { flex: 1 1 0; min-width: 0; padding-left: 4px; padding-right: 4px; white-space: nowrap; }
+.fn-hero { padding: 14px 18px 16px; border-radius: 16px; background: rgba(233,161,91,.1); border: 1px solid rgba(233,161,91,.35); margin-bottom: 22px; }
+.fn-hero span { display: block; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-2); }
+.fn-hero strong { display: block; margin-top: 2px; font-size: 3rem; line-height: 1.05; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.fn-hero small { display: block; margin-top: 4px; font-size: 14px; color: var(--muted); }
+.fn-steps { list-style: none; margin: 0; padding: 0; }
+.fn-step + .fn-step { margin-top: 18px; }
+.fn-head { display: flex; align-items: center; gap: 10px; }
+.fn-idx { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--accent-2); background: rgba(233,161,91,.16); }
+.fn-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; }
+.fn-num { font-size: 1.7rem; line-height: 1; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.fn-barrow { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.fn-track { flex: 1; min-width: 0; height: 14px; border-radius: 999px; background: rgba(255,255,255,.06); overflow: hidden; }
+.fn-fill { display: block; width: 0; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent-3), var(--accent-2)); transition: width .9s var(--ease); }
+.fn-share { flex: none; width: 48px; text-align: right; font-size: 13px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fn-step.is-goal .fn-idx { color: var(--ok); background: rgba(52,211,153,.14); }
+.fn-step.is-goal .fn-fill { background: linear-gradient(90deg, #1c9c75, var(--ok)); }
+.fn-step.is-goal .fn-num { color: var(--ok); }
+.fn-drop { margin: 6px 0 6px 11px; padding: 9px 0 9px 22px; border-left: 2px dashed rgba(255,255,255,.14); font-size: 13px; color: var(--muted); }
+.fn-drop b { color: var(--text); font-weight: 600; }
+.fn-note { margin: 22px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.fn-empty { margin: 0; padding: 18px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid var(--card-border); font-size: 14px; line-height: 1.5; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .fn-fill { transition: none; } }

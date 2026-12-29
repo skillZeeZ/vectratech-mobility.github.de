@@ -8,6 +8,7 @@ import { WorkerMailer } from 'worker-mailer';
 // AGB und Widerrufsbelehrung als PDF (Base64) für die Bestätigungsmail; erzeugt mit tools/recht/build.mjs
 import { LEGAL_PDFS } from './legal-pdf.js';
 import { parseAmountCents, stripeRefundTarget, stripePerformRefund, sumupRefundTarget, sumupPerformRefund } from './refund.js';
+import { funnelCount, funnelData } from './funnel.js';
 
 const CONFIG = {
   businessName: 'VectraTech',
@@ -1900,10 +1901,14 @@ async function handle(req, env, ctx) {
     // stage 'form': Besucher hat angefangen, seinen Namen einzugeben (der Name selbst wird nicht übertragen)
     const form = body.stage === 'form';
     // gegen Push-Flut: je Besucher 3 (bzw. 2 beim Formular) pro 10 Min., insgesamt 40 pro Stunde (Antwort bleibt immer gleich)
-    if (await limited(env, `interest${form ? '-form' : ''}:${ip}`, form ? 2 : 3, 600_000) || await limited(env, 'interest', 40, 3_600_000)) return json(200, { ok: true });
+    if (await limited(env, `interest${form ? '-form' : ''}:${ip}`, form ? 2 : 3, 600_000)) return json(200, { ok: true });
+    const n = Number.isInteger(body.n) && body.n > 1 && body.n < 100 ? body.n : 0; // wievielte Auswahl in dieser Sitzung
+    // Conversion-Trichter: nur anonymer Tageszähler (erste Auswahl je Seitenaufruf bzw. Beginn der Dateneingabe). Steht bewusst vor dem
+    // Gesamt-Deckel der Pushes – bei viel Andrang werden die Pushes gedrosselt, gezählt wird weiter. Wird nicht abgewartet, Fehler bleiben still.
+    if (form || !n) ctx.waitUntil(funnelCount(env.DB, form ? 'form' : 'slot', todayYMD(), new Date().toISOString()).catch(() => {}));
+    if (await limited(env, 'interest', 40, 3_600_000)) return json(200, { ok: true });
     const svc = serviceLabel(str(body.service, 40)), L = LANGS.includes(body.lang) ? body.lang : 'de';
     const visitor = await visitorTag(env, req, ip).catch(() => '');
-    const n = Number.isInteger(body.n) && body.n > 1 && body.n < 100 ? body.n : 0; // wievielte Auswahl in dieser Sitzung
     ctx.waitUntil(pushOwner(env, { title: (form ? '✍️ Gibt gerade Daten ein' : '👀 Termin ausgewählt') + (visitor ? ' · ' + visitor.replace(/ \(.*\)$/, '') : ''),
       body: [whenText({ date, hour }), svc, L !== 'de' ? L.toUpperCase() : '', n ? `${n}. Auswahl` : '', visitor.match(/\((.*)\)$/)?.[1] || '', 'noch nicht gebucht'].filter(Boolean).join(' · '),
       tag: `i${form ? 'f' : ''}-${date}-${hour}-${visitor.slice(0, 20)}` }).catch(() => {}));
@@ -2446,6 +2451,9 @@ async function handle(req, env, ctx) {
       const [ledger, cx] = await Promise.all([paymentLedger(env), env.DB.prepare('SELECT date, created_at, reason, paid_amount FROM cancellations').all()]);
       return json(200, buildStats(ledger, cx.results, from, to, group, todayYMD()));
     }
+
+    // Conversion-Trichter: anonyme Tageszähler (Termin ausgewählt, Daten eingegeben) + verbindliche Kundenbuchungen je Tag. Rein lesend.
+    if (p === '/api/admin/funnel' && req.method === 'GET') return json(200, await funnelData(env.DB, todayYMD(), (iso) => berlinAt(iso)?.ymd || null));
 
     if (p === '/api/admin/export.csv' && req.method === 'GET') {
       // ?type=einnahmen (jede Zahlung eine Zeile, nach Zahlungsdatum) | buchungen (Standard, nach Termindatum); ?from=&to= (JJJJ-MM-TT, optional)

@@ -2165,3 +2165,91 @@ load = async function () { await _loadOrig(); if (state.scope === 'upcoming') { 
 setInterval(renderLive, 15000);
 setInterval(() => { if (!$('#dashView').hidden && !document.hidden) liveRefresh(); }, 120000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#dashView').hidden) liveRefresh(); });
+
+// ───────── Conversion-Trichter: Termin ausgewählt → Daten eingegeben → gebucht ─────────
+// Der Worker liefert nur anonyme Tageszähler (keine Namen, keine Cookies). Die Karte oben zeigt die letzten 30 Tage,
+// Tippen öffnet den Trichter mit Zeitraum-Umschalter. Rein lesend – an den Buchungen ändert sich dadurch nichts.
+const fnState = { data: null, days: 30, at: 0, seq: 0 };
+const fnShiftYMD = (ymd, n) => { const d = fromYMD(ymd); d.setDate(d.getDate() + n); return toYMD(d); };
+// Summe eines Zeitraums (days = 0 → gesamt). Gezählt wird pro Seitenaufruf; damit der Trichter stimmig bleibt, gilt:
+// wer gebucht hat, hat auch einen Termin gewählt und Daten eingegeben (verlorene Signale werden so aufgefüllt),
+// und „Daten eingegeben“ kann nie größer sein als „Termin ausgewählt“ (nie über 100 %).
+function fnSum(days) {
+  const d = fnState.data, s = { slot: 0, form: 0, booked: 0 };
+  if (!d) return s;
+  if (!days) { s.slot = Number(d.total.slot) || 0; s.form = Number(d.total.form) || 0; s.booked = Number(d.total.booked) || 0; }
+  else {
+    const from = fnShiftYMD(d.today, -(days - 1));
+    d.days.forEach((x) => { if (x.day >= from && x.day <= d.today) { s.slot += Number(x.slot) || 0; s.form += Number(x.form) || 0; s.booked += Number(x.booked) || 0; } });
+  }
+  s.lifted = s.booked > Math.min(s.slot, s.form); // Buchung ohne gezählte Vorstufe (z. B. Auswahl vor Mitternacht) → wird unten ergänzt
+  s.slot = Math.max(s.slot, s.booked);
+  s.form = Math.min(Math.max(s.form, s.booked), s.slot);
+  return s;
+}
+const fnPct = (a, b) => (b > 0 ? (a / b) * 100 : null);
+const fnPctText = (p) => (p === null ? '–' : p > 0 && p < 1 ? '< 1 %' : p > 99 && p < 100 ? '> 99 %' : `${Math.round(p)} %`);
+function fnRenderCard() {
+  if (!$('#fnCard')) return;
+  const s = fnSum(30);
+  $('#fnRate').textContent = fnPctText(fnPct(s.booked, s.slot));
+  $('#fnSub').textContent = !fnState.data ? 'Termin gewählt → gebucht' : s.slot ? `${s.booked} von ${s.slot} gebucht` : 'noch keine Daten';
+}
+function fnRender() {
+  const body = $('#fnBody');
+  if (!body) return;
+  document.querySelectorAll('#funnelDlg [data-fn]').forEach((b) => {
+    const on = Number(b.dataset.fn) === fnState.days;
+    b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  const d = fnState.data;
+  if (!d) { body.replaceChildren(fnState.at ? el('p', { className: 'muted', textContent: 'Lade …' }) : el('p', { className: 'fn-empty', textContent: 'Die Conversion-Zahlen konnten gerade nicht geladen werden.' })); return; }
+  if (!d.since) { body.replaceChildren(el('p', { className: 'fn-empty', textContent: 'Noch keine Daten. Gezählt wird, sobald Besucher auf der Buchungsseite einen Termin auswählen.' })); return; }
+  const s = fnSum(fnState.days);
+  const note = el('p', { className: 'fn-note', textContent: `Gezählt seit ${fmtD(d.since)} pro Besuch der Buchungsseite – anonym, ohne Cookies, ohne Namen. „Daten eingegeben“: ab dem Eintippen des Namens. „Gebucht“: verbindliche Buchungen (bezahlt oder bestätigt) am Tag der Buchung – Anfragen und Reservierungen erst nach Freigabe bzw. Zahlung.${s.lifted ? ' Fehlende Vorstufen wurden aus den Buchungen ergänzt.' : ''}` });
+  if (!s.slot) { body.replaceChildren(el('p', { className: 'fn-empty', textContent: 'In diesem Zeitraum hat noch niemand einen Termin ausgewählt.' }), note); return; }
+  const steps = [
+    { name: 'Termin ausgewählt', n: s.slot, share: 100 },
+    { name: 'Daten eingegeben', n: s.form, share: fnPct(s.form, s.slot), drop: [fnPctText(fnPct(s.form, s.slot)), ' geben ihre Daten ein', s.slot - s.form, (k) => `${k} ${k === 1 ? 'springt' : 'springen'} ab`] },
+    { name: 'Gebucht', n: s.booked, share: fnPct(s.booked, s.slot), goal: true, drop: s.form ? [fnPctText(fnPct(s.booked, s.form)), ' davon buchen', s.form - s.booked, (k) => `${k} ohne Buchung`] : null },
+  ];
+  const list = el('ol', { className: 'fn-steps' });
+  const fills = [];
+  steps.forEach((st, i) => {
+    if (st.drop) list.append(el('li', { className: 'fn-drop' }, '↓ ', el('b', { textContent: st.drop[0] }), st.drop[1], st.drop[2] > 0 ? ` · ${st.drop[3](st.drop[2])}` : ''));
+    const fill = el('span', { className: 'fn-fill' });
+    fills.push([fill, st.n > 0 ? Math.max(3, Math.min(100, st.share)) : 0]);
+    list.append(el('li', { className: `fn-step${st.goal ? ' is-goal' : ''}` },
+      el('div', { className: 'fn-head' }, el('span', { className: 'fn-idx', textContent: String(i + 1) }), el('span', { className: 'fn-name', textContent: st.name }), el('span', { className: 'fn-num', textContent: String(st.n) })),
+      el('div', { className: 'fn-barrow' }, el('div', { className: 'fn-track' }, fill), el('span', { className: 'fn-share', textContent: fnPctText(st.share) }))));
+  });
+  body.replaceChildren(
+    el('div', { className: 'fn-hero' }, el('span', { textContent: 'Conversion-Rate' }), el('strong', { textContent: fnPctText(fnPct(s.booked, s.slot)) }),
+      el('small', { textContent: `${s.booked} von ${s.slot} ${s.booked === 1 ? 'hat' : 'haben'} gebucht` })),
+    list, note);
+  requestAnimationFrame(() => requestAnimationFrame(() => fills.forEach(([f, w]) => { f.style.width = `${w}%`; })));
+}
+// Lädt die Zähler (höchstens einmal pro Minute, außer force). Fehler bleiben still: Karte zeigt dann „–“.
+async function fnLoad(force) {
+  if (!force && fnState.at && Date.now() - fnState.at < 60000) return;
+  const seq = ++fnState.seq;
+  fnState.at = Date.now();
+  const r = await api('/api/admin/funnel');
+  if (seq !== fnState.seq) return;
+  const before = JSON.stringify(fnState.data);
+  if (r.ok && r.data && r.data.total && Array.isArray(r.data.days) && r.data.today) fnState.data = r.data;
+  else fnState.at = 0;
+  fnRenderCard();
+  if ($('#funnelDlg') && $('#funnelDlg').open && (!fnState.data || JSON.stringify(fnState.data) !== before)) fnRender();
+}
+if ($('#fnCard') && $('#funnelDlg') && $('#fnBody')) {
+  $('#fnCard').addEventListener('click', () => {
+    if (fnState.data) fnRender(); else $('#fnBody').replaceChildren(el('p', { className: 'muted', textContent: 'Lade …' }));
+    $('#funnelDlg').showModal();
+    fnLoad(true).catch(() => {});
+  });
+  document.querySelectorAll('#funnelDlg [data-fn]').forEach((b) => b.addEventListener('click', () => { fnState.days = Number(b.dataset.fn); fnRender(); }));
+  // nach jedem Laden der Liste die Karte mitziehen (nicht abwarten – die Liste soll dadurch nie langsamer werden)
+  const _loadFn = load;
+  load = async function () { await _loadFn(); fnLoad(false).catch(() => {}); };
+}

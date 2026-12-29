@@ -16,7 +16,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self' https://vectratech-termine.vectratech.workers.dev http://localhost:8787; base-uri 'none'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
   <link rel="stylesheet" href="styles.css?v=20261225re">
-  <link rel="stylesheet" href="admin.css?v=20261229rf">
+  <link rel="stylesheet" href="admin.css?v=20261229fn">
 </head>
 <body>
   <div class="bg" aria-hidden="true">
@@ -58,6 +58,7 @@
         <div class="stat"><span class="muted">Nächste 7 Tage</span><strong id="stWeek">–</strong></div>
         <div class="stat"><span class="muted">Offen gesamt</span><strong id="stOpen">–</strong></div>
         <div class="stat"><span class="muted">Nächster Termin</span><strong id="stNext" class="small">–</strong></div>
+        <button class="stat stat-fn" id="fnCard" type="button" aria-haspopup="dialog"><span class="muted">Conversion · 30 Tage</span><strong id="fnRate">–</strong><small id="fnSub">Termin gewählt → gebucht</small></button>
       </div>
 
       <div class="toolbar">
@@ -253,6 +254,20 @@
       </div>
     </div>
     <div id="sxBody" aria-live="polite"><p class="muted">Lade …</p></div>
+  </dialog>
+
+  <!-- Conversion-Trichter: Termin ausgewählt → Daten eingegeben → gebucht (nur anonyme Tageszähler, keine Personen) -->
+  <dialog id="funnelDlg" aria-labelledby="funnelTitle">
+    <form method="dialog" class="dlg-close"><button class="icon" aria-label="Schließen">×</button></form>
+    <h2 id="funnelTitle">Conversion</h2>
+    <p class="muted small-text">Von der Terminauswahl bis zur Buchung.</p>
+    <div class="tabs fn-range" role="tablist" aria-label="Zeitraum">
+      <button class="tab" type="button" data-fn="1">Heute</button>
+      <button class="tab" type="button" data-fn="7">7 Tage</button>
+      <button class="tab active" type="button" data-fn="30">30 Tage</button>
+      <button class="tab" type="button" data-fn="0">Gesamt</button>
+    </div>
+    <div id="fnBody" aria-live="polite"><p class="muted">Lade …</p></div>
   </dialog>
 
   <!-- Bewertungen moderieren -->
@@ -482,6 +497,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="config.js"></script>
-  <script src="admin.js?v=20261229rf"></script>
+  <script src="admin.js?v=20261229fn"></script>
 </body>
 </html>

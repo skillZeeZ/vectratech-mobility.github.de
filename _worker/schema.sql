@@ -139,6 +139,16 @@ CREATE TABLE IF NOT EXISTS refunds (
 CREATE INDEX IF NOT EXISTS idx_refunds_code ON refunds (code);
 CREATE INDEX IF NOT EXISTS idx_refunds_ref ON refunds (source_ref);
 
+-- Conversion-Trichter (Migration 028): anonyme Tageszähler der Buchungsseite – 'slot' = Termin ausgewählt,
+-- 'form' = Dateneingabe begonnen. Nur Tag + Stufe + Anzahl (+ volle Stunde des ersten Ereignisses), nichts über den Besucher; „Gebucht“ kommt aus bookings.
+CREATE TABLE IF NOT EXISTS funnel_days (
+  day TEXT NOT NULL,                 -- JJJJ-MM-TT (deutsche Zeit)
+  stage TEXT NOT NULL,               -- 'slot' | 'form'
+  n INTEGER NOT NULL DEFAULT 0,
+  first_at TEXT,                     -- JJJJ-MM-TTTHH:00:00.000Z
+  PRIMARY KEY (day, stage)
+);
+
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL,
