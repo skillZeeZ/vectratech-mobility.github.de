@@ -598,12 +598,27 @@ function openEdit(b) {
   fillSelect($('#editLang'), (i.langs || [{ code: 'de', name: 'Deutsch' }]).map((l) => [l.code, l.name]), b.lang || 'de');
   EDIT_FIELDS.forEach((f) => { $('#edit' + f[0].toUpperCase() + f.slice(1)).value = b[f] || ''; });
   setEditLoc(b.location === 'vorort' ? 'vorort' : 'remote');
+  // Preis von Hand anpassen – nur bei noch unbezahlten Terminen (listPrice = Basis vor Gutschein)
+  const unpaid = !['bezahlt', 'angezahlt'].includes(b.payment_status) && b.listPrice != null;
+  $('#editPriceWrap').hidden = !unpaid;
+  const base = unpaid ? Number(b.listPrice) : 0;
+  $('#editPrice').value = unpaid ? String(base).replace('.', ',') : '';
+  $('#editPrice').dataset.orig = unpaid ? String(base) : '';
+  const disc = unpaid && b.coupon && b.coupon_service === b.service ? Number(b.coupon_discount) || 0 : 0;
+  const hint = $('#editPriceHint');
+  hint.hidden = !(unpaid && disc > 0);
+  if (unpaid && disc > 0) hint.textContent = `Gutschein ${b.coupon}: −${disc} € → Kunde zahlt aktuell ${Math.max(0, base - disc)} €.`;
   $('#editDlg').showModal();
 }
 async function saveEdit() {
   const btn = $('#editSave'); if (!editBooking || btn.disabled) return;
   const customer = Object.fromEntries(EDIT_FIELDS.map((f) => [f, $('#edit' + f[0].toUpperCase() + f.slice(1)).value]));
   Object.assign(customer, { service: $('#editService').value, country: $('#editCountry').value, lang: $('#editLang').value });
+  if (!$('#editPriceWrap').hidden) {
+    const v = $('#editPrice').value.trim();
+    if (v === '') { $('#editPrice').focus(); return toast('Bitte einen Preis angeben.', true); }
+    if (v.replace(',', '.') !== String($('#editPrice').dataset.orig)) customer.listPrice = v; // nur senden, wenn geändert
+  }
   btn.disabled = true; btn.classList.add('loading');
   const r = await api(`/api/admin/bookings/${editBooking.code}`, { method: 'PATCH', body: JSON.stringify({ customer }) });
   btn.disabled = false; btn.classList.remove('loading');
@@ -613,6 +628,14 @@ async function saveEdit() {
   load();
 }
 $('#editLocBtn').addEventListener('click', () => { const b = editBooking; $('#editDlg').close(); if (b) openLoc(b); });
+// Leistungswechsel: Preisfeld auf den Katalogpreis der neuen Leistung nachziehen, damit Anzeige = berechneter Betrag
+$('#editService').addEventListener('change', () => {
+  if ($('#editPriceWrap').hidden) return;
+  const svc = (state.info.services || []).find((s) => s.id === $('#editService').value);
+  if (!svc) return; // sonstige Leistung o. Ä.: Preisfeld unverändert lassen
+  $('#editPrice').value = String(svc.price).replace('.', ',');
+  $('#editPrice').dataset.orig = String(svc.price);
+});
 $('#editSave').addEventListener('click', saveEdit);
 
 // ───────── Remote ⇄ vor Ort umstellen (inkl. Bezahlung) ─────────

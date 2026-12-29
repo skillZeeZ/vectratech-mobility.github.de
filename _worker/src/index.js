@@ -2244,7 +2244,7 @@ async function handle(req, env, ctx) {
         for (const r of g.results) (groups[r.group_code] ||= []).push(r.code);
       } catch { /* Spalte noch nicht angelegt */ }
       const groupOf = (b) => (b.group_code && groups[b.group_code]?.length > 1 ? { groupSize: groups[b.group_code].length, groupIndex: groups[b.group_code].indexOf(b.code) + 1 } : {});
-      const rows = await Promise.all(results.map(async (b) => ({ ...b, ...(extra[b.code] || {}), ...groupOf(b), serviceLabel: svcName(b), price: bookingPrice(b), holdUntil: b.status === 'reserviert' ? holdUntilMs(b) : null, openDue: b.status === 'blockiert' ? 0 : openOnSite(b, restLinked[b.code] || 0), onlinePaid: onlinePaid(b), onlineProvider: b.checkout_id ? providerName(b.checkout_id) : null, unread: unread[b.code] || 0, ...(await lcInfo(env, b)) })));
+      const rows = await Promise.all(results.map(async (b) => ({ ...b, ...(extra[b.code] || {}), ...groupOf(b), serviceLabel: svcName(b), price: bookingPrice(b), listPrice: listPrice(b), holdUntil: b.status === 'reserviert' ? holdUntilMs(b) : null, openDue: b.status === 'blockiert' ? 0 : openOnSite(b, restLinked[b.code] || 0), onlinePaid: onlinePaid(b), onlineProvider: b.checkout_id ? providerName(b.checkout_id) : null, unread: unread[b.code] || 0, ...(await lcInfo(env, b)) })));
       return json(200, { bookings: rows });
     }
 
@@ -2891,7 +2891,7 @@ async function handle(req, env, ctx) {
 
     const am = p.match(/^\/api\/admin\/bookings\/([A-F0-9]{8})$/);
     if (am) {
-      const b = await byCode(env, am[1]);
+      let b = await byCode(env, am[1]);
       if (!b) return json(404, { error: 'Buchung nicht gefunden.' });
       if (req.method === 'PATCH') {
         let body;
@@ -2928,12 +2928,44 @@ async function handle(req, env, ctx) {
           if (c.service !== undefined) { next.service = str(c.service, 40); if (!serviceLabel(next.service) && !(next.service === CUSTOM && b.service === CUSTOM)) return json(400, { error: 'Unbekannte Leistung.' }); }
           if (c.location !== undefined && c.location !== (b.location === 'vorort' ? 'vorort' : 'remote')) return json(400, { error: 'Remote/vor Ort bitte über „Ort umstellen“ ändern (wegen der Bezahlung).' });
           if (c.lang !== undefined) { if (!LANGS.includes(c.lang)) return json(400, { error: 'Unbekannte Sprache.' }); next.lang = c.lang; }
+          if (c.listPrice !== undefined) {
+            // Preis von Hand anpassen: Listenpreis dieser Buchung festschreiben (price_service = aktuelle Leistung),
+            // damit listPrice() ihn nimmt. Gutschein gilt weiter. Gate + Checkout-Absicherung unten (wie /coupon).
+            const raw = String(c.listPrice).replace(',', '.').trim(), lp = Number(raw);
+            if (raw === '' || !Number.isFinite(lp) || lp < 0 || lp > 100000) return json(400, { error: 'Bitte einen gültigen Preis angeben (0–100000 €).' });
+            next.list_price = Math.round(lp * 100) / 100;
+            next.price_service = next.service ?? b.service;
+          }
+          // Ändert der Edit den zu zahlenden Betrag (Preis oder andere Leistung)? Dann wie /coupon absichern:
+          // erst eine evtl. gerade erfolgte Online-Zahlung einlesen, dann das Preis-Gate prüfen.
+          const priceMayChange = 'list_price' in next || ('service' in next && next.service !== b.service);
+          if (priceMayChange && b.checkout_id && !isSettled(b) && payEnabled(env)) b = (await markPaidIfPaid(env, ctx, b.checkout_id, url.origin, b.code)) || b;
+          if ('list_price' in next && isSettled(b)) return json(400, { error: 'Der Preis lässt sich nur bei noch unbezahlten Terminen ändern.' });
           const LABELS = { name: 'Name', email: 'E-Mail', phone: 'Telefon', street: 'Straße', zip: 'PLZ', city: 'Ort', state: 'Bundesstaat', country: 'Land', vin: 'FIN', note: 'Anmerkung', service: 'Leistung', location: 'Ort (remote/vor Ort)', lang: 'Sprache' };
           const changed = Object.keys(next).filter((k) => (next[k] ?? '') !== (b[k] ?? ''));
           if (changed.length) {
-            await env.DB.prepare(`UPDATE bookings SET ${changed.map((k) => `${k} = ?`).join(', ')} WHERE code = ?`).bind(...changed.map((k) => next[k]), b.code).run();
-            const svcNote = changed.includes('service') ? ` (${svcName(b)} → ${svcName({ ...b, ...next })}, ${bookingPrice({ ...b, ...next })} €)` : '';
-            await addAdminLog(env, b, `✎ Daten geändert: ${changed.map((k) => LABELS[k]).join(', ')}${svcNote}`);
+            const oldP = bookingPrice(b), newP = bookingPrice({ ...b, ...next });
+            const priceChanged = oldP !== newP;
+            const cols = [...changed];
+            // Unbezahlt mit offenem Checkout und der Betrag ändert sich: alte Session entwerten (Stripe schließen,
+            // checkout_id leeren) – sonst zahlt der Kunde den alten Betrag. Genau wie /coupon und /mark-paid.
+            if (priceChanged && !isSettled(b) && b.checkout_id) {
+              if (isStripeId(b.checkout_id)) await stripeExpire(env, b.checkout_id).catch(() => {});
+              next.checkout_id = null; cols.push('checkout_id');
+              // Gruppenbuchung teilt sich eine checkout_id: auch die (unbezahlten) Geschwister leeren, sonst könnte der
+              // Kunde die alte Session noch abschließen und nur ein Teil der Gruppe würde gebucht (SumUp lässt sich nicht expiren).
+              if (b.group_code) await env.DB.prepare("UPDATE bookings SET checkout_id = NULL WHERE group_code = ? AND code != ? AND (payment_status IS NULL OR payment_status NOT IN ('bezahlt', 'angezahlt'))").bind(b.group_code, b.code).run();
+            }
+            // Beim Betragswechsel die Schreiboperation gegen eine zwischenzeitliche Zahlung absichern (Race Lesen↔Schreiben)
+            const guard = priceChanged && !isSettled(b) ? " AND (payment_status IS NULL OR payment_status NOT IN ('bezahlt', 'angezahlt'))" : '';
+            const res = await env.DB.prepare(`UPDATE bookings SET ${cols.map((k) => `${k} = ?`).join(', ')} WHERE code = ?${guard}`).bind(...cols.map((k) => next[k]), b.code).run();
+            if (guard && !res.meta?.changes) return json(409, { error: 'Die Buchung wurde gerade bezahlt oder geändert – bitte neu laden.' });
+            const human = changed.filter((k) => k !== 'price_service' && k !== 'list_price' && k !== 'service');
+            const bits = [];
+            if (human.length) bits.push(human.map((k) => LABELS[k]).join(', '));
+            if (changed.includes('service')) bits.push(`Leistung ${svcName(b)} → ${svcName({ ...b, ...next })}`);
+            if (changed.includes('list_price') || priceChanged) bits.push(`Preis ${euro(oldP)} → ${euro(newP)}`);
+            await addAdminLog(env, b, `✎ Daten geändert: ${bits.join(' · ')}`);
           }
         }
         return json(200, await byCode(env, b.code));
