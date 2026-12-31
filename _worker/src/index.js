@@ -416,7 +416,13 @@ function ownerDetails(b) {
 }
 const addressText = (b) => [b.street, [b.zip, b.city, b.state].filter(Boolean).join(' '), b.country].filter(Boolean).join(', ');
 const locationText = (b, L) => (b.location === 'vorort' ? m(normLang(L), 'locOnSite') : b.location === 'remote' ? m(normLang(L), 'locRemote') : '–');
-const greet = (b, L) => m(L, 'hello', { name: b.name });
+// Koreanische Namen: Nachname zuerst und zusammengeschrieben (Vorname „민준“, Nachname „김“ → „김민준“)
+const HANGUL_NAME = /^[가-힣\s]+$/;
+const localName = (n, L) => {
+  const p = String(n || '').trim().split(/\s+/).filter(Boolean);
+  return L === 'ko' && p.length > 1 && HANGUL_NAME.test(p.join('')) ? p[p.length - 1] + p.slice(0, -1).join('') : String(n || '');
+};
+const greet = (b, L) => m(L, 'hello', { name: localName(b.name, L) });
 const bye = (L) => `${m(L, 'bye')}\n${CONFIG.businessName}`;
 // Kundenmails kommen zweisprachig: zuerst in der bei der Buchung gewählten Sprache, darunter auf Deutsch
 // (bei deutschen Buchungen darunter auf Englisch)
@@ -828,7 +834,7 @@ function reminderText(b, L) {
   const loc = LOCALES[L] || 'de-DE';
   const hm = (ms) => new Intl.DateTimeFormat(loc, { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms));
   const day = new Intl.DateTimeFormat(loc, { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(start));
-  const first = String(b.name || '').trim().split(/\s+/)[0] || b.name;
+  const first = L === 'ko' && HANGUL_NAME.test(b.name || '') ? localName(b.name, L) : String(b.name || '').trim().split(/\s+/)[0] || b.name;
   const vars = { name: first, service: svcName(b, L) || b.service || '', when: `${day}, ${hm(start)}–${hm(start + 3_600_000)}`,
     yt: tz !== CONFIG.timezone ? m(L, 'remYourTime') : '', start: hm(start), wa: WHATSAPP_URL, loc: locationText(b, L),
     url: `https://anydesk.com/${L === 'de' ? 'de' : 'en'}/downloads` };
@@ -969,6 +975,7 @@ const KU_NOTE = {
   es: 'No se aplica IVA conforme al § 19 UStG (régimen alemán de pequeñas empresas).',
   nl: 'Er wordt geen btw in rekening gebracht op grond van § 19 UStG (Duitse kleineondernemersregeling).',
   tr: 'Alman KDV Kanunu (UStG) madde 19 uyarınca KDV hesaplanmaz (küçük işletme düzenlemesi).',
+  ko: '독일 부가가치세법(UStG) 제19조에 따라 부가가치세가 부과되지 않습니다(소규모 사업자 제도).',
   ar: 'لا تُحتسب ضريبة القيمة المضافة وفقاً لـ § 19 من قانون ضريبة المبيعات الألماني (UStG) (نظام المشروعات الصغيرة في ألمانيا).',
 };
 // Stripe-Checkout-Sessions beginnen mit cs_, alles andere ist ein SumUp-Checkout
@@ -983,7 +990,7 @@ const stripe = (env, path, params, extra = {}) => fetch(`https://api.stripe.com/
   headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, ...(params ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}), ...extra },
   ...(params ? { body: new URLSearchParams(params).toString() } : {}),
 });
-const STRIPE_LOCALES = { de: 'de', en: 'en', fr: 'fr', pl: 'pl', ru: 'ru', hr: 'hr', it: 'it', es: 'es', nl: 'nl', tr: 'tr' };
+const STRIPE_LOCALES = { de: 'de', en: 'en', fr: 'fr', pl: 'pl', ru: 'ru', hr: 'hr', it: 'it', es: 'es', nl: 'nl', tr: 'tr', ko: 'ko' };
 // rows: alle Fahrzeuge, die mit dieser Zahlung bezahlt werden (je Fahrzeug eine Position, eine Gebühr für alle).
 // Referenz ist der Gruppencode (= Code der ersten Buchung), Einzelbuchungen behalten ihren eigenen Code.
 async function stripeCheckout(env, b, back, origin, rows = [b]) {
@@ -1658,8 +1665,13 @@ async function bookingFromReviewLink(env, k) {
   const b = await byCode(env, mm[1]);
   return b && !['blockiert', 'reserviert', 'anfrage'].includes(b.status) ? b : null;
 }
-// Öffentlich angezeigter Name: Vorname + Initial des Nachnamens („Max M.“)
-const displayName = (n) => { const p = String(n || '').trim().split(/\s+/).filter(Boolean); return p.length > 1 ? `${p[0]} ${p[p.length - 1][0].toUpperCase()}.` : (p[0] || ''); };
+// Öffentlich angezeigter Name: Vorname + Initial des Nachnamens („Max M.“).
+// Koreanische Namen stehen zusammen und eine Silbe wäre schon der ganze Nachname, deshalb wie in Korea üblich verdeckt („김*준“).
+const maskHangul = (p) => {
+  const f = p.length < 2 ? p[0] : p.length === 2 && p[0].length === 1 ? p.join('') : p[p.length - 1] + p.slice(0, -1).join('');
+  return f.length < 2 ? f : f.length === 2 ? `${f[0]}*` : f[0] + '*'.repeat(f.length - 2) + f[f.length - 1];
+};
+const displayName = (n) => { const p = String(n || '').trim().split(/\s+/).filter(Boolean); if (p.length && HANGUL_NAME.test(p.join(''))) return maskHangul(p); return p.length > 1 ? `${p[0]} ${p[p.length - 1][0].toUpperCase()}.` : (p[0] || ''); };
 // Bild prüfen: nur JPEG/PNG/WebP (Magic Bytes), Größe begrenzen
 function reviewImage(dataUrl) {
   const mm = String(dataUrl || '').match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
@@ -2109,7 +2121,7 @@ async function handle(req, env, ctx) {
     const from = langName(r.lang) ? r.lang : 'de';
     if (from === to || !r.text) return json(200, { text: r.text, from, to });
     const hit = await env.DB.prepare('SELECT text FROM review_translations WHERE review_id = ? AND lang = ?').bind(r.id, to).first().catch(() => null);
-    if (hit) return json(200, { text: hit.text, from, to });
+    if (hit && !strayChars(hit.text, r.text, to)) return json(200, { text: hit.text, from, to }); // fehlerhafte Alt-Übersetzung: neu übersetzen
     if (!env.AI) return json(503, { error: 'Übersetzung nicht verfügbar.' });
     if (await limited(env, `tr:${ip}`, 30, 600_000)) return json(429, TOO_MANY);
     try {
@@ -3224,8 +3236,8 @@ async function handle(req, env, ctx) {
 // im Admin lassen sich Übersetzungen ansehen und von Hand korrigieren.
 // Sprachen der Website (Sprachwahl oben). Übersetzt wird auch in jede andere gültige Sprache (z. B. später neu
 // hinzugefügte), der Name kommt dann aus Intl.DisplayNames – so muss bei einer neuen Seitensprache hier nichts geändert werden.
-const REVIEW_LANGS = ['de', 'en', 'fr', 'pl', 'ru', 'hr', 'sq', 'it', 'es', 'nl', 'tr', 'ar'];
-const LANG_NAMES = { de: 'German', en: 'English', fr: 'French', pl: 'Polish', ru: 'Russian', hr: 'Croatian', sq: 'Albanian', it: 'Italian', es: 'Spanish', nl: 'Dutch', tr: 'Turkish', ar: 'Arabic (Modern Standard)' };
+const REVIEW_LANGS = ['de', 'en', 'fr', 'pl', 'ru', 'hr', 'sq', 'it', 'es', 'nl', 'tr', 'ko', 'ar'];
+const LANG_NAMES = { de: 'German', en: 'English', fr: 'French', pl: 'Polish', ru: 'Russian', hr: 'Croatian', sq: 'Albanian', it: 'Italian', es: 'Spanish', nl: 'Dutch', tr: 'Turkish', ko: 'Korean', ar: 'Arabic (Modern Standard)' };
 function langName(code) {
   if (typeof code !== 'string') return null;
   if (LANG_NAMES[code]) return LANG_NAMES[code];
@@ -3234,16 +3246,27 @@ function langName(code) {
 }
 const TR_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 // Die Quellsprache wird nicht vorgegeben: gespeichert war früher die Seitensprache beim Absenden, nicht die Sprache des Texts.
+// Das Modell mischt gelegentlich chinesische/japanische Zeichen in Übersetzungen (z. B. Koreanisch, Türkisch): solche Ergebnisse sind unbrauchbar
+const HAN_KANA = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]/;
+const strayChars = (out, src, to) => to !== 'zh' && to !== 'ja' && HAN_KANA.test(out) && !HAN_KANA.test(src);
 async function translateReview(env, text, to) {
+  for (let i = 0; i < 3; i++) {
+    const out = await translateOnce(env, text, to, i ? 0.4 : 0.2);
+    if (!strayChars(out, text, to)) return out;
+  }
+  throw new Error('fremde Schriftzeichen');
+}
+async function translateOnce(env, text, to, temperature) {
   const res = await env.AI.run(TR_MODEL, {
     messages: [
       { role: 'system', content: 'You translate customer reviews for a website. The review was written by a customer of VectraTech, a small business (a father and son) that installs apps (CarPlay, Android Auto, etc.) on BMW infotainment systems. '
         + 'Detect the language of the review yourself. Translate faithfully and naturally into fluent, native-sounding ' + langName(to) + ': keep the meaning, tone, informality and sentiment; quietly fix obvious typos; keep names (people, brands, products) unchanged. '
         + 'If the review is already in ' + langName(to) + ', return it unchanged. '
+        + 'Write every word in ' + langName(to) + '; never mix in words or characters from other languages. '
         + 'Do not add, explain, censor or summarize anything. Output only the translated review text, nothing else.' },
       { role: 'user', content: `Translate this review into ${langName(to)}:\n\n<review>\n${text}\n</review>` },
     ],
-    max_tokens: 1024, temperature: 0.2,
+    max_tokens: 1024, temperature,
   });
   const out = String(res?.response || '').trim().replace(/^<review>\s*|\s*<\/review>$/g, '').replace(/^["“„]|["”“]$/g, '').trim();
   if (!out || out.length > text.length * 4 + 200) throw new Error('unbrauchbar');

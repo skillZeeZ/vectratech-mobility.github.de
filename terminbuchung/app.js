@@ -10,7 +10,7 @@ const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
 
 // ───────── Sprache ─────────
 // Neue Sprache: Datei i18n/<code>.js anlegen, in index.html einbinden und hier eintragen
-const LANGS = { de: 'de-DE', en: 'en-GB', fr: 'fr-FR', pl: 'pl-PL', ru: 'ru-RU', hr: 'hr-HR', sq: 'sq-AL', it: 'it-IT', es: 'es-ES', nl: 'nl-NL', tr: 'tr-TR', ar: 'ar-u-nu-latn' };
+const LANGS = { de: 'de-DE', en: 'en-GB', fr: 'fr-FR', pl: 'pl-PL', ru: 'ru-RU', hr: 'hr-HR', sq: 'sq-AL', it: 'it-IT', es: 'es-ES', nl: 'nl-NL', tr: 'tr-TR', ko: 'ko-KR', ar: 'ar-u-nu-latn' };
 let lang = 'de';
 const locale = () => LANGS[lang] || 'de-DE';
 const AUTO_LANG = (() => { // wie assets/home.js: Deutsch bei deutscher Browsersprache oder deutscher Zeitzone, sonst erste angebotene Sprache (bs/sr/sh/cnr → BKS), sonst Englisch
@@ -25,6 +25,13 @@ function t(key, vars = {}) {
   return typeof s === 'string' ? s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? '')) : s;
 }
 const fmtLong = (d) => d.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+// Koreanische Namen: Nachname zuerst und zusammengeschrieben (Vorname „민준“, Nachname „김“ → „김민준“)
+const showName = (n) => {
+  const p = String(n || '').trim().split(/\s+/);
+  return lang === 'ko' && p.length > 1 && /^[가-힣]+$/.test(p.join('')) ? p[p.length - 1] + p.slice(0, -1).join('') : n;
+};
+// Name der Kalendertage für Vorleseprogramme: Koreanisch schreibt „28일“ zusammen, deshalb steht die sichtbare Zahl zusätzlich vorne.
+const dayLabel = (d) => (lang === 'ko' ? `${d.getDate()}, ${fmtLong(d)}` : fmtLong(d));
 const timeText = (h) => (lang === 'de' ? `${pad(h)}:00 – ${pad(h + 1)}:00` : `${pad(h)}:00–${pad(h + 1)}:00`);
 // Termine sind deutsche Zeit. Für Kunden in anderen Zeitzonen zeigen wir die Ortszeit zusätzlich an.
 const USER_TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } })();
@@ -55,6 +62,8 @@ function localFull(ymd, hour) {
   const tm = (x) => new Date(x).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   return t('localFull', { tz: USER_TZ, date: d, time: `${tm(ms)}–${tm(ms + 3600000)}` });
 }
+// Sprache für Mails und Bezahlseite: kennt der Server eine neue Seitensprache noch nicht, dann Englisch (sonst käme alles auf Deutsch)
+const mailLang = () => { const l = state.config?.services?.[0]?.labels; return !l || l[lang] ? lang : 'en'; };
 const svcLabel = (s) => s.labels?.[lang] || window.I18N[lang]?.[`svc_${s.id}`] || (lang === 'de' ? s.label : s.labelEn || s.label);
 const svcById = (id) => (state.config?.services || []).find((s) => s.id === id);
 // Kombi „Store-Installation + Remote Start“ zur Store-Leistung id (auf der Seite das Häkchen „Remote Start dazu“)
@@ -344,7 +353,7 @@ function renderCalendar() {
     btn.className = 'day';
     btn.textContent = d;
     btn.style.setProperty('--i', i++);
-    btn.setAttribute('aria-label', fmtLong(date));
+    btn.setAttribute('aria-label', dayLabel(date));
     const disabled = date < state.today || date > state.maxDate || !isOpenDay(date);
     btn.disabled = disabled;
     if (ymd === toYMD(state.today)) btn.classList.add('today');
@@ -380,7 +389,7 @@ async function paintAvailability() {
     if (!inRange) return;
     if (a.free === 0) { btn.classList.add('av-none'); btn.disabled = true; }
     else btn.classList.add(a.booked > 2 ? 'av-few' : 'av-many');
-    btn.setAttribute('aria-label', `${fmtLong(date)} – ${t(a.free === 0 ? 'availNone' : a.booked > 2 ? 'availFew' : 'availMany')}`);
+    btn.setAttribute('aria-label', `${dayLabel(date)} – ${t(a.free === 0 ? 'availNone' : a.booked > 2 ? 'availFew' : 'availMany')}`);
   });
 }
 
@@ -643,7 +652,7 @@ function renderCountries() {
 }
 // Telefon: Ländervorwahl per Auswahl (Pflicht); folgt dem gewählten Land, bis der Kunde sie selbst ändert
 const PHONE_CC = { AD: '376', AE: '971', AF: '93', AG: '1', AI: '1', AL: '355', AM: '374', AO: '244', AR: '54', AS: '1', AT: '43', AU: '61', AW: '297', AX: '358', AZ: '994', BA: '387', BB: '1', BD: '880', BE: '32', BF: '226', BG: '359', BH: '973', BI: '257', BJ: '229', BL: '590', BM: '1', BN: '673', BO: '591', BQ: '599', BR: '55', BS: '1', BT: '975', BW: '267', BY: '375', BZ: '501', CA: '1', CC: '61', CD: '243', CF: '236', CG: '242', CH: '41', CI: '225', CK: '682', CL: '56', CM: '237', CN: '86', CO: '57', CR: '506', CU: '53', CV: '238', CW: '599', CX: '61', CY: '357', CZ: '420', DE: '49', DJ: '253', DK: '45', DM: '1', DO: '1', DZ: '213', EC: '593', EE: '372', EG: '20', EH: '212', ER: '291', ES: '34', ET: '251', FI: '358', FJ: '679', FK: '500', FM: '691', FO: '298', FR: '33', GA: '241', GB: '44', GD: '1', GE: '995', GF: '594', GG: '44', GH: '233', GI: '350', GL: '299', GM: '220', GN: '224', GP: '590', GQ: '240', GR: '30', GT: '502', GU: '1', GW: '245', GY: '592', HK: '852', HN: '504', HR: '385', HT: '509', HU: '36', ID: '62', IE: '353', IL: '972', IM: '44', IN: '91', IQ: '964', IR: '98', IS: '354', IT: '39', JE: '44', JM: '1', JO: '962', JP: '81', KE: '254', KG: '996', KH: '855', KI: '686', KM: '269', KN: '1', KP: '850', KR: '82', KW: '965', KY: '1', KZ: '7', LA: '856', LB: '961', LC: '1', LI: '423', LK: '94', LR: '231', LS: '266', LT: '370', LU: '352', LV: '371', LY: '218', MA: '212', MC: '377', MD: '373', ME: '382', MF: '590', MG: '261', MH: '692', MK: '389', ML: '223', MM: '95', MN: '976', MO: '853', MP: '1', MQ: '596', MR: '222', MS: '1', MT: '356', MU: '230', MV: '960', MW: '265', MX: '52', MY: '60', MZ: '258', NA: '264', NC: '687', NE: '227', NF: '672', NG: '234', NI: '505', NL: '31', NO: '47', NP: '977', NR: '674', NU: '683', NZ: '64', OM: '968', PA: '507', PE: '51', PF: '689', PG: '675', PH: '63', PK: '92', PL: '48', PM: '508', PR: '1', PS: '970', PT: '351', PW: '680', PY: '595', QA: '974', RE: '262', RO: '40', RS: '381', RU: '7', RW: '250', SA: '966', SB: '677', SC: '248', SD: '249', SE: '46', SG: '65', SH: '290', SI: '386', SJ: '47', SK: '421', SL: '232', SM: '378', SN: '221', SO: '252', SR: '597', SS: '211', ST: '239', SV: '503', SX: '1', SY: '963', SZ: '268', TC: '1', TD: '235', TG: '228', TH: '66', TJ: '992', TK: '690', TL: '670', TM: '993', TN: '216', TO: '676', TR: '90', TT: '1', TV: '688', TW: '886', TZ: '255', UA: '380', UG: '256', US: '1', UY: '598', UZ: '998', VA: '39', VC: '1', VE: '58', VG: '1', VI: '1', VN: '84', VU: '678', WF: '681', WS: '685', XK: '383', YE: '967', YT: '262', ZA: '27', ZM: '260', ZW: '263' };
-const LANG_CC = { de: 'DE', hr: 'HR', pl: 'PL', it: 'IT', es: 'ES', sq: 'AL', nl: 'NL', tr: 'TR' };
+const LANG_CC = { de: 'DE', hr: 'HR', pl: 'PL', it: 'IT', es: 'ES', sq: 'AL', nl: 'NL', tr: 'TR', ko: 'KR' };
 let phoneCcTouched = false;
 const flag = (c) => String.fromCodePoint(...[...c].map((ch) => 0x1F1E6 + ch.charCodeAt(0) - 65));
 function renderPhoneCc() {
@@ -724,7 +733,7 @@ function serviceOptions(box, name, keep, i = 0) {
     dot.setAttribute('aria-hidden', 'true');
     const nameEl = Object.assign(document.createElement('span'), { className: 'service-name' });
     nameEl.append(serviceTitle(svcLabel(s)));
-    const note = s.notes?.[lang] || (s.note && window.I18N[lang]?.noteMguStore) || (lang === 'de' ? s.note : s.noteEn);
+    const note = s.notes?.[lang] || window.I18N[lang]?.[`note_${s.id}`] || (lang === 'de' ? s.note : s.noteEn);
     if (note) nameEl.append(Object.assign(document.createElement('small'), { className: 'service-note', textContent: `ⓘ ${note}` }));
     label.append(input, dot, nameEl,
       Object.assign(document.createElement('span'), { className: 'service-price', textContent: `${s.price} €` }));
@@ -963,7 +972,7 @@ async function submit(e) {
     coupon: state.coupon ? (vs.some((v) => couponFits(state.coupon, v.svc)) ? state.coupon.code : '') : $('#coupon').value.trim(),
     terms: $('#terms').checked,
     softwareNote: $('#terms').checked, // Software-Hinweis steht jetzt im AGB-Häkchen (eigenes Häkchen entfernt)
-    lang,
+    lang: mailLang(),
   };
   const { ok, status, data } = await api('/api/bookings', { method: 'POST', body: JSON.stringify(payload) });
 
@@ -1005,7 +1014,7 @@ function renderDone(b, moved) {
     $('#doneText').textContent = t('movedText', { date: fmtLong(date), time: timeText(b.hour), service: svc ? svcLabel(svc) : b.serviceLabel });
   } else if (grp) { // mehrere Fahrzeuge: alle Termine mit Leistung, Preis und Code
     const dep = b.depositTotal;
-    $('#doneText').textContent = req ? t('reqDoneTextMulti', { name: b.name, n: grp.length }) : t('doneTextMulti', { name: b.name, n: grp.length })
+    $('#doneText').textContent = req ? t('reqDoneTextMulti', { name: showName(b.name), n: grp.length }) : t('doneTextMulti', { name: showName(b.name), n: grp.length })
       + (b.paid ? t('donePaid') : dep?.paid ? t('doneDeposit', { dep: dep.amount, rest: dep.rest }) : b.payMethod === 'vorort' ? t('doneSite') : '');
     grp.forEach((g, i) => {
       const s = svcById(g.service);
@@ -1019,9 +1028,9 @@ function renderDone(b, moved) {
       list.append(li);
     });
   } else {
-    $('#doneText').textContent = req ? t('reqDoneText', { name: b.name, date: fmtLong(date), time: `${pad(b.hour)}:00`, service: svc ? svcLabel(svc) : b.serviceLabel, price: `${b.price} €` })
+    $('#doneText').textContent = req ? t('reqDoneText', { name: showName(b.name), date: fmtLong(date), time: `${pad(b.hour)}:00`, service: svc ? svcLabel(svc) : b.serviceLabel, price: `${b.price} €` })
       + (localFull(b.date, b.hour) ? ` ${localFull(b.date, b.hour)}.` : '')
-      : t('doneText', { name: b.name, date: fmtLong(date), time: timeText(b.hour), service: svc ? svcLabel(svc) : b.serviceLabel, price: `${b.price} €` })
+      : t('doneText', { name: showName(b.name), date: fmtLong(date), time: timeText(b.hour), service: svc ? svcLabel(svc) : b.serviceLabel, price: `${b.price} €` })
       + (localFull(b.date, b.hour) ? ` ${localFull(b.date, b.hour)}.` : '')
       + (b.paid ? t('donePaid') : b.deposit?.paid ? t('doneDeposit', { dep: b.deposit.amount, rest: b.deposit.rest }) : b.payMethod === 'vorort' ? t('doneSite') : '');
   }
@@ -1121,7 +1130,7 @@ async function lookup() {
   const svc = svcById(data.service);
 
   const p = document.createElement('p');
-  p.textContent = `${data.name} · ${fmtLong(fromYMD(data.date))}, ${timeText(data.hour)} ${t('oclock')}`.trim()
+  p.textContent = `${showName(data.name)} · ${fmtLong(fromYMD(data.date))}, ${timeText(data.hour)} ${t('oclock')}`.trim()
     + (svc ? ` · ${svcLabel(svc)} (${data.price} €)` : '')
     + (data.vin ? ` · ${t('vinLabel')}: ${data.vin}` : '');
   const status = document.createElement('p');
