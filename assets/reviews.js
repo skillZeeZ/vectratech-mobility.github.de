@@ -25,6 +25,13 @@
 
   // ───────── Liste ─────────
   var data = null, showAll = false;
+  // Koreanische Namen nur teilweise zeigen („김*준“), auch wenn der Server sie noch ausgeschrieben liefert
+  function pubName(n) {
+    var p = String(n || '').replace(/\.$/, '').trim().split(/\s+/);
+    if (!/^[가-힣]+$/.test(p.join(''))) return n;
+    var f = p.length < 2 ? p[0] : p.length === 2 && p[0].length === 1 ? p.join('') : p[p.length - 1] + p.slice(0, -1).join('');
+    return f.length < 2 ? f : f.length === 2 ? f[0] + '*' : f[0] + '*'.repeat(f.length - 2) + f[f.length - 1];
+  }
   var trCache = {}; // id|sprache -> übersetzter Text
   function card(r) {
     var to = lang(), src = r.lang || 'de';
@@ -50,6 +57,9 @@
       });
       c.append(tb);
       var apply = function (t) {
+        // fehlerhafte Übersetzung (chinesische/japanische Zeichen dazwischen): lieber das Original stehen lassen
+        var han = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]/;
+        if (to !== 'zh' && to !== 'ja' && han.test(t) && !han.test(r.text)) return;
         trCache[key] = t;
         if (t.trim() === r.text.trim()) return; // schon in der eingestellten Sprache geschrieben: nichts umschalten
         show(t, to); showingTr = true; tb.hidden = false; relayout();
@@ -71,7 +81,7 @@
     }
     var when = '';
     try { when = new Date(r.date + 'T12:00:00').toLocaleDateString(loc(), { month: 'long', year: 'numeric' }); } catch (e) { when = r.date; }
-    var foot = el('div', { className: 'rv-foot' }, el('strong', { textContent: r.name }), el('span', { textContent: '· ' + when }));
+    var foot = el('div', { className: 'rv-foot' }, el('strong', { textContent: pubName(r.name) }), el('span', { textContent: '· ' + when }));
     if (r.verified) { var bd = el('span', { className: 'rv-badge' }); bd.innerHTML = CHECK; bd.append(S('rv_verified')); foot.append(bd); }
     c.append(foot);
     return c;

@@ -636,6 +636,11 @@ html.warping .card { animation: warpShake .9s ease-in-out; }
 [dir=rtl] #prevMonth span, [dir=rtl] #nextMonth span { display: inline-block; transform: scaleX(-1); }
 /* Arabische Schrift: keine Laufweite (sonst reißen die verbundenen Buchstaben auseinander) */
 html[lang=ar] *, html[lang=ar] *::before, html[lang=ar] *::after { letter-spacing: normal !important; }
+/* Koreanisch: Systemschrift, Umbruch nur zwischen Wörtern, keine Laufweite */
+html[lang=ko] { word-break: keep-all; overflow-wrap: break-word; }
+html[lang=ko] body, html[lang=ko] h1, html[lang=ko] h2, html[lang=ko] h3 { font-family: system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",sans-serif; }
+html[lang=ko] h1, html[lang=ko] h2, html[lang=ko] h3 { line-height: 1.22; }
+html[lang=ko] *, html[lang=ko] *::before, html[lang=ko] *::after { letter-spacing: normal !important; }
 [dir=rtl] .select-field select { padding: 22px 16px 8px 40px; background-position: 15px 50%, 20px 50%; }
 
 /* Sprachwahl: größer und klar erkennbar (Globus + Kürzel + Pfeil), natives Select liegt unsichtbar darüber */

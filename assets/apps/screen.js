@@ -33,6 +33,8 @@
     nl: {"stand":"Bijgewerkt op {d} · {n} apps","src":"Bron","pkg":"Naar het pakket","by":"door","page":"Pagina {p} van {t}","prev":"Vorige pagina","next":"Volgende pagina","lc":"Alleen iDrive 7: een grote CarPlay/Android Auto-kaart in je instrumentenpaneel, rond de klokken heen, met digitale snelheid. Wij installeren en beheren hem, inbegrepen in het complete pakket.","lcTag":"in pakket","lcBy":"beheerd door VectraTech"},
     tr: { stand: "Güncelleme: {d} · {n} uygulama", src: "Kaynak", pkg: "Pakete git", by: "geliştiren:", page: "Sayfa {p} / {t}", prev: "Önceki sayfa", next: "Sonraki sayfa",
           lc: "Yalnızca iDrive 7: gösterge panelinde, kadranların etrafını saran büyük CarPlay/Android Auto haritası ve dijital hız göstergesi. Kurulumunu ve bakımını biz yaparız, komple pakete dahildir.", lcTag: "pakette", lcBy: "bakımı VectraTech’ten" },
+    ko: { stand: "{d} 업데이트 · 앱 {n}개", src: "출처", pkg: "패키지 보기", by: "제작:", page: "{t}페이지 중 {p}페이지", prev: "이전 페이지", next: "다음 페이지",
+          lc: "iDrive 7 전용: 둥근 계기 주위를 채우는 큰 CarPlay/Android Auto 지도와 디지털 속도 표시. 저희가 설치하고 관리하며, 풀 패키지에 포함되어 있습니다.", lcTag: "패키지 포함", lcBy: "VectraTech 관리" },
     ar: {"stand":"آخر تحديث {d} · {n} تطبيقاً","src":"المصدر","pkg":"إلى الباقة","by":"من","page":"الصفحة {p} من {t}","prev":"الصفحة السابقة","next":"الصفحة التالية","lc":"لنظام iDrive 7 فقط: خريطة CarPlay/Android Auto كبيرة في لوحة العدادات، مع فراغ حول العدادات الدائرية وعرض رقمي للسرعة. نتولّى إعدادها ومتابعتها، وهي ضمن الباقة الكاملة.","lcTag":"ضمن الباقة","lcBy":"بإشراف VectraTech"},
   };
   // Von uns eingerichtet und betreut (nicht von uns entwickelt): nur iDrive 7 (KOMBI4), führt zu den Paketen statt zu GitHub
