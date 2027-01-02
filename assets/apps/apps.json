@@ -1,11 +1,11 @@
 {
- "updated": "2026-12-30",
- "count": 36,
+ "updated": "2027-01-02",
+ "count": 37,
  "apps": [
   {
    "id": "ambient_config",
    "title": "Ambient config",
-   "version": "2.8.37",
+   "version": "2.9.3",
    "hmi": [
     "ID7",
     "ID8"
@@ -46,7 +46,7 @@
   {
    "id": "brake_test",
    "title": "Brake Test",
-   "version": "1.5.35",
+   "version": "1.6.1",
    "hmi": [
     "ID7",
     "ID8"
@@ -86,7 +86,7 @@
   {
    "id": "cluster_themes",
    "title": "Cluster Themes",
-   "version": "0.19.11",
+   "version": "0.20.3",
    "hmi": [
     "ID7"
    ],
@@ -99,7 +99,7 @@
   {
    "id": "doom",
    "title": "Doom",
-   "version": "1.7.34",
+   "version": "1.8.1",
    "hmi": [
     "ID7",
     "ID8"
@@ -113,7 +113,7 @@
   {
    "id": "draggy",
    "title": "Drag Timer",
-   "version": "2.7.17",
+   "version": "2.8.1",
    "hmi": [
     "ID7",
     "ID8"
@@ -167,7 +167,7 @@
   {
    "id": "edrive",
    "title": "eDrive",
-   "version": "2.11.27",
+   "version": "2.12.2",
    "hmi": [
     "ID7",
     "ID8"
@@ -194,7 +194,7 @@
   {
    "id": "live_adjustments",
    "title": "Engine Config",
-   "version": "0.9.43",
+   "version": "0.10.1",
    "hmi": [
     "ID7",
     "ID8"
@@ -221,7 +221,7 @@
   {
    "id": "dtc_scanner",
    "title": "Fault Scanner",
-   "version": "2.15.15",
+   "version": "2.17.1",
    "hmi": [
     "ID7",
     "ID8"
@@ -235,7 +235,7 @@
   {
    "id": "flex_fuel",
    "title": "Flex Fuel",
-   "version": "0.16.1",
+   "version": "0.17.1",
    "hmi": [
     "ID7"
    ],
@@ -248,7 +248,7 @@
   {
    "id": "gforce",
    "title": "G-Force",
-   "version": "1.7.9",
+   "version": "1.8.1",
    "hmi": [
     "ID7",
     "ID8"
@@ -262,7 +262,7 @@
   {
    "id": "idrive_hud_widgets",
    "title": "HUD Widgets",
-   "version": "0.15.10",
+   "version": "0.16.3",
    "hmi": [
     "ID7"
    ],
@@ -288,7 +288,7 @@
   {
    "id": "live_data",
    "title": "Live Data",
-   "version": "1.2.32",
+   "version": "1.4.3",
    "hmi": [
     "ID7",
     "ID8"
@@ -302,7 +302,7 @@
   {
    "id": "car_vitals",
    "title": "M Vitals",
-   "version": "2.28.19",
+   "version": "2.29.2",
    "hmi": [
     "ID7",
     "ID8"
@@ -329,7 +329,7 @@
   {
    "id": "redline",
    "title": "Redline",
-   "version": "2.2.13",
+   "version": "2.3.1",
    "hmi": [
     "ID7",
     "ID8"
@@ -370,7 +370,7 @@
   {
    "id": "service",
    "title": "Service",
-   "version": "1.7.14",
+   "version": "1.8.1",
    "hmi": [
     "ID7",
     "ID8"
@@ -424,7 +424,7 @@
   {
    "id": "zf8hp",
    "title": "Transmission Config",
-   "version": "1.5.23",
+   "version": "1.6.1",
    "hmi": [
     "ID7",
     "ID8"
@@ -450,9 +450,22 @@
    "icon": "assets/apps/icons/iteriodev_turnview.png?v=ffc83a09"
   },
   {
+   "id": "robertn_video_in_motion",
+   "title": "Video In Motion",
+   "version": "0.1.0",
+   "hmi": [
+    "ID7"
+   ],
+   "de": null,
+   "en": "",
+   "author": "robertnisipeanu",
+   "url": "https://github.com/robertnisipeanu/idrive-apps/tree/main/apps/robertn_video_in_motion",
+   "icon": ""
+  },
+  {
    "id": "dyno",
    "title": "Virtual Dyno",
-   "version": "1.7.3",
+   "version": "1.8.1",
    "hmi": [
     "ID7",
     "ID8"
@@ -466,7 +479,7 @@
   {
    "id": "warmup",
    "title": "Warm-Up",
-   "version": "1.12.15",
+   "version": "1.13.1",
    "hmi": [
     "ID7",
     "ID8"
